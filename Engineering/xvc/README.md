@@ -1,6 +1,6 @@
 # Building X-VC packs
 
-The mobile project contains model interfaces and integrity catalogs. Weights are distributed separately by their respective authors. Review the [model terms](../../NOTICE.md) before downloading. Built with glm-4.
+The mobile project contains model interfaces and integrity catalogs. For prebuilt Core ML packs, use the [download guide](../../MODELS.md). The steps below rebuild the graphs from upstream checkpoints. Review the [model terms](../../NOTICE.md) before downloading. Built with glm-4.
 
 ## Export and validate
 

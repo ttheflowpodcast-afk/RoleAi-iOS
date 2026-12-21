@@ -1,12 +1,26 @@
-# RoleAi
+# RoleAi for iOS
+
+[![Swift checks](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/actions/workflows/checks.yml)
+[![License: GPL v3](https://img.shields.io/badge/code-GPL--3.0--only-315987)](LICENSE)
 
 **On-device voice conversion for iPhone** · Swift 6 · SwiftUI · Core ML · GPL-3.0-only
 
 RoleAi lets you record a take, select an authorized voice reference, and listen to a converted version on your iPhone. The same engine can monitor microphone input through headphones. Audio processing stays on the device.
 
-[Download the Appwright project](Downloads/RoleAi-Appwright.zip) · [Build model packs](Engineering/xvc/README.md) · [Contribute](CONTRIBUTING.md) · [Privacy and security](SECURITY.md)
+[Download the Appwright project](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/raw/refs/heads/main/Downloads/RoleAi-Appwright.zip) · [Download models](MODELS.md) · [Rebuild X-VC](Engineering/xvc/README.md) · [Contribute](CONTRIBUTING.md) · [Privacy and security](SECURITY.md)
 
 > **Beta.** Recording and playback work independently of the model packs. Neural conversion needs separately prepared Core ML models. The app does not replace the system microphone in calls or other apps.
+
+## Choose your starting point
+
+| Goal | What to install |
+| --- | --- |
+| Record, play back or export a take | Appwright project only |
+| Convert speech using a reference | [Five glm-4 X-VC base parts](MODELS.md#1-glm-4-x-vc--base) or [Classic V5](MODELS.md#4-classic--wavlm-and-knn-vc) |
+| Try mixed precision with numerical checks | X-VC base plus [three Hybrid parts](MODELS.md#2-hybrid--optional-x-vc-upgrade) |
+| Clean noisy input or fit a voice profile | [GTCRN or ECAPA](MODELS.md#3-local-add-ons) with X-VC |
+
+The app uses native audio and Core ML. You can disconnect after installation. There is no account, hosted inference endpoint or recording upload in the app.
 
 ## Try the recorder
 
@@ -19,7 +33,7 @@ The public build uses its own bundle identifier (`org.roleai.open.ios`) and does
 
 ## Convert a take
 
-Follow the [model guide](Engineering/xvc/README.md) to create the five X-VC archives and a matching app ZIP. Each build pins the model files it will accept. Install the matching app, choose **Import X-VC parts** in Settings, and keep the app open until validation completes. Select a reference in Voices, then convert a saved recording before trying Live.
+For X-VC, save the [five base archives](MODELS.md) to Files without extracting them. Each build pins the model files it will accept. Open RoleAi, choose **Import X-VC parts** in Settings, and keep the app open until validation completes. Select a reference in Voices, then convert a saved recording before trying Live.
 
 | Component | Purpose | Required for conversion |
 | --- | --- | --- |
@@ -50,7 +64,25 @@ flowchart LR
 
 Live adapts the block size to processing time and queue pressure. Bluetooth routing, temperature and device capabilities affect the delay. Core ML chooses devices per operation. The compute plan reports preferred and supported devices, without measuring runtime utilization.
 
+### Streaming design
+
+The X-VC source graph sees 38,400 samples (2.4 seconds). A sliding window reuses past input, so the app can emit smaller blocks. At 16 kHz the live scheduler selects a hop between 160 and 1,600 ms, with 240 ms of lookahead and 40 ms of overlap. These are buffer settings. End-to-end delay also depends on inference, buffering and audio hardware. The project makes no sub-150 ms latency claim.
+
+### Where to read the code
+
+- [Live scheduling](RoleAi/XVCStream.swift) adjusts block size while preserving the sample timeline.
+- [Precision recovery](RoleAi/XVCPrecision.swift) chooses which Hybrid stages to restore to FP32 after a validation failure.
+- [Fit storage](RoleAi/XVCFit.swift) stores sample identifiers and settings without copying voice embeddings into the recipe.
+- [Classic matching](RoleAi/MatchNetwork.swift) learns weights for combining real reference frames.
+
 ## Developer checks
+
+Clone only the app branch to avoid fetching several gigabytes of model history.
+
+```bash
+git clone --single-branch --branch main https://github.com/ttheflowpodcast-afk/RoleAi-iOS.git
+cd RoleAi-iOS
+```
 
 Use Bash, Swift 6.1 and Python 3.11 or newer for the portable checks.
 

@@ -1,0 +1,56 @@
+name: Verify and stage release archives
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing draft release tag
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the catalog and package each pinned tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir artifacts
+          python3 Scripts/package.py
+          git diff --exit-code -- Downloads
+          cp Downloads/RoleAi-Appwright.zip artifacts/
+          while read -r revision pack; do
+            [[ "$revision" =~ ^[0-9a-f]{40}$ && "$pack" =~ ^[a-z0-9-]+$ ]]
+            git fetch --no-tags --depth 1 origin "refs/heads/$pack"
+            test "$(git rev-parse FETCH_HEAD)" = "$revision"
+            if [[ "$pack" == lab-v1 ]]; then
+              for module in Speaker MeanStep; do
+                file="RoleAi-$module-v1.zip"
+                git show "$revision:$file" > "artifacts/$file"
+                python3 Scripts/verify_pack.py "$module" "artifacts/$file"
+              done
+            else
+              git archive -0 --format=zip -o "artifacts/$pack.zip" "$revision"
+              python3 Scripts/verify_pack.py "$pack" "artifacts/$pack.zip"
+            fi
+          done < Scripts/packs.lock
+          cd artifacts
+          sha256sum *.zip > SHA256SUMS
+      - name: Upload verified files to a draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9][a-zA-Z0-9.-]+$ ]]
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release upload "$TAG" artifacts/*

@@ -13,3 +13,19 @@ Use generated test signals. Do not submit personal voice recordings, embeddings,
 ## Community expectations
 
 Discuss results and reproducible examples respectfully. Do not harass contributors, expose private information or post impersonation samples. Maintainers may remove abusive material and restrict participation. Use GitHub's reporting tools for harassment or privacy incidents.
+
+## Reviewing a model change
+
+The source checkout is intentionally small. Model branches contain data and licensing notices. Do not merge them into main. Each branch in `Scripts/packs.lock` is pinned to an independent commit. The mobile catalogs check the logical contents of each ZIP, even when GitHub changes archive metadata.
+
+For example, save the GTCRN ZIP from the [guide](MODELS.md) as `gtcrn.zip` and run the following command from the repository root.
+
+```bash
+python3 Scripts/verify_pack.py roleai-gtcrn-1 gtcrn.zip
+```
+
+For lab downloads use `Speaker` or `MeanStep` in place of the branch name. A passing digest check establishes file integrity only. For a new conversion include the upstream revision, model terms, exact graph shapes, synthetic test vectors and numerical errors. Verify the microphone and audio route on a physical device before making latency claims.
+
+## Preparing a release
+
+A maintainer creates a draft release targeting main, then runs **Verify and stage release archives** from main with its tag. The workflow checks the exact model commits, regenerates the app ZIP, verifies every pack and uploads files and SHA256SUMS to the draft. Review the resulting list before publishing. The workflow cannot publish a release on its own.
