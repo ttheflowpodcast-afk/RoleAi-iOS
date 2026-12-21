@@ -80,7 +80,7 @@ struct ContentView: View {
         return mode
     }
 
-    var body: some View {
+    private var tabContent: some View {
         TabView(selection: $page) {
             Tab(tr("الاستوديو","Studio"), systemImage: "waveform", value: 0) { studio }
             Tab(tr("الأصوات","Voices"), systemImage: "person.wave.2.fill", value: 1) { library(true) }
@@ -88,6 +88,10 @@ struct ContentView: View {
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .sensoryFeedback(.selection,trigger:audio.selection)
+    }
+
+    private var previewObservers: some View {
+        tabContent
         .onChange(of:followExpression) { _,_ in audio.clearPreview() }
         .onChange(of:alignVoice) { _,_ in audio.clearPreview() }
         .onChange(of:temporal) { _,_ in audio.clearPreview() }
@@ -101,6 +105,10 @@ struct ContentView: View {
         .onChange(of:longStudio) { _,_ in audio.clearPreview() }
         .onChange(of:compareRenders) { _,_ in audio.clearPreview() }
         .onChange(of:speechGate) { _,_ in audio.clearPreview() }
+    }
+
+    private var audioObservers: some View {
+        previewObservers
         .onReceive(pulse) { _ in audio.tick() }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification).receive(on:DispatchQueue.main)) { _ in
             audio.memoryPressure()
@@ -113,6 +121,10 @@ struct ContentView: View {
             let code = n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
             audio.checkRoute(code)
         }
+    }
+
+    private var settingsPresentations: some View {
+        audioObservers
         .confirmationDialog(tr("اخفض مستوى صوت الهاتف لتجنّب الصدى. السماعات أفضل للبث.", "Lower phone volume to prevent feedback. Headphones are recommended."), isPresented: $confirmSpeaker, titleVisibility: .visible) {
             Button(tr("بدء البث عبر المكبّر","Start on speaker")) { beginLive() }
         }
@@ -124,6 +136,10 @@ struct ContentView: View {
             picker = pendingPicker
             pendingPicker = nil
         }) { preferences }
+    }
+
+    private var trimPresentation: some View {
+        settingsPresentations
         .sheet(isPresented: Binding(get: { trimURL != nil }, set: { if !$0 { trimURL = nil } })) {
             if let url = trimURL, let info = audio.info[url] {
                 NavigationStack {
@@ -141,6 +157,10 @@ struct ContentView: View {
                 }.presentationDetents([.medium,.large])
             }
         }
+    }
+
+    private var sharePresentation: some View {
+        trimPresentation
         .sheet(item: $audio.shareFile) { file in
             VStack(spacing: 22) {
                 Image(systemName: "waveform.circle.fill").font(.largeTitle).foregroundStyle(accent)
@@ -155,6 +175,10 @@ struct ContentView: View {
             .presentationDetents([.medium,.large])
             .onDisappear { try? FileManager.default.removeItem(at: file.url) }
         }
+    }
+
+    private var importPresentation: some View {
+        sharePresentation
         .sheet(item: $picker, onDismiss: { xvcPicker.dismissed() }) { kind in
             ImportPicker(kind: kind, xvc: xvcPicker, close: { picker = nil }) { urls in
                 picker = nil
@@ -175,6 +199,10 @@ struct ContentView: View {
                 }
             }.ignoresSafeArea()
         }
+    }
+
+    private var confirmationPresentations: some View {
+        importPresentation
         .alert(tr("تعذّر إكمال العملية","Operation failed"), isPresented: Binding(get: { audio.error != nil }, set: { if !$0 { audio.error = nil } })) {
             Button("OK") { audio.error = nil }
         } message: { Text(audio.error ?? "") }
@@ -186,6 +214,10 @@ struct ContentView: View {
         .confirmationDialog(tr("حذف الملف؟","Delete file?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { url in
             Button(tr("حذف","Delete"), role: .destructive) { audio.delete(url) }
         }
+    }
+
+    var body: some View {
+        confirmationPresentations
         .preferredColorScheme(appearance == "system" ? nil : appearance == "dark" ? .dark : .light)
         .environment(\.layoutDirection, english ? .leftToRight : .rightToLeft)
         .tint(accent)
