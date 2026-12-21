@@ -199,7 +199,7 @@ struct ContentView: View {
 
     private func editPortrait(_ key: String?) {
         if let key { audio.choose(key) }
-        let fallback = Portrait(style:audio.profiles.count % Portrait.count)
+        let fallback = Portrait(style:Portrait.characterCount + audio.profiles.count % VoiceGlyph.names.count)
         portraitDraft = PortraitDraft(name:key,portrait:key.map { audio.portrait($0) } ?? fallback)
     }
 
@@ -208,7 +208,7 @@ struct ContentView: View {
             Form {
                 HStack(spacing:10) {
                     Image(systemName:"waveform").foregroundStyle(.tint)
-                    Text(verbatim:"powerd by Zakarias❤️").font(.headline)
+                    Text(verbatim:"Powered by Zakarias ❤️").font(.headline)
                 }
                 .environment(\.layoutDirection,.leftToRight)
                 .frame(maxWidth:.infinity).listRowBackground(Color.clear)
@@ -350,7 +350,7 @@ struct ContentView: View {
                     page = 0
                     audio.lab(action,mode:requested(false))
                 }).disabled(blocked)
-                Section(tr("المشاركة والمكالمات","Sharing and calls")) {
+                Section(tr("مشاركة الملفات","Sharing recordings")) {
                     Text(tr("من قائمة التسجيل اختر مشاركة M4A. البث مسموع على المخرج المختار فقط ولا يستبدل ميكروفون المكالمات.","Choose Share M4A from a recording’s menu. Live plays on your selected output only and cannot replace a call microphone."))
                 }
                 Section(tr("جودة التصدير","Export quality")) {

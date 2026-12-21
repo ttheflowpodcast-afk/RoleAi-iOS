@@ -1,0 +1,94 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 77;
+    objects = {
+        CCB410000000000000000001 = {
+            isa = PBXProject;
+            attributes = { BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2600; };
+            buildConfigurationList = CCB410000000000000000010;
+            compatibilityVersion = "Xcode 16.0";
+            developmentRegion = en;
+            hasScannedForEncodings = 0;
+            knownRegions = (en, Base, ar,);
+            mainGroup = CCB410000000000000000002;
+            preferredProjectObjectVersion = 77;
+            productRefGroup = CCB410000000000000000003;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (CCB410000000000000000005,);
+        };
+        CCB410000000000000000002 = {
+            isa = PBXGroup;
+            children = (CCB410000000000000000004, CCB410000000000000000007, CCB410000000000000000008, CCB410000000000000000016, CCB410000000000000000003,);
+            sourceTree = "<group>";
+        };
+        CCB410000000000000000003 = {
+            isa = PBXGroup;
+            children = (CCB410000000000000000006,);
+            name = Products;
+            sourceTree = "<group>";
+        };
+        CCB410000000000000000004 = {
+            isa = PBXFileSystemSynchronizedRootGroup;
+            path = RoleAi;
+            sourceTree = "<group>";
+        };
+        CCB410000000000000000005 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = CCB410000000000000000011;
+            buildPhases = (CCB41000000000000000000A, CCB41000000000000000000B, CCB41000000000000000000C,);
+            buildRules = ();
+            dependencies = ();
+            fileSystemSynchronizedGroups = (CCB410000000000000000004,);
+            name = RoleAi;
+            packageProductDependencies = ();
+            productName = RoleAi;
+            productReference = CCB410000000000000000006;
+            productType = "com.apple.product-type.application";
+        };
+        CCB410000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RoleAi.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        CCB410000000000000000007 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Assets.xcassets; sourceTree = "<group>"; };
+        CCB410000000000000000008 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Resources/Info.plist; sourceTree = "<group>"; };
+        CCB410000000000000000009 = {isa = PBXBuildFile; fileRef = CCB410000000000000000007; };
+        CCB41000000000000000000A = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        CCB41000000000000000000B = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        CCB41000000000000000000C = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (CCB410000000000000000009,); runOnlyForDeploymentPostprocessing = 0; };
+        CCB410000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (CCB410000000000000000012, CCB410000000000000000013,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        CCB410000000000000000011 = {isa = XCConfigurationList; buildConfigurations = (CCB410000000000000000014, CCB410000000000000000015,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        CCB410000000000000000012 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                SDKROOT = iphoneos;
+                IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+                CLANG_ENABLE_MODULES = YES;
+                SWIFT_VERSION = 6.0;
+                SWIFT_STRICT_CONCURRENCY = complete;
+                SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+                SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+                ENABLE_TESTABILITY = YES;
+            };
+            name = Debug;
+        };
+        CCB410000000000000000013 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                SDKROOT = iphoneos;
+                IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+                CLANG_ENABLE_MODULES = YES;
+                SWIFT_VERSION = 6.0;
+                SWIFT_STRICT_CONCURRENCY = complete;
+                SWIFT_OPTIMIZATION_LEVEL = "-O";
+                SWIFT_COMPILATION_MODE = wholemodule;
+                DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+                VALIDATE_PRODUCT = YES;
+            };
+            name = Release;
+        };
+        CCB410000000000000000014 = {isa = XCBuildConfiguration; baseConfigurationReference = CCB410000000000000000016; buildSettings = {}; name = Debug; };
+        CCB410000000000000000015 = {isa = XCBuildConfiguration; baseConfigurationReference = CCB410000000000000000016; buildSettings = {}; name = Release; };
+        CCB410000000000000000016 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Resources/RoleAi.xcconfig; sourceTree = SOURCE_ROOT; };
+    };
+    rootObject = CCB410000000000000000001;
+}

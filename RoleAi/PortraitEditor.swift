@@ -57,9 +57,15 @@ struct PortraitEditor: View {
                 if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }
                 ScrollView {
                     VStack(alignment:.leading,spacing:12) {
-                        Text(tr("الشخصيات","Characters")).font(.headline)
+                        Text(tr("أيقونات الصوت","Voice icons")).font(.headline)
+                        LazyVGrid(columns:[GridItem(.adaptive(minimum:84),spacing:12)],spacing:12) {
+                            ForEach(Portrait.characterCount..<Portrait.count,id:\.self) { i in
+                                tile(Portrait(style:i))
+                            }
+                        }
+                        Text(tr("الشخصيات","Characters")).font(.headline).padding(.top,8)
                         LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:12),count:3),spacing:12) {
-                            ForEach(0..<Portrait.count,id:\.self) { i in
+                            ForEach(0..<Portrait.characterCount,id:\.self) { i in
                                 tile(Portrait(style:i))
                             }
                             if draft.portrait.photo != nil { tile(draft.portrait) }

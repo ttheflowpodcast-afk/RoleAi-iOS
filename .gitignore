@@ -24,3 +24,10 @@ Engineering/xvc/out/
 Engineering/xvc/extra/
 Engineering/xvc/testvectors/
 Engineering/xvc/hyperparams.yaml
+
+build/
+DerivedData/
+xcuserdata/
+*.ipa
+*.p12
+*.mobileprovision

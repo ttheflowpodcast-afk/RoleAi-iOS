@@ -10,12 +10,15 @@ extension Portrait {
             Color(red:0.31,green:0.87,blue:0.78), Color(red:1,green:0.58,blue:0.23),
             Color(red:0.86,green:0.87,blue:1), Color(red:0.98,green:0.23,blue:0.57)
         ]
-        return colors[style]
+        return style < Self.characterCount ? colors[style] : VoiceGlyph.accents[style - Self.characterCount]
     }
     func title(_ english: Bool) -> String {
         let ar = ["ضفدع","زهرة","بحّار","خوخة","نجمة","قطّة","برعم","شمسة","غيمة","قلب"]
         let en = ["Pip","Poppy","Skipper","Peach","Star","Kit","Sprout","Sunny","Nimbus","Heart"]
         if photo != nil { return english ? "Custom photo" : "صورة مخصّصة" }
+        if style >= Self.characterCount {
+            return (english ? VoiceGlyph.names : VoiceGlyph.arabic)[style - Self.characterCount]
+        }
         return (english ? en : ar)[style]
     }
 }
@@ -70,7 +73,11 @@ struct VoiceDot: View {
             let unit = min(size.width,size.height)/100
             context.translateBy(x:(size.width-unit*100)/2,y:(size.height-unit*100)/2)
             context.scaleBy(x:unit,y:unit)
-            DotArt.draw(&context,index:index,tint:tone,pose:pose)
+            if index < Portrait.characterCount {
+                DotArt.draw(&context,index:index,tint:tone,pose:pose)
+            } else {
+                VoiceGlyph.draw(&context, variant:index - Portrait.characterCount, pose:pose, compact:unit < 0.55)
+            }
         }
     }
 }

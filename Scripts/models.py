@@ -1,4 +1,4 @@
-"""Package locally validated exports and pin their digests in a separate app ZIP."""
+"""Package locally validated exports and pin their digests in a separate Xcode project."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -23,7 +23,7 @@ if not args.check:
     out.mkdir(parents=True)
     shutil.copytree(ROOT / "RoleAi", out / "RoleAi")
     shutil.copytree(ROOT / "Resources", out / "Resources")
-    shutil.copy(ROOT / "project.yml", out / "project.yml")
+    shutil.copytree(ROOT / "RoleAi.xcodeproj", out / "RoleAi.xcodeproj", ignore=shutil.ignore_patterns("xcuserdata"))
 
 def process(source, base):
     text = (ROOT / "RoleAi" / source).read_text()
@@ -68,4 +68,4 @@ def process(source, base):
 process("XVCFiles.swift", True)
 process("XVCUpgrade.swift", False)
 if not args.check:
-    print("Run xcodegen generate in", out)
+    print("Open RoleAi.xcodeproj in", out)
