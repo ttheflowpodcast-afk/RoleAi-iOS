@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://roleai-w3r9.netlify.app/sitemap.xml
