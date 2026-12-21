@@ -41,7 +41,7 @@ jobs:
           ditto build/Build/Products/Release-iphoneos/RoleAi.app Payload/RoleAi.app
           app=Payload/RoleAi.app
           test -x "$app/RoleAi"
-          lipo -verify_arch arm64 "$app/RoleAi"
+          lipo "$app/RoleAi" -verify_arch arm64
           test -s "$app/Assets.car"
           plutil -lint "$app/Info.plist"
           for key in NSMicrophoneUsageDescription NSMicrophoneInjectionUsageDescription CFBundleIcons; do
