@@ -1,0 +1,19 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.7.0+cpu
+torchaudio==2.7.0+cpu
+transformers==4.44.1
+x-transformers==1.40.2
+safetensors==0.5.3
+coremltools==8.3.0
+protobuf==7.37.1
+scipy==1.17.0
+numpy==1.26.4
+soundfile==0.14.0
+einops==0.8.0
+einx==0.3.0
+PyYAML==6.0.3
+tokenizers==0.19.1
+huggingface_hub==0.25.2
+regex==2026.12.19
+tqdm==4.70.2
+packaging==26.3
