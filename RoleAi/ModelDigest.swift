@@ -1,5 +1,4 @@
-// Streaming SHA-256 for model installation. The Appwright SDK slice varies
-// between installations. No third-party package or network access is needed.
+// Streaming SHA-256 for local model installation and portable validation.
 #if canImport(CommonCrypto)
 import CommonCrypto
 

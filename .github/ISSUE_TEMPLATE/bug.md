@@ -7,7 +7,7 @@ about: Report a reproducible audio, import or interface issue
 ### Actual result
 
 ### Environment
-- App revision, device, iOS and Appwright versions
+- App revision, device, iOS and Xcode versions
 - Model, precision and audio route if relevant
 
 Please omit private audio, account information and identifying logs.
