@@ -8,14 +8,14 @@ permissions:
   contents: read
 jobs:
   device:
-    runs-on: macos-26
+    runs-on: macos-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Generate the Xcode project
         run: |
           xcodebuild -version
-          brew install xcodegen
+          command -v xcodegen || brew install xcodegen
           xcodegen generate
       - uses: actions/upload-artifact@v4
         with:

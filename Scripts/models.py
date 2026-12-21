@@ -4,8 +4,6 @@ import hashlib
 from pathlib import Path
 import re
 import shutil
-import subprocess
-import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,8 +22,8 @@ if out.is_relative_to(ROOT) or out.exists():
 if not args.check:
     out.mkdir(parents=True)
     shutil.copytree(ROOT / "RoleAi", out / "RoleAi")
-    (out / "Scripts").mkdir()
-    shutil.copy(ROOT / "Scripts/package.py", out / "Scripts")
+    shutil.copytree(ROOT / "Resources", out / "Resources")
+    shutil.copy(ROOT / "project.yml", out / "project.yml")
 
 def process(source, base):
     text = (ROOT / "RoleAi" / source).read_text()
@@ -70,4 +68,4 @@ def process(source, base):
 process("XVCFiles.swift", True)
 process("XVCUpgrade.swift", False)
 if not args.check:
-    subprocess.run([sys.executable, out / "Scripts/package.py"], check=True)
+    print("Run xcodegen generate in", out)

@@ -16,16 +16,14 @@ targets:
     platform: iOS
     sources:
       - path: RoleAi
-        excludes: [project.json]
       - Resources/Assets.xcassets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.roleai.open.ios
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Resources/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: RoleAi
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: Record your voice and convert speech locally on this iPhone.
-        INFOPLIST_KEY_NSMicrophoneInjectionUsageDescription: Add a voice clip you select to a supported call so both sides can hear it.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait

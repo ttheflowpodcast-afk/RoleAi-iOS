@@ -26,9 +26,6 @@ jobs:
         run: |
           set -euo pipefail
           mkdir artifacts
-          python3 Scripts/package.py
-          git diff --exit-code -- Downloads
-          cp Downloads/RoleAi-Appwright.zip artifacts/
           while read -r revision pack; do
             [[ "$revision" =~ ^[0-9a-f]{40}$ && "$pack" =~ ^[a-z0-9-]+$ ]]
             git fetch --no-tags --depth 1 origin "refs/heads/$pack"

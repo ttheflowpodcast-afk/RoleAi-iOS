@@ -478,6 +478,7 @@ final class AudioStudio: ObservableObject {
                 try matchStore?.commit(rows.filter { !$0.samples.contains(url.lastPathComponent) })
             }
             try fm.removeItem(at: url)
+            CallClips.mark(url, converted: false)
             if playingPreview { stop() }
             previewData = nil
             info[url] = nil
@@ -752,6 +753,7 @@ final class AudioStudio: ObservableObject {
                     status = try await inference.render(take, refs: refs, output: output, mode: mode, k: k, network:network, emphasis:costs) { [weak self] text in
                         Task { @MainActor in if self?.busy == true { self?.status = text } }
                     }
+                    CallClips.mark(output, converted: true)
                     rename(output, "AI · " + (names[take.lastPathComponent] ?? take.deletingPathExtension().lastPathComponent))
                     try reload()
                 } else {

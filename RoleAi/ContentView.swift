@@ -220,6 +220,13 @@ struct ContentView: View {
                     }.pickerStyle(.segmented)
                     Toggle("English",isOn:$english)
                 }
+                Section {
+                    NavigationLink {
+                        CallAudioView(audio: audio, english: english)
+                    } label: {
+                        Label(tr("الصوت في المكالمات","Call audio"), systemImage:"phone.fill")
+                    }.disabled(blocked)
+                }
                 Section(tr("مخرج البث المباشر","Live output")) {
                     Picker(tr("التوجيه","Routing"), selection: $route) {
                         ForEach(MonitorRoute.allCases,id: \.self) { option in
