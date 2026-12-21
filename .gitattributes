@@ -1,0 +1,5 @@
+*.mlmodel binary
+*.parts binary
+*.f32 binary
+*.part0? binary
+*.bin binary

@@ -1,0 +1,1 @@
+Classic V5: WavLM-Large layer 6, kNN-VC prematched HiFi-GAN and Silero VAD. Converted to Core ML with shared weight reconstruction. See licenses in Models.
