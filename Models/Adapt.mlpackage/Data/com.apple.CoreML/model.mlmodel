@@ -1,0 +1,8910 @@
+Ÿ
+
+arg0*
+
+Ä
+†ÄR
+result*
+
+Äx†Ä¢ß¢-
+$com.github.apple.coremltools.version8.3.0¢7
+#com.github.apple.coremltools.sourcetorch==2.7.0+cpu¢:
++com.github.apple.coremltools.source_dialectTorchScript≤‚∫Ó∏
+main‰∏
+!
+arg0
+
+
+Ä
+
+CoreML7¥∏
+CoreML7ß∏resultå
+const 
+linear_pre_bias
+
+Ä*:
+val3
+
+Ä*"
+@model_path/weights/weight.bin@*%
+name
+
+"
+linear_pre_biasü
+const)
+linear_pre_weight
+
+Ä
+Ä
+*B
+val;
+
+Ä
+Ä
+*#
+@model_path/weights/weight.binÄ*'
+name
+
+"
+linear_pre_weight∫
+const6
+%upsample_0_0_de_conv_upsampler_1_bias
+
+Ä*<
+val5
+
+Ä*$
+@model_path/weights/weight.bin¿çx*;
+name3
++
+)"'
+%upsample_0_0_de_conv_upsampler_1_bias÷
+constD
+'upsample_0_0_de_conv_upsampler_1_weight
+
+Ä
+
+*H
+valA
+
+Ä
+
+*$
+@model_path/weights/weight.binÄöx*=
+name5
+-
++")
+'upsample_0_0_de_conv_upsampler_1_weightû
+const(
+upsample_0_1_embed_bias
+
+Ä*<
+val5
+
+Ä*$
+@model_path/weights/weight.bin¿ x*-
+name%
+
+"
+upsample_0_1_embed_biasº
+const7
+upsample_0_1_embed_weight
+
+Ä
+Ä
+*I
+valB
+
+Ä
+Ä
+*$
+@model_path/weights/weight.binÄ◊x*/
+name'
+
+"
+upsample_0_1_embed_weightù
+const'
+upsample_0_1_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿◊Ù*,
+name$
+
+"
+upsample_0_1_norm_bias°
+const)
+upsample_0_1_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ‰Ù*.
+name&
+
+"
+upsample_0_1_norm_weight´
+const.
+upsample_0_1_convnext_0_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿Ù*3
+name+
+#
+!"
+upsample_0_1_convnext_0_gamma∑
+const4
+#upsample_0_1_convnext_0_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ˝Ù*9
+name1
+)
+'"%
+#upsample_0_1_convnext_0_dwconv_bias”
+constB
+%upsample_0_1_convnext_0_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.bin¿âı*;
+name3
++
+)"'
+%upsample_0_1_convnext_0_dwconv_weight≥
+const2
+!upsample_0_1_convnext_0_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄﬁı*7
+name/
+'
+%"#
+!upsample_0_1_convnext_0_norm_bias∑
+const4
+#upsample_0_1_convnext_0_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿Íı*9
+name1
+)
+'"%
+#upsample_0_1_convnext_0_norm_weightπ
+const5
+$upsample_0_1_convnext_0_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ˜ı*:
+name2
+*
+("&
+$upsample_0_1_convnext_0_pwconv1_biasÀ
+const>
+&upsample_0_1_convnext_0_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿∑ˆ*<
+name4
+,
+*"(
+&upsample_0_1_convnext_0_pwconv1_weightπ
+const5
+$upsample_0_1_convnext_0_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ∏∂*:
+name2
+*
+("&
+$upsample_0_1_convnext_0_pwconv2_biasÀ
+const>
+&upsample_0_1_convnext_0_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿ƒ∂*<
+name4
+,
+*"(
+&upsample_0_1_convnext_0_pwconv2_weight´
+const.
+upsample_0_1_convnext_1_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ≈ˆ*3
+name+
+#
+!"
+upsample_0_1_convnext_1_gamma∑
+const4
+#upsample_0_1_convnext_1_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿—ˆ*9
+name1
+)
+'"%
+#upsample_0_1_convnext_1_dwconv_bias”
+constB
+%upsample_0_1_convnext_1_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.binÄﬁˆ*;
+name3
++
+)"'
+%upsample_0_1_convnext_1_dwconv_weight≥
+const2
+!upsample_0_1_convnext_1_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿≤˜*7
+name/
+'
+%"#
+!upsample_0_1_convnext_1_norm_bias∑
+const4
+#upsample_0_1_convnext_1_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄø˜*9
+name1
+)
+'"%
+#upsample_0_1_convnext_1_norm_weightπ
+const5
+$upsample_0_1_convnext_1_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿À˜*:
+name2
+*
+("&
+$upsample_0_1_convnext_1_pwconv1_biasÀ
+const>
+&upsample_0_1_convnext_1_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄå¯*<
+name4
+,
+*"(
+&upsample_0_1_convnext_1_pwconv1_weightπ
+const5
+$upsample_0_1_convnext_1_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿å∏*:
+name2
+*
+("&
+$upsample_0_1_convnext_1_pwconv2_biasÀ
+const>
+&upsample_0_1_convnext_1_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄô∏*<
+name4
+,
+*"(
+&upsample_0_1_convnext_1_pwconv2_weightµ
+const3
+"upsample_0_1_final_layer_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿ô¯*8
+name0
+(
+&"$
+"upsample_0_1_final_layer_norm_biasπ
+const5
+$upsample_0_1_final_layer_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ¶¯*:
+name2
+*
+("&
+$upsample_0_1_final_layer_norm_weightª
+const6
+%upsample_1_0_de_conv_upsampler_1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿≤¯*;
+name3
++
+)"'
+%upsample_1_0_de_conv_upsampler_1_bias◊
+constD
+'upsample_1_0_de_conv_upsampler_1_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.binÄø¯*=
+name5
+-
++")
+'upsample_1_0_de_conv_upsampler_1_weightü
+const(
+upsample_1_1_embed_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿Ô¯*-
+name%
+
+"
+upsample_1_1_embed_biasΩ
+const7
+upsample_1_1_embed_weight
+
+Ä
+Ä
+*J
+valC
+
+Ä
+Ä
+*%
+@model_path/weights/weight.binÄ¸¯*/
+name'
+
+"
+upsample_1_1_embed_weightù
+const'
+upsample_1_1_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿¸Ù
+*,
+name$
+
+"
+upsample_1_1_norm_bias°
+const)
+upsample_1_1_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄâı
+*.
+name&
+
+"
+upsample_1_1_norm_weight´
+const.
+upsample_1_1_convnext_0_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿ïı
+*3
+name+
+#
+!"
+upsample_1_1_convnext_0_gamma∑
+const4
+#upsample_1_1_convnext_0_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ¢ı
+*9
+name1
+)
+'"%
+#upsample_1_1_convnext_0_dwconv_bias”
+constB
+%upsample_1_1_convnext_0_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.bin¿Æı
+*;
+name3
++
+)"'
+%upsample_1_1_convnext_0_dwconv_weight≥
+const2
+!upsample_1_1_convnext_0_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÉˆ
+*7
+name/
+'
+%"#
+!upsample_1_1_convnext_0_norm_bias∑
+const4
+#upsample_1_1_convnext_0_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿èˆ
+*9
+name1
+)
+'"%
+#upsample_1_1_convnext_0_norm_weightπ
+const5
+$upsample_1_1_convnext_0_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄúˆ
+*:
+name2
+*
+("&
+$upsample_1_1_convnext_0_pwconv1_biasÀ
+const>
+&upsample_1_1_convnext_0_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿‹ˆ
+*<
+name4
+,
+*"(
+&upsample_1_1_convnext_0_pwconv1_weightπ
+const5
+$upsample_1_1_convnext_0_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ›∂*:
+name2
+*
+("&
+$upsample_1_1_convnext_0_pwconv2_biasÀ
+const>
+&upsample_1_1_convnext_0_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿È∂*<
+name4
+,
+*"(
+&upsample_1_1_convnext_0_pwconv2_weight´
+const.
+upsample_1_1_convnext_1_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÍˆ*3
+name+
+#
+!"
+upsample_1_1_convnext_1_gamma∑
+const4
+#upsample_1_1_convnext_1_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿ˆˆ*9
+name1
+)
+'"%
+#upsample_1_1_convnext_1_dwconv_bias”
+constB
+%upsample_1_1_convnext_1_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.binÄÉ˜*;
+name3
++
+)"'
+%upsample_1_1_convnext_1_dwconv_weight≥
+const2
+!upsample_1_1_convnext_1_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿◊˜*7
+name/
+'
+%"#
+!upsample_1_1_convnext_1_norm_bias∑
+const4
+#upsample_1_1_convnext_1_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ‰˜*9
+name1
+)
+'"%
+#upsample_1_1_convnext_1_norm_weightπ
+const5
+$upsample_1_1_convnext_1_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿˜*:
+name2
+*
+("&
+$upsample_1_1_convnext_1_pwconv1_biasÀ
+const>
+&upsample_1_1_convnext_1_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄ±¯*<
+name4
+,
+*"(
+&upsample_1_1_convnext_1_pwconv1_weightπ
+const5
+$upsample_1_1_convnext_1_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿±∏*:
+name2
+*
+("&
+$upsample_1_1_convnext_1_pwconv2_biasÀ
+const>
+&upsample_1_1_convnext_1_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄæ∏*<
+name4
+,
+*"(
+&upsample_1_1_convnext_1_pwconv2_weightµ
+const3
+"upsample_1_1_final_layer_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿æ¯*8
+name0
+(
+&"$
+"upsample_1_1_final_layer_norm_biasπ
+const5
+$upsample_1_1_final_layer_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÀ¯*:
+name2
+*
+("&
+$upsample_1_1_final_layer_norm_weight£
+const*
+vocos_backbone_embed_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿◊¯*/
+name'
+
+"
+vocos_backbone_embed_bias¡
+const9
+vocos_backbone_embed_weight
+
+Ä
+Ä
+*J
+valC
+
+Ä
+Ä
+*%
+@model_path/weights/weight.binÄ‰¯*1
+name)
+!
+"
+vocos_backbone_embed_weight°
+const)
+vocos_backbone_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿‰Ù*.
+name&
+
+"
+vocos_backbone_norm_bias•
+const+
+vocos_backbone_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÒÙ*0
+name(
+ 
+"
+vocos_backbone_norm_weightØ
+const0
+vocos_backbone_convnext_0_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿˝Ù*5
+name-
+%
+#"!
+vocos_backbone_convnext_0_gammaª
+const6
+%vocos_backbone_convnext_0_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄäı*;
+name3
++
+)"'
+%vocos_backbone_convnext_0_dwconv_bias◊
+constD
+'vocos_backbone_convnext_0_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.bin¿ñı*=
+name5
+-
++")
+'vocos_backbone_convnext_0_dwconv_weight∑
+const4
+#vocos_backbone_convnext_0_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÎı*9
+name1
+)
+'"%
+#vocos_backbone_convnext_0_norm_biasª
+const6
+%vocos_backbone_convnext_0_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿˜ı*;
+name3
++
+)"'
+%vocos_backbone_convnext_0_norm_weightΩ
+const7
+&vocos_backbone_convnext_0_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÑˆ*<
+name4
+,
+*"(
+&vocos_backbone_convnext_0_pwconv1_biasœ
+const@
+(vocos_backbone_convnext_0_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿ƒˆ*>
+name6
+.
+,"*
+(vocos_backbone_convnext_0_pwconv1_weightΩ
+const7
+&vocos_backbone_convnext_0_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ≈∂*<
+name4
+,
+*"(
+&vocos_backbone_convnext_0_pwconv2_biasœ
+const@
+(vocos_backbone_convnext_0_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿—∂*>
+name6
+.
+,"*
+(vocos_backbone_convnext_0_pwconv2_weightØ
+const0
+vocos_backbone_convnext_1_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ“ˆ*5
+name-
+%
+#"!
+vocos_backbone_convnext_1_gammaª
+const6
+%vocos_backbone_convnext_1_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿ﬁˆ*;
+name3
++
+)"'
+%vocos_backbone_convnext_1_dwconv_bias◊
+constD
+'vocos_backbone_convnext_1_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.binÄÎˆ*=
+name5
+-
++")
+'vocos_backbone_convnext_1_dwconv_weight∑
+const4
+#vocos_backbone_convnext_1_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿ø˜*9
+name1
+)
+'"%
+#vocos_backbone_convnext_1_norm_biasª
+const6
+%vocos_backbone_convnext_1_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÃ˜*;
+name3
++
+)"'
+%vocos_backbone_convnext_1_norm_weightΩ
+const7
+&vocos_backbone_convnext_1_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿ÿ˜*<
+name4
+,
+*"(
+&vocos_backbone_convnext_1_pwconv1_biasœ
+const@
+(vocos_backbone_convnext_1_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄô¯*>
+name6
+.
+,"*
+(vocos_backbone_convnext_1_pwconv1_weightΩ
+const7
+&vocos_backbone_convnext_1_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿ô∏*<
+name4
+,
+*"(
+&vocos_backbone_convnext_1_pwconv2_biasœ
+const@
+(vocos_backbone_convnext_1_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄ¶∏*>
+name6
+.
+,"*
+(vocos_backbone_convnext_1_pwconv2_weightØ
+const0
+vocos_backbone_convnext_2_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿¶¯*5
+name-
+%
+#"!
+vocos_backbone_convnext_2_gammaª
+const6
+%vocos_backbone_convnext_2_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ≥¯*;
+name3
++
+)"'
+%vocos_backbone_convnext_2_dwconv_bias◊
+constD
+'vocos_backbone_convnext_2_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.bin¿ø¯*=
+name5
+-
++")
+'vocos_backbone_convnext_2_dwconv_weight∑
+const4
+#vocos_backbone_convnext_2_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄî˘*9
+name1
+)
+'"%
+#vocos_backbone_convnext_2_norm_biasª
+const6
+%vocos_backbone_convnext_2_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿†˘*;
+name3
++
+)"'
+%vocos_backbone_convnext_2_norm_weightΩ
+const7
+&vocos_backbone_convnext_2_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ≠˘*<
+name4
+,
+*"(
+&vocos_backbone_convnext_2_pwconv1_biasœ
+const@
+(vocos_backbone_convnext_2_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿Ì˘*>
+name6
+.
+,"*
+(vocos_backbone_convnext_2_pwconv1_weightΩ
+const7
+&vocos_backbone_convnext_2_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÓπ*<
+name4
+,
+*"(
+&vocos_backbone_convnext_2_pwconv2_biasœ
+const@
+(vocos_backbone_convnext_2_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿˙π*>
+name6
+.
+,"*
+(vocos_backbone_convnext_2_pwconv2_weightØ
+const0
+vocos_backbone_convnext_3_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ˚˘*5
+name-
+%
+#"!
+vocos_backbone_convnext_3_gammaª
+const6
+%vocos_backbone_convnext_3_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿á˙*;
+name3
++
+)"'
+%vocos_backbone_convnext_3_dwconv_bias◊
+constD
+'vocos_backbone_convnext_3_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.binÄî˙*=
+name5
+-
++")
+'vocos_backbone_convnext_3_dwconv_weight∑
+const4
+#vocos_backbone_convnext_3_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿Ë˙*9
+name1
+)
+'"%
+#vocos_backbone_convnext_3_norm_biasª
+const6
+%vocos_backbone_convnext_3_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄı˙*;
+name3
++
+)"'
+%vocos_backbone_convnext_3_norm_weightΩ
+const7
+&vocos_backbone_convnext_3_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿Å˚*<
+name4
+,
+*"(
+&vocos_backbone_convnext_3_pwconv1_biasœ
+const@
+(vocos_backbone_convnext_3_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄ¬˚*>
+name6
+.
+,"*
+(vocos_backbone_convnext_3_pwconv1_weightΩ
+const7
+&vocos_backbone_convnext_3_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿¬ª*<
+name4
+,
+*"(
+&vocos_backbone_convnext_3_pwconv2_biasœ
+const@
+(vocos_backbone_convnext_3_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄœª*>
+name6
+.
+,"*
+(vocos_backbone_convnext_3_pwconv2_weightØ
+const0
+vocos_backbone_convnext_4_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿œ˚*5
+name-
+%
+#"!
+vocos_backbone_convnext_4_gammaª
+const6
+%vocos_backbone_convnext_4_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ‹˚*;
+name3
++
+)"'
+%vocos_backbone_convnext_4_dwconv_bias◊
+constD
+'vocos_backbone_convnext_4_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.bin¿Ë˚*=
+name5
+-
++")
+'vocos_backbone_convnext_4_dwconv_weight∑
+const4
+#vocos_backbone_convnext_4_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄΩ¸*9
+name1
+)
+'"%
+#vocos_backbone_convnext_4_norm_biasª
+const6
+%vocos_backbone_convnext_4_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿…¸*;
+name3
++
+)"'
+%vocos_backbone_convnext_4_norm_weightΩ
+const7
+&vocos_backbone_convnext_4_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ÷¸*<
+name4
+,
+*"(
+&vocos_backbone_convnext_4_pwconv1_biasœ
+const@
+(vocos_backbone_convnext_4_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿ñ˝*>
+name6
+.
+,"*
+(vocos_backbone_convnext_4_pwconv1_weightΩ
+const7
+&vocos_backbone_convnext_4_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄóΩ *<
+name4
+,
+*"(
+&vocos_backbone_convnext_4_pwconv2_biasœ
+const@
+(vocos_backbone_convnext_4_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿£Ω *>
+name6
+.
+,"*
+(vocos_backbone_convnext_4_pwconv2_weightØ
+const0
+vocos_backbone_convnext_5_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ§˝!*5
+name-
+%
+#"!
+vocos_backbone_convnext_5_gammaª
+const6
+%vocos_backbone_convnext_5_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿∞˝!*;
+name3
++
+)"'
+%vocos_backbone_convnext_5_dwconv_bias◊
+constD
+'vocos_backbone_convnext_5_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.binÄΩ˝!*=
+name5
+-
++")
+'vocos_backbone_convnext_5_dwconv_weight∑
+const4
+#vocos_backbone_convnext_5_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿ë˛!*9
+name1
+)
+'"%
+#vocos_backbone_convnext_5_norm_biasª
+const6
+%vocos_backbone_convnext_5_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄû˛!*;
+name3
++
+)"'
+%vocos_backbone_convnext_5_norm_weightΩ
+const7
+&vocos_backbone_convnext_5_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿™˛!*<
+name4
+,
+*"(
+&vocos_backbone_convnext_5_pwconv1_biasœ
+const@
+(vocos_backbone_convnext_5_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄÎ˛!*>
+name6
+.
+,"*
+(vocos_backbone_convnext_5_pwconv1_weightΩ
+const7
+&vocos_backbone_convnext_5_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿Îæ#*<
+name4
+,
+*"(
+&vocos_backbone_convnext_5_pwconv2_biasœ
+const@
+(vocos_backbone_convnext_5_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄ¯æ#*>
+name6
+.
+,"*
+(vocos_backbone_convnext_5_pwconv2_weightØ
+const0
+vocos_backbone_convnext_6_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿¯˛$*5
+name-
+%
+#"!
+vocos_backbone_convnext_6_gammaª
+const6
+%vocos_backbone_convnext_6_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÖˇ$*;
+name3
++
+)"'
+%vocos_backbone_convnext_6_dwconv_bias◊
+constD
+'vocos_backbone_convnext_6_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.bin¿ëˇ$*=
+name5
+-
++")
+'vocos_backbone_convnext_6_dwconv_weight∑
+const4
+#vocos_backbone_convnext_6_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÊˇ$*9
+name1
+)
+'"%
+#vocos_backbone_convnext_6_norm_biasª
+const6
+%vocos_backbone_convnext_6_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿Úˇ$*;
+name3
++
+)"'
+%vocos_backbone_convnext_6_norm_weightΩ
+const7
+&vocos_backbone_convnext_6_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄˇˇ$*<
+name4
+,
+*"(
+&vocos_backbone_convnext_6_pwconv1_biasœ
+const@
+(vocos_backbone_convnext_6_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿øÄ%*>
+name6
+.
+,"*
+(vocos_backbone_convnext_6_pwconv1_weightΩ
+const7
+&vocos_backbone_convnext_6_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ¿¿&*<
+name4
+,
+*"(
+&vocos_backbone_convnext_6_pwconv2_biasœ
+const@
+(vocos_backbone_convnext_6_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿Ã¿&*>
+name6
+.
+,"*
+(vocos_backbone_convnext_6_pwconv2_weightØ
+const0
+vocos_backbone_convnext_7_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÕÄ(*5
+name-
+%
+#"!
+vocos_backbone_convnext_7_gammaª
+const6
+%vocos_backbone_convnext_7_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿ŸÄ(*;
+name3
++
+)"'
+%vocos_backbone_convnext_7_dwconv_bias◊
+constD
+'vocos_backbone_convnext_7_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.binÄÊÄ(*=
+name5
+-
++")
+'vocos_backbone_convnext_7_dwconv_weight∑
+const4
+#vocos_backbone_convnext_7_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿∫Å(*9
+name1
+)
+'"%
+#vocos_backbone_convnext_7_norm_biasª
+const6
+%vocos_backbone_convnext_7_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ«Å(*;
+name3
++
+)"'
+%vocos_backbone_convnext_7_norm_weightΩ
+const7
+&vocos_backbone_convnext_7_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿”Å(*<
+name4
+,
+*"(
+&vocos_backbone_convnext_7_pwconv1_biasœ
+const@
+(vocos_backbone_convnext_7_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄîÇ(*>
+name6
+.
+,"*
+(vocos_backbone_convnext_7_pwconv1_weightΩ
+const7
+&vocos_backbone_convnext_7_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿î¬)*<
+name4
+,
+*"(
+&vocos_backbone_convnext_7_pwconv2_biasœ
+const@
+(vocos_backbone_convnext_7_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄ°¬)*>
+name6
+.
+,"*
+(vocos_backbone_convnext_7_pwconv2_weightØ
+const0
+vocos_backbone_convnext_8_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿°Ç+*5
+name-
+%
+#"!
+vocos_backbone_convnext_8_gammaª
+const6
+%vocos_backbone_convnext_8_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÆÇ+*;
+name3
++
+)"'
+%vocos_backbone_convnext_8_dwconv_bias◊
+constD
+'vocos_backbone_convnext_8_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.bin¿∫Ç+*=
+name5
+-
++")
+'vocos_backbone_convnext_8_dwconv_weight∑
+const4
+#vocos_backbone_convnext_8_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄèÉ+*9
+name1
+)
+'"%
+#vocos_backbone_convnext_8_norm_biasª
+const6
+%vocos_backbone_convnext_8_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿õÉ+*;
+name3
++
+)"'
+%vocos_backbone_convnext_8_norm_weightΩ
+const7
+&vocos_backbone_convnext_8_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ®É+*<
+name4
+,
+*"(
+&vocos_backbone_convnext_8_pwconv1_biasœ
+const@
+(vocos_backbone_convnext_8_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿ËÉ+*>
+name6
+.
+,"*
+(vocos_backbone_convnext_8_pwconv1_weightΩ
+const7
+&vocos_backbone_convnext_8_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÈ√,*<
+name4
+,
+*"(
+&vocos_backbone_convnext_8_pwconv2_biasœ
+const@
+(vocos_backbone_convnext_8_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿ı√,*>
+name6
+.
+,"*
+(vocos_backbone_convnext_8_pwconv2_weightØ
+const0
+vocos_backbone_convnext_9_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄˆÉ.*5
+name-
+%
+#"!
+vocos_backbone_convnext_9_gammaª
+const6
+%vocos_backbone_convnext_9_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿ÇÑ.*;
+name3
++
+)"'
+%vocos_backbone_convnext_9_dwconv_bias◊
+constD
+'vocos_backbone_convnext_9_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.binÄèÑ.*=
+name5
+-
++")
+'vocos_backbone_convnext_9_dwconv_weight∑
+const4
+#vocos_backbone_convnext_9_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿„Ñ.*9
+name1
+)
+'"%
+#vocos_backbone_convnext_9_norm_biasª
+const6
+%vocos_backbone_convnext_9_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÑ.*;
+name3
++
+)"'
+%vocos_backbone_convnext_9_norm_weightΩ
+const7
+&vocos_backbone_convnext_9_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿¸Ñ.*<
+name4
+,
+*"(
+&vocos_backbone_convnext_9_pwconv1_biasœ
+const@
+(vocos_backbone_convnext_9_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄΩÖ.*>
+name6
+.
+,"*
+(vocos_backbone_convnext_9_pwconv1_weightΩ
+const7
+&vocos_backbone_convnext_9_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿Ω≈/*<
+name4
+,
+*"(
+&vocos_backbone_convnext_9_pwconv2_biasœ
+const@
+(vocos_backbone_convnext_9_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄ ≈/*>
+name6
+.
+,"*
+(vocos_backbone_convnext_9_pwconv2_weight±
+const1
+ vocos_backbone_convnext_10_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿ Ö1*6
+name.
+&
+$""
+ vocos_backbone_convnext_10_gammaΩ
+const7
+&vocos_backbone_convnext_10_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ◊Ö1*<
+name4
+,
+*"(
+&vocos_backbone_convnext_10_dwconv_biasŸ
+constE
+(vocos_backbone_convnext_10_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.bin¿„Ö1*>
+name6
+.
+,"*
+(vocos_backbone_convnext_10_dwconv_weightπ
+const5
+$vocos_backbone_convnext_10_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ∏Ü1*:
+name2
+*
+("&
+$vocos_backbone_convnext_10_norm_biasΩ
+const7
+&vocos_backbone_convnext_10_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿ƒÜ1*<
+name4
+,
+*"(
+&vocos_backbone_convnext_10_norm_weightø
+const8
+'vocos_backbone_convnext_10_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄ—Ü1*=
+name5
+-
++")
+'vocos_backbone_convnext_10_pwconv1_bias—
+constA
+)vocos_backbone_convnext_10_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿ëá1*?
+name7
+/
+-"+
+)vocos_backbone_convnext_10_pwconv1_weightø
+const8
+'vocos_backbone_convnext_10_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄí«2*=
+name5
+-
++")
+'vocos_backbone_convnext_10_pwconv2_bias—
+constA
+)vocos_backbone_convnext_10_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.bin¿û«2*?
+name7
+/
+-"+
+)vocos_backbone_convnext_10_pwconv2_weight±
+const1
+ vocos_backbone_convnext_11_gamma
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄüá4*6
+name.
+&
+$""
+ vocos_backbone_convnext_11_gammaΩ
+const7
+&vocos_backbone_convnext_11_dwconv_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿´á4*<
+name4
+,
+*"(
+&vocos_backbone_convnext_11_dwconv_biasŸ
+constE
+(vocos_backbone_convnext_11_dwconv_weight
+
+Ä
+
+*I
+valB
+
+Ä
+
+*%
+@model_path/weights/weight.binÄ∏á4*>
+name6
+.
+,"*
+(vocos_backbone_convnext_11_dwconv_weightπ
+const5
+$vocos_backbone_convnext_11_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿åà4*:
+name2
+*
+("&
+$vocos_backbone_convnext_11_norm_biasΩ
+const7
+&vocos_backbone_convnext_11_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄôà4*<
+name4
+,
+*"(
+&vocos_backbone_convnext_11_norm_weightø
+const8
+'vocos_backbone_convnext_11_pwconv1_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿•à4*=
+name5
+-
++")
+'vocos_backbone_convnext_11_pwconv1_bias—
+constA
+)vocos_backbone_convnext_11_pwconv1_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄÊà4*?
+name7
+/
+-"+
+)vocos_backbone_convnext_11_pwconv1_weightø
+const8
+'vocos_backbone_convnext_11_pwconv2_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿Ê»5*=
+name5
+-
++")
+'vocos_backbone_convnext_11_pwconv2_bias—
+constA
+)vocos_backbone_convnext_11_pwconv2_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄÛ»5*?
+name7
+/
+-"+
+)vocos_backbone_convnext_11_pwconv2_weightπ
+const5
+$vocos_backbone_final_layer_norm_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿Ûà7*:
+name2
+*
+("&
+$vocos_backbone_final_layer_norm_biasΩ
+const7
+&vocos_backbone_final_layer_norm_weight
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.binÄÄâ7*<
+name4
+,
+*"(
+&vocos_backbone_final_layer_norm_weightá
+const
+linear_bias
+
+Ä*=
+val6
+
+Ä*%
+@model_path/weights/weight.bin¿åâ7*!
+name
+
+"
+linear_biasô
+const%
+linear_weight
+
+Ä
+Ä*D
+val=
+
+Ä
+Ä*%
+@model_path/weights/weight.binÄ≠â7*#
+name
+
+"
+linear_weighto
+const
+input_1_perm_0
+
+
+* 
+val
+
+
+	
+
+ *$
+name
+
+"
+input_1_perm_0Ä
+	transpose
+x
+
+arg0
+perm
+
+input_1_perm_0$
+input_1
+
+
+
+Ä
+*"
+name
+
+"
+transpose_65ö
+linear
+x
+	
+input_1
+weight
+
+linear_pre_weight
+bias
+
+linear_pre_bias 
+x_3
+
+
+
+Ä*
+name
+
+"
+
+linear_0O
+const
+var_12
+*
+val
+
+
+
+
+ÕÃL>*
+name
+
+	"
+op_12O
+const
+var_21
+*
+val
+
+
+
+
+Ω7Ü5*
+name
+
+	"
+op_21g
+const
+
+x_5_perm_0
+
+
+* 
+val
+
+
+	
+
+ * 
+name
+
+"
+
+x_5_perm_0w
+const"
+transpose_0_perm_0
+
+
+* 
+val
+
+
+	
+
+ *(
+name 
+
+"
+transpose_0_perm_0m
+const
+tile_0_reps_0
+
+
+* 
+val
+
+
+	
+
+*#
+name
+
+"
+tile_0_reps_0w
+	transpose
+x
+
+x_3
+perm
+
+
+x_5_perm_0 
+x_5
+
+
+Ä
+*"
+name
+
+"
+transpose_64á
+	transpose
+x
+
+x_5
+perm
+
+transpose_0_perm_0(
+transpose_0
+
+
+
+Ä*"
+name
+
+"
+transpose_63z
+tile
+x
+
+transpose_0
+reps
+
+tile_0_reps_0#
+tile_0
+
+<
+
+Ä*
+name
+
+
+"
+tile_0e
+const
+concat_0
+
+
+*"
+val
+
+
+
+	
+Ä*
+name
+
+"
+
+concat_0Ä
+reshape
+x
+
+
+tile_0
+shape
+
+
+concat_0,
+	reshape_0
+
+
+
+
+Ä*
+name
+
+"
+	reshape_0x
+const"
+transpose_1_perm_0
+
+
+*!
+val
+
+
+
+
+
+ *(
+name 
+
+"
+transpose_1_perm_0m
+const
+concat_1
+
+
+**
+val#
+
+
+
+
+ˇˇˇˇˇˇˇˇˇÄ*
+name
+
+"
+
+concat_1ì
+	transpose
+x
+
+	reshape_0
+perm
+
+transpose_1_perm_0.
+transpose_1
+
+
+
+
+Ä*"
+name
+
+"
+transpose_62
+reshape
+x
+
+transpose_1
+shape
+
+
+concat_1&
+	reshape_1
+
+<
+
+Ä*
+name
+
+"
+	reshape_1y
+const#
+repeat_res_1_perm_0
+
+
+* 
+val
+
+
+	
+
+ *)
+name!
+
+"
+repeat_res_1_perm_0t
+
+leaky_relu
+x
+
+x_5
+alpha
+
+
+var_12$
+input_3
+
+
+Ä
+*
+name
+
+"	
+input_3t
+const
+deconv_res_1_pad_type_0
+*
+val
+
+
+"
+custom*-
+name%
+
+"
+deconv_res_1_pad_type_0v
+const"
+deconv_res_1_pad_0
+
+
+*
+val
+
+
+
+
+*(
+name 
+
+"
+deconv_res_1_pad_0}
+const&
+deconv_res_1_strides_0
+
+
+*
+val
+
+
+
+
+*,
+name$
+
+"
+deconv_res_1_strides_0l
+const
+deconv_res_1_groups_0
+*
+val
+
+
+Ä*+
+name#
+
+"
+deconv_res_1_groups_0Å
+const(
+deconv_res_1_dilations_0
+
+
+*
+val
+
+
+
+
+*.
+name&
+
+"
+deconv_res_1_dilations_0¨
+const<
+,deconv_res_1_has_output_shape_output_shape_0
+
+
+*!
+val
+
+
+
+
+
+Ä<*B
+name:
+2
+0".
+,deconv_res_1_has_output_shape_output_shape_0˛
+conv_transpose
+x
+	
+input_3
+pad
+
+deconv_res_1_pad_0%
+strides
+
+deconv_res_1_strides_0@
+output_shape0
+.
+,deconv_res_1_has_output_shape_output_shape_01
+bias)
+'
+%upsample_0_0_de_conv_upsampler_1_bias)
+	dilations
+
+deconv_res_1_dilations_0'
+pad_type
+
+deconv_res_1_pad_type_0#
+groups
+
+deconv_res_1_groups_05
+weight+
+)
+'upsample_0_0_de_conv_upsampler_1_weight:
+deconv_res_1_has_output_shape
+
+
+Ä
+<*3
+name+
+#
+!"
+deconv_res_1_has_output_shapeè
+	transpose
+x
+
+	reshape_1
+perm
+
+repeat_res_1_perm_0)
+repeat_res_1
+
+
+Ä
+<*"
+name
+
+"
+transpose_61ï
+add
+x
+
+repeat_res_1&
+y!
+
+deconv_res_1_has_output_shape*
+upmerge_res_1
+
+
+Ä
+<*#
+name
+
+"
+upmerge_res_1v
+add
+x
+
+upmerge_res_1
+y
+
+repeat_res_1#
+var_40
+
+
+Ä
+<*
+name
+
+	"
+op_40s
+add
+x
+
+
+var_40
+y
+
+upmerge_res_1$
+input_5
+
+
+Ä
+<*
+name
+
+"	
+input_5b
+const
+x_7_pad_type_0
+*
+val
+
+
+"
+custom*$
+name
+
+"
+x_7_pad_type_0d
+const
+	x_7_pad_0
+
+
+*
+val
+
+
+
+
+*
+name
+
+"
+	x_7_pad_0k
+const
+x_7_strides_0
+
+
+*
+val
+
+
+
+
+*#
+name
+
+"
+x_7_strides_0o
+const
+x_7_dilations_0
+
+
+*
+val
+
+
+
+
+*%
+name
+
+"
+x_7_dilations_0Y
+const
+x_7_groups_0
+*
+val
+
+
+*"
+name
+
+"
+x_7_groups_0µ
+conv
+x
+	
+input_5'
+weight
+
+upsample_0_1_embed_weight
+groups
+
+x_7_groups_0#
+bias
+
+upsample_0_1_embed_bias 
+	dilations
+
+x_7_dilations_0
+pad_type
+
+x_7_pad_type_0
+strides
+
+x_7_strides_0
+pad
+
+	x_7_pad_0 
+x_7
+
+
+Ä
+<*
+name
+	
+"
+x_7o
+const
+input_7_perm_0
+
+
+* 
+val
+
+
+	
+
+ *$
+name
+
+"
+input_7_perm_0n
+const
+
+x_9_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ* 
+name
+
+"
+
+x_9_axes_0
+	transpose
+x
+
+x_7
+perm
+
+input_7_perm_0$
+input_7
+
+
+<
+Ä*"
+name
+
+"
+transpose_60’
+
+layer_norm
+x
+	
+input_7"
+beta
+
+upsample_0_1_norm_bias%
+gamma
+
+upsample_0_1_norm_weight
+epsilon
+
+
+var_21
+axes
+
+
+x_9_axes_0 
+x_9
+
+
+<
+Ä*
+name
+	
+"
+x_9d
+const
+x_11_pad_type_0
+*
+val
+
+
+"
+custom*%
+name
+
+"
+x_11_pad_type_0f
+const
+
+x_11_pad_0
+
+
+*
+val
+
+
+
+
+* 
+name
+
+"
+
+x_11_pad_0\
+const
+x_11_groups_0
+*
+val
+
+
+Ä*#
+name
+
+"
+x_11_groups_0m
+const
+x_11_strides_0
+
+
+*
+val
+
+
+
+
+*$
+name
+
+"
+x_11_strides_0q
+const 
+x_11_dilations_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+x_11_dilations_0w
+const"
+transpose_4_perm_0
+
+
+* 
+val
+
+
+	
+
+ *(
+name 
+
+"
+transpose_4_perm_0á
+	transpose
+x
+
+x_9
+perm
+
+transpose_4_perm_0(
+transpose_4
+
+
+Ä
+<*"
+name
+
+"
+transpose_59ÿ
+conv
+x
+
+transpose_43
+weight)
+'
+%upsample_0_1_convnext_0_dwconv_weight
+groups
+
+x_11_groups_0/
+bias'
+%
+#upsample_0_1_convnext_0_dwconv_bias!
+	dilations
+
+x_11_dilations_0
+pad_type
+
+x_11_pad_type_0
+strides
+
+x_11_strides_0
+pad
+
+
+x_11_pad_0!
+x_11
+
+
+Ä
+<*
+name
+
+
+"
+x_11q
+const
+input_11_perm_0
+
+
+* 
+val
+
+
+	
+
+ *%
+name
+
+"
+input_11_perm_0x
+const
+input_13_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*%
+name
+
+"
+input_13_axes_0Ç
+	transpose
+x
+
+x_11
+perm
+
+input_11_perm_0%
+input_11
+
+
+<
+Ä*"
+name
+
+"
+transpose_58˚
+
+layer_norm
+x
+
+
+input_11-
+beta%
+#
+!upsample_0_1_convnext_0_norm_bias0
+gamma'
+%
+#upsample_0_1_convnext_0_norm_weight
+epsilon
+
+
+var_21
+axes
+
+input_13_axes_0%
+input_13
+
+
+<
+Ä*
+name
+
+"
+
+input_13 
+linear
+x
+
+
+input_134
+weight*
+(
+&upsample_0_1_convnext_0_pwconv1_weight0
+bias(
+&
+$upsample_0_1_convnext_0_pwconv1_bias%
+input_15
+
+
+<
+Ä*
+name
+
+"
+
+linear_1c
+const
+input_17_mode_0
+*
+val
+
+	"
+EXACT*%
+name
+
+"
+input_17_mode_0}
+gelu
+x
+
+
+input_15
+mode
+
+input_17_mode_0%
+input_17
+
+
+<
+Ä*
+name
+
+"
+
+input_17∆
+linear
+x
+
+
+input_174
+weight*
+(
+&upsample_0_1_convnext_0_pwconv2_weight0
+bias(
+&
+$upsample_0_1_convnext_0_pwconv2_bias!
+x_13
+
+
+<
+Ä*
+name
+
+"
+
+linear_2{
+mul&
+x!
+
+upsample_0_1_convnext_0_gamma
+y
+
+x_13!
+x_15
+
+
+<
+Ä*
+name
+
+
+"
+x_15i
+add
+x
+
+x_9
+y
+
+x_15%
+input_19
+
+
+<
+Ä*
+name
+
+"
+
+input_19d
+const
+x_19_pad_type_0
+*
+val
+
+
+"
+custom*%
+name
+
+"
+x_19_pad_type_0f
+const
+
+x_19_pad_0
+
+
+*
+val
+
+
+
+
+* 
+name
+
+"
+
+x_19_pad_0\
+const
+x_19_groups_0
+*
+val
+
+
+Ä*#
+name
+
+"
+x_19_groups_0m
+const
+x_19_strides_0
+
+
+*
+val
+
+
+
+
+*$
+name
+
+"
+x_19_strides_0q
+const 
+x_19_dilations_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+x_19_dilations_0w
+const"
+transpose_5_perm_0
+
+
+* 
+val
+
+
+	
+
+ *(
+name 
+
+"
+transpose_5_perm_0å
+	transpose
+x
+
+
+input_19
+perm
+
+transpose_5_perm_0(
+transpose_5
+
+
+Ä
+<*"
+name
+
+"
+transpose_57ÿ
+conv
+x
+
+transpose_53
+weight)
+'
+%upsample_0_1_convnext_1_dwconv_weight
+groups
+
+x_19_groups_0/
+bias'
+%
+#upsample_0_1_convnext_1_dwconv_bias!
+	dilations
+
+x_19_dilations_0
+pad_type
+
+x_19_pad_type_0
+strides
+
+x_19_strides_0
+pad
+
+
+x_19_pad_0!
+x_19
+
+
+Ä
+<*
+name
+
+
+"
+x_19q
+const
+input_21_perm_0
+
+
+* 
+val
+
+
+	
+
+ *%
+name
+
+"
+input_21_perm_0x
+const
+input_23_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*%
+name
+
+"
+input_23_axes_0Ç
+	transpose
+x
+
+x_19
+perm
+
+input_21_perm_0%
+input_21
+
+
+<
+Ä*"
+name
+
+"
+transpose_56˚
+
+layer_norm
+x
+
+
+input_21-
+beta%
+#
+!upsample_0_1_convnext_1_norm_bias0
+gamma'
+%
+#upsample_0_1_convnext_1_norm_weight
+epsilon
+
+
+var_21
+axes
+
+input_23_axes_0%
+input_23
+
+
+<
+Ä*
+name
+
+"
+
+input_23 
+linear
+x
+
+
+input_234
+weight*
+(
+&upsample_0_1_convnext_1_pwconv1_weight0
+bias(
+&
+$upsample_0_1_convnext_1_pwconv1_bias%
+input_25
+
+
+<
+Ä*
+name
+
+"
+
+linear_3c
+const
+input_27_mode_0
+*
+val
+
+	"
+EXACT*%
+name
+
+"
+input_27_mode_0}
+gelu
+x
+
+
+input_25
+mode
+
+input_27_mode_0%
+input_27
+
+
+<
+Ä*
+name
+
+"
+
+input_27∆
+linear
+x
+
+
+input_274
+weight*
+(
+&upsample_0_1_convnext_1_pwconv2_weight0
+bias(
+&
+$upsample_0_1_convnext_1_pwconv2_bias!
+x_21
+
+
+<
+Ä*
+name
+
+"
+
+linear_4{
+mul&
+x!
+
+upsample_0_1_convnext_1_gamma
+y
+
+x_21!
+x_23
+
+
+<
+Ä*
+name
+
+
+"
+x_23f
+add
+x
+
+
+input_19
+y
+
+x_23!
+x_27
+
+
+<
+Ä*
+name
+
+
+"
+x_27p
+const
+x_29_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*!
+name
+
+"
+x_29_axes_0Ì
+
+layer_norm
+x
+
+x_27.
+beta&
+$
+"upsample_0_1_final_layer_norm_bias1
+gamma(
+&
+$upsample_0_1_final_layer_norm_weight
+epsilon
+
+
+var_21
+axes
+
+x_29_axes_0!
+x_29
+
+
+<
+Ä*
+name
+
+
+"
+x_29i
+const
+x_31_perm_0
+
+
+* 
+val
+
+
+	
+
+ *!
+name
+
+"
+x_31_perm_0w
+const"
+transpose_2_perm_0
+
+
+* 
+val
+
+
+	
+
+ *(
+name 
+
+"
+transpose_2_perm_0m
+const
+tile_1_reps_0
+
+
+* 
+val
+
+
+	
+
+*#
+name
+
+"
+tile_1_reps_0z
+	transpose
+x
+
+x_29
+perm
+
+x_31_perm_0!
+x_31
+
+
+Ä
+<*"
+name
+
+"
+transpose_55à
+	transpose
+x
+
+x_31
+perm
+
+transpose_2_perm_0(
+transpose_2
+
+<
+
+Ä*"
+name
+
+"
+transpose_54z
+tile
+x
+
+transpose_2
+reps
+
+tile_1_reps_0#
+tile_1
+
+x
+
+Ä*
+name
+
+
+"
+tile_1e
+const
+concat_2
+
+
+*"
+val
+
+
+
+	
+<Ä*
+name
+
+"
+
+concat_2Ä
+reshape
+x
+
+
+tile_1
+shape
+
+
+concat_2,
+	reshape_2
+
+
+<
+
+Ä*
+name
+
+"
+	reshape_2x
+const"
+transpose_3_perm_0
+
+
+*!
+val
+
+
+
+
+
+ *(
+name 
+
+"
+transpose_3_perm_0m
+const
+concat_3
+
+
+**
+val#
+
+
+
+
+ˇˇˇˇˇˇˇˇˇÄ*
+name
+
+"
+
+concat_3ì
+	transpose
+x
+
+	reshape_2
+perm
+
+transpose_3_perm_0.
+transpose_3
+
+<
+
+
+Ä*"
+name
+
+"
+transpose_53
+reshape
+x
+
+transpose_3
+shape
+
+
+concat_3&
+	reshape_3
+
+x
+
+Ä*
+name
+
+"
+	reshape_3u
+const!
+repeat_res_perm_0
+
+
+* 
+val
+
+
+	
+
+ *'
+name
+
+"
+repeat_res_perm_0w
+
+leaky_relu
+x
+
+x_31
+alpha
+
+
+var_12%
+input_31
+
+
+Ä
+<*
+name
+
+"
+
+input_31p
+const
+deconv_res_pad_type_0
+*
+val
+
+
+"
+custom*+
+name#
+
+"
+deconv_res_pad_type_0r
+const 
+deconv_res_pad_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+deconv_res_pad_0y
+const$
+deconv_res_strides_0
+
+
+*
+val
+
+
+
+
+**
+name"
+
+"
+deconv_res_strides_0h
+const
+deconv_res_groups_0
+*
+val
+
+
+Ä*)
+name!
+
+"
+deconv_res_groups_0}
+const&
+deconv_res_dilations_0
+
+
+*
+val
+
+
+
+
+*,
+name$
+
+"
+deconv_res_dilations_0®
+const:
+*deconv_res_has_output_shape_output_shape_0
+
+
+*!
+val
+
+
+
+
+
+Äx*@
+name8
+0
+.",
+*deconv_res_has_output_shape_output_shape_0Ô
+conv_transpose
+x
+
+
+input_31
+pad
+
+deconv_res_pad_0#
+strides
+
+deconv_res_strides_0>
+output_shape.
+,
+*deconv_res_has_output_shape_output_shape_01
+bias)
+'
+%upsample_1_0_de_conv_upsampler_1_bias'
+	dilations
+
+deconv_res_dilations_0%
+pad_type
+
+deconv_res_pad_type_0!
+groups
+
+deconv_res_groups_05
+weight+
+)
+'upsample_1_0_de_conv_upsampler_1_weight8
+deconv_res_has_output_shape
+
+
+Ä
+x*1
+name)
+!
+"
+deconv_res_has_output_shapeã
+	transpose
+x
+
+	reshape_3
+perm
+
+repeat_res_perm_0'
+
+repeat_res
+
+
+Ä
+x*"
+name
+
+"
+transpose_52ç
+add
+x
+
+
+repeat_res$
+y
+
+deconv_res_has_output_shape(
+upmerge_res
+
+
+Ä
+x*!
+name
+
+"
+upmerge_rest
+add
+x
+
+upmerge_res
+y
+
+
+repeat_res$
+var_136
+
+
+Ä
+x*
+name
+
+
+"
+op_136t
+add
+x
+	
+var_136
+y
+
+upmerge_res%
+input_33
+
+
+Ä
+x*
+name
+
+"
+
+input_33d
+const
+x_33_pad_type_0
+*
+val
+
+
+"
+custom*%
+name
+
+"
+x_33_pad_type_0f
+const
+
+x_33_pad_0
+
+
+*
+val
+
+
+
+
+* 
+name
+
+"
+
+x_33_pad_0m
+const
+x_33_strides_0
+
+
+*
+val
+
+
+
+
+*$
+name
+
+"
+x_33_strides_0q
+const 
+x_33_dilations_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+x_33_dilations_0[
+const
+x_33_groups_0
+*
+val
+
+
+*#
+name
+
+"
+x_33_groups_0Ω
+conv
+x
+
+
+input_33'
+weight
+
+upsample_1_1_embed_weight
+groups
+
+x_33_groups_0#
+bias
+
+upsample_1_1_embed_bias!
+	dilations
+
+x_33_dilations_0
+pad_type
+
+x_33_pad_type_0
+strides
+
+x_33_strides_0
+pad
+
+
+x_33_pad_0!
+x_33
+
+
+Ä
+x*
+name
+
+
+"
+x_33q
+const
+input_35_perm_0
+
+
+* 
+val
+
+
+	
+
+ *%
+name
+
+"
+input_35_perm_0p
+const
+x_35_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*!
+name
+
+"
+x_35_axes_0Ç
+	transpose
+x
+
+x_33
+perm
+
+input_35_perm_0%
+input_35
+
+
+x
+Ä*"
+name
+
+"
+transpose_51Ÿ
+
+layer_norm
+x
+
+
+input_35"
+beta
+
+upsample_1_1_norm_bias%
+gamma
+
+upsample_1_1_norm_weight
+epsilon
+
+
+var_21
+axes
+
+x_35_axes_0!
+x_35
+
+
+x
+Ä*
+name
+
+
+"
+x_35d
+const
+x_37_pad_type_0
+*
+val
+
+
+"
+custom*%
+name
+
+"
+x_37_pad_type_0f
+const
+
+x_37_pad_0
+
+
+*
+val
+
+
+
+
+* 
+name
+
+"
+
+x_37_pad_0\
+const
+x_37_groups_0
+*
+val
+
+
+Ä*#
+name
+
+"
+x_37_groups_0m
+const
+x_37_strides_0
+
+
+*
+val
+
+
+
+
+*$
+name
+
+"
+x_37_strides_0q
+const 
+x_37_dilations_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+x_37_dilations_0w
+const"
+transpose_7_perm_0
+
+
+* 
+val
+
+
+	
+
+ *(
+name 
+
+"
+transpose_7_perm_0à
+	transpose
+x
+
+x_35
+perm
+
+transpose_7_perm_0(
+transpose_7
+
+
+Ä
+x*"
+name
+
+"
+transpose_50ÿ
+conv
+x
+
+transpose_73
+weight)
+'
+%upsample_1_1_convnext_0_dwconv_weight
+groups
+
+x_37_groups_0/
+bias'
+%
+#upsample_1_1_convnext_0_dwconv_bias!
+	dilations
+
+x_37_dilations_0
+pad_type
+
+x_37_pad_type_0
+strides
+
+x_37_strides_0
+pad
+
+
+x_37_pad_0!
+x_37
+
+
+Ä
+x*
+name
+
+
+"
+x_37q
+const
+input_39_perm_0
+
+
+* 
+val
+
+
+	
+
+ *%
+name
+
+"
+input_39_perm_0x
+const
+input_41_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*%
+name
+
+"
+input_41_axes_0Ç
+	transpose
+x
+
+x_37
+perm
+
+input_39_perm_0%
+input_39
+
+
+x
+Ä*"
+name
+
+"
+transpose_49˚
+
+layer_norm
+x
+
+
+input_39-
+beta%
+#
+!upsample_1_1_convnext_0_norm_bias0
+gamma'
+%
+#upsample_1_1_convnext_0_norm_weight
+epsilon
+
+
+var_21
+axes
+
+input_41_axes_0%
+input_41
+
+
+x
+Ä*
+name
+
+"
+
+input_41 
+linear
+x
+
+
+input_414
+weight*
+(
+&upsample_1_1_convnext_0_pwconv1_weight0
+bias(
+&
+$upsample_1_1_convnext_0_pwconv1_bias%
+input_43
+
+
+x
+Ä*
+name
+
+"
+
+linear_5c
+const
+input_45_mode_0
+*
+val
+
+	"
+EXACT*%
+name
+
+"
+input_45_mode_0}
+gelu
+x
+
+
+input_43
+mode
+
+input_45_mode_0%
+input_45
+
+
+x
+Ä*
+name
+
+"
+
+input_45∆
+linear
+x
+
+
+input_454
+weight*
+(
+&upsample_1_1_convnext_0_pwconv2_weight0
+bias(
+&
+$upsample_1_1_convnext_0_pwconv2_bias!
+x_39
+
+
+x
+Ä*
+name
+
+"
+
+linear_6{
+mul&
+x!
+
+upsample_1_1_convnext_0_gamma
+y
+
+x_39!
+x_41
+
+
+x
+Ä*
+name
+
+
+"
+x_41j
+add
+x
+
+x_35
+y
+
+x_41%
+input_47
+
+
+x
+Ä*
+name
+
+"
+
+input_47d
+const
+x_45_pad_type_0
+*
+val
+
+
+"
+custom*%
+name
+
+"
+x_45_pad_type_0f
+const
+
+x_45_pad_0
+
+
+*
+val
+
+
+
+
+* 
+name
+
+"
+
+x_45_pad_0\
+const
+x_45_groups_0
+*
+val
+
+
+Ä*#
+name
+
+"
+x_45_groups_0m
+const
+x_45_strides_0
+
+
+*
+val
+
+
+
+
+*$
+name
+
+"
+x_45_strides_0q
+const 
+x_45_dilations_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+x_45_dilations_0w
+const"
+transpose_6_perm_0
+
+
+* 
+val
+
+
+	
+
+ *(
+name 
+
+"
+transpose_6_perm_0å
+	transpose
+x
+
+
+input_47
+perm
+
+transpose_6_perm_0(
+transpose_6
+
+
+Ä
+x*"
+name
+
+"
+transpose_48ÿ
+conv
+x
+
+transpose_63
+weight)
+'
+%upsample_1_1_convnext_1_dwconv_weight
+groups
+
+x_45_groups_0/
+bias'
+%
+#upsample_1_1_convnext_1_dwconv_bias!
+	dilations
+
+x_45_dilations_0
+pad_type
+
+x_45_pad_type_0
+strides
+
+x_45_strides_0
+pad
+
+
+x_45_pad_0!
+x_45
+
+
+Ä
+x*
+name
+
+
+"
+x_45q
+const
+input_49_perm_0
+
+
+* 
+val
+
+
+	
+
+ *%
+name
+
+"
+input_49_perm_0x
+const
+input_51_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*%
+name
+
+"
+input_51_axes_0Ç
+	transpose
+x
+
+x_45
+perm
+
+input_49_perm_0%
+input_49
+
+
+x
+Ä*"
+name
+
+"
+transpose_47˚
+
+layer_norm
+x
+
+
+input_49-
+beta%
+#
+!upsample_1_1_convnext_1_norm_bias0
+gamma'
+%
+#upsample_1_1_convnext_1_norm_weight
+epsilon
+
+
+var_21
+axes
+
+input_51_axes_0%
+input_51
+
+
+x
+Ä*
+name
+
+"
+
+input_51 
+linear
+x
+
+
+input_514
+weight*
+(
+&upsample_1_1_convnext_1_pwconv1_weight0
+bias(
+&
+$upsample_1_1_convnext_1_pwconv1_bias%
+input_53
+
+
+x
+Ä*
+name
+
+"
+
+linear_7c
+const
+input_55_mode_0
+*
+val
+
+	"
+EXACT*%
+name
+
+"
+input_55_mode_0}
+gelu
+x
+
+
+input_53
+mode
+
+input_55_mode_0%
+input_55
+
+
+x
+Ä*
+name
+
+"
+
+input_55∆
+linear
+x
+
+
+input_554
+weight*
+(
+&upsample_1_1_convnext_1_pwconv2_weight0
+bias(
+&
+$upsample_1_1_convnext_1_pwconv2_bias!
+x_47
+
+
+x
+Ä*
+name
+
+"
+
+linear_8{
+mul&
+x!
+
+upsample_1_1_convnext_1_gamma
+y
+
+x_47!
+x_49
+
+
+x
+Ä*
+name
+
+
+"
+x_49f
+add
+x
+
+
+input_47
+y
+
+x_49!
+x_53
+
+
+x
+Ä*
+name
+
+
+"
+x_53u
+const
+var_216_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*#
+name
+
+"
+op_216_axes_0ı
+
+layer_norm
+x
+
+x_53.
+beta&
+$
+"upsample_1_1_final_layer_norm_bias1
+gamma(
+&
+$upsample_1_1_final_layer_norm_weight
+epsilon
+
+
+var_21
+axes
+
+var_216_axes_0$
+var_216
+
+
+x
+Ä*
+name
+
+
+"
+op_216q
+const
+input_59_perm_0
+
+
+* 
+val
+
+
+	
+
+ *%
+name
+
+"
+input_59_perm_0Q
+const
+var_222
+*
+val
+
+
+
+
+Ω7Ü5*
+name
+
+
+"
+op_222d
+const
+x_55_pad_type_0
+*
+val
+
+
+"
+custom*%
+name
+
+"
+x_55_pad_type_0f
+const
+
+x_55_pad_0
+
+
+*
+val
+
+
+
+
+* 
+name
+
+"
+
+x_55_pad_0m
+const
+x_55_strides_0
+
+
+*
+val
+
+
+
+
+*$
+name
+
+"
+x_55_strides_0q
+const 
+x_55_dilations_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+x_55_dilations_0[
+const
+x_55_groups_0
+*
+val
+
+
+*#
+name
+
+"
+x_55_groups_0Ö
+	transpose
+x
+	
+var_216
+perm
+
+input_59_perm_0%
+input_59
+
+
+Ä
+x*"
+name
+
+"
+transpose_46¡
+conv
+x
+
+
+input_59)
+weight
+
+vocos_backbone_embed_weight
+groups
+
+x_55_groups_0%
+bias
+
+vocos_backbone_embed_bias!
+	dilations
+
+x_55_dilations_0
+pad_type
+
+x_55_pad_type_0
+strides
+
+x_55_strides_0
+pad
+
+
+x_55_pad_0!
+x_55
+
+
+Ä
+x*
+name
+
+
+"
+x_55q
+const
+input_61_perm_0
+
+
+* 
+val
+
+
+	
+
+ *%
+name
+
+"
+input_61_perm_0p
+const
+x_57_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*!
+name
+
+"
+x_57_axes_0Ç
+	transpose
+x
+
+x_55
+perm
+
+input_61_perm_0%
+input_61
+
+
+x
+Ä*"
+name
+
+"
+transpose_45ﬁ
+
+layer_norm
+x
+
+
+input_61$
+beta
+
+vocos_backbone_norm_bias'
+gamma
+
+vocos_backbone_norm_weight
+epsilon
+	
+var_222
+axes
+
+x_57_axes_0!
+x_57
+
+
+x
+Ä*
+name
+
+
+"
+x_57d
+const
+x_59_pad_type_0
+*
+val
+
+
+"
+custom*%
+name
+
+"
+x_59_pad_type_0f
+const
+
+x_59_pad_0
+
+
+*
+val
+
+
+
+
+* 
+name
+
+"
+
+x_59_pad_0\
+const
+x_59_groups_0
+*
+val
+
+
+Ä*#
+name
+
+"
+x_59_groups_0m
+const
+x_59_strides_0
+
+
+*
+val
+
+
+
+
+*$
+name
+
+"
+x_59_strides_0q
+const 
+x_59_dilations_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+x_59_dilations_0y
+const#
+transpose_19_perm_0
+
+
+* 
+val
+
+
+	
+
+ *)
+name!
+
+"
+transpose_19_perm_0ä
+	transpose
+x
+
+x_57
+perm
+
+transpose_19_perm_0)
+transpose_19
+
+
+Ä
+x*"
+name
+
+"
+transpose_44›
+conv
+x
+
+transpose_195
+weight+
+)
+'vocos_backbone_convnext_0_dwconv_weight
+groups
+
+x_59_groups_01
+bias)
+'
+%vocos_backbone_convnext_0_dwconv_bias!
+	dilations
+
+x_59_dilations_0
+pad_type
+
+x_59_pad_type_0
+strides
+
+x_59_strides_0
+pad
+
+
+x_59_pad_0!
+x_59
+
+
+Ä
+x*
+name
+
+
+"
+x_59q
+const
+input_65_perm_0
+
+
+* 
+val
+
+
+	
+
+ *%
+name
+
+"
+input_65_perm_0x
+const
+input_67_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*%
+name
+
+"
+input_67_axes_0Ç
+	transpose
+x
+
+x_59
+perm
+
+input_65_perm_0%
+input_65
+
+
+x
+Ä*"
+name
+
+"
+transpose_43Ä
+
+layer_norm
+x
+
+
+input_65/
+beta'
+%
+#vocos_backbone_convnext_0_norm_bias2
+gamma)
+'
+%vocos_backbone_convnext_0_norm_weight
+epsilon
+	
+var_222
+axes
+
+input_67_axes_0%
+input_67
+
+
+x
+Ä*
+name
+
+"
+
+input_67Œ
+linear
+x
+
+
+input_676
+weight,
+*
+(vocos_backbone_convnext_0_pwconv1_weight2
+bias*
+(
+&vocos_backbone_convnext_0_pwconv1_bias%
+input_69
+
+
+x
+Ä*
+name
+
+"
+
+linear_9c
+const
+input_71_mode_0
+*
+val
+
+	"
+EXACT*%
+name
+
+"
+input_71_mode_0}
+gelu
+x
+
+
+input_69
+mode
+
+input_71_mode_0%
+input_71
+
+
+x
+Ä*
+name
+
+"
+
+input_71À
+linear
+x
+
+
+input_716
+weight,
+*
+(vocos_backbone_convnext_0_pwconv2_weight2
+bias*
+(
+&vocos_backbone_convnext_0_pwconv2_bias!
+x_61
+
+
+x
+Ä*
+name
+
+"
+	linear_10}
+mul(
+x#
+!
+vocos_backbone_convnext_0_gamma
+y
+
+x_61!
+x_63
+
+
+x
+Ä*
+name
+
+
+"
+x_63j
+add
+x
+
+x_57
+y
+
+x_63%
+input_73
+
+
+x
+Ä*
+name
+
+"
+
+input_73d
+const
+x_67_pad_type_0
+*
+val
+
+
+"
+custom*%
+name
+
+"
+x_67_pad_type_0f
+const
+
+x_67_pad_0
+
+
+*
+val
+
+
+
+
+* 
+name
+
+"
+
+x_67_pad_0\
+const
+x_67_groups_0
+*
+val
+
+
+Ä*#
+name
+
+"
+x_67_groups_0m
+const
+x_67_strides_0
+
+
+*
+val
+
+
+
+
+*$
+name
+
+"
+x_67_strides_0q
+const 
+x_67_dilations_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+x_67_dilations_0y
+const#
+transpose_18_perm_0
+
+
+* 
+val
+
+
+	
+
+ *)
+name!
+
+"
+transpose_18_perm_0é
+	transpose
+x
+
+
+input_73
+perm
+
+transpose_18_perm_0)
+transpose_18
+
+
+Ä
+x*"
+name
+
+"
+transpose_42›
+conv
+x
+
+transpose_185
+weight+
+)
+'vocos_backbone_convnext_1_dwconv_weight
+groups
+
+x_67_groups_01
+bias)
+'
+%vocos_backbone_convnext_1_dwconv_bias!
+	dilations
+
+x_67_dilations_0
+pad_type
+
+x_67_pad_type_0
+strides
+
+x_67_strides_0
+pad
+
+
+x_67_pad_0!
+x_67
+
+
+Ä
+x*
+name
+
+
+"
+x_67q
+const
+input_75_perm_0
+
+
+* 
+val
+
+
+	
+
+ *%
+name
+
+"
+input_75_perm_0x
+const
+input_77_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*%
+name
+
+"
+input_77_axes_0Ç
+	transpose
+x
+
+x_67
+perm
+
+input_75_perm_0%
+input_75
+
+
+x
+Ä*"
+name
+
+"
+transpose_41Ä
+
+layer_norm
+x
+
+
+input_75/
+beta'
+%
+#vocos_backbone_convnext_1_norm_bias2
+gamma)
+'
+%vocos_backbone_convnext_1_norm_weight
+epsilon
+	
+var_222
+axes
+
+input_77_axes_0%
+input_77
+
+
+x
+Ä*
+name
+
+"
+
+input_77œ
+linear
+x
+
+
+input_776
+weight,
+*
+(vocos_backbone_convnext_1_pwconv1_weight2
+bias*
+(
+&vocos_backbone_convnext_1_pwconv1_bias%
+input_79
+
+
+x
+Ä*
+name
+
+"
+	linear_11c
+const
+input_81_mode_0
+*
+val
+
+	"
+EXACT*%
+name
+
+"
+input_81_mode_0}
+gelu
+x
+
+
+input_79
+mode
+
+input_81_mode_0%
+input_81
+
+
+x
+Ä*
+name
+
+"
+
+input_81À
+linear
+x
+
+
+input_816
+weight,
+*
+(vocos_backbone_convnext_1_pwconv2_weight2
+bias*
+(
+&vocos_backbone_convnext_1_pwconv2_bias!
+x_69
+
+
+x
+Ä*
+name
+
+"
+	linear_12}
+mul(
+x#
+!
+vocos_backbone_convnext_1_gamma
+y
+
+x_69!
+x_71
+
+
+x
+Ä*
+name
+
+
+"
+x_71n
+add
+x
+
+
+input_73
+y
+
+x_71%
+input_83
+
+
+x
+Ä*
+name
+
+"
+
+input_83d
+const
+x_75_pad_type_0
+*
+val
+
+
+"
+custom*%
+name
+
+"
+x_75_pad_type_0f
+const
+
+x_75_pad_0
+
+
+*
+val
+
+
+
+
+* 
+name
+
+"
+
+x_75_pad_0\
+const
+x_75_groups_0
+*
+val
+
+
+Ä*#
+name
+
+"
+x_75_groups_0m
+const
+x_75_strides_0
+
+
+*
+val
+
+
+
+
+*$
+name
+
+"
+x_75_strides_0q
+const 
+x_75_dilations_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+x_75_dilations_0y
+const#
+transpose_15_perm_0
+
+
+* 
+val
+
+
+	
+
+ *)
+name!
+
+"
+transpose_15_perm_0é
+	transpose
+x
+
+
+input_83
+perm
+
+transpose_15_perm_0)
+transpose_15
+
+
+Ä
+x*"
+name
+
+"
+transpose_40›
+conv
+x
+
+transpose_155
+weight+
+)
+'vocos_backbone_convnext_2_dwconv_weight
+groups
+
+x_75_groups_01
+bias)
+'
+%vocos_backbone_convnext_2_dwconv_bias!
+	dilations
+
+x_75_dilations_0
+pad_type
+
+x_75_pad_type_0
+strides
+
+x_75_strides_0
+pad
+
+
+x_75_pad_0!
+x_75
+
+
+Ä
+x*
+name
+
+
+"
+x_75q
+const
+input_85_perm_0
+
+
+* 
+val
+
+
+	
+
+ *%
+name
+
+"
+input_85_perm_0x
+const
+input_87_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*%
+name
+
+"
+input_87_axes_0Ç
+	transpose
+x
+
+x_75
+perm
+
+input_85_perm_0%
+input_85
+
+
+x
+Ä*"
+name
+
+"
+transpose_39Ä
+
+layer_norm
+x
+
+
+input_85/
+beta'
+%
+#vocos_backbone_convnext_2_norm_bias2
+gamma)
+'
+%vocos_backbone_convnext_2_norm_weight
+epsilon
+	
+var_222
+axes
+
+input_87_axes_0%
+input_87
+
+
+x
+Ä*
+name
+
+"
+
+input_87œ
+linear
+x
+
+
+input_876
+weight,
+*
+(vocos_backbone_convnext_2_pwconv1_weight2
+bias*
+(
+&vocos_backbone_convnext_2_pwconv1_bias%
+input_89
+
+
+x
+Ä*
+name
+
+"
+	linear_13c
+const
+input_91_mode_0
+*
+val
+
+	"
+EXACT*%
+name
+
+"
+input_91_mode_0}
+gelu
+x
+
+
+input_89
+mode
+
+input_91_mode_0%
+input_91
+
+
+x
+Ä*
+name
+
+"
+
+input_91À
+linear
+x
+
+
+input_916
+weight,
+*
+(vocos_backbone_convnext_2_pwconv2_weight2
+bias*
+(
+&vocos_backbone_convnext_2_pwconv2_bias!
+x_77
+
+
+x
+Ä*
+name
+
+"
+	linear_14}
+mul(
+x#
+!
+vocos_backbone_convnext_2_gamma
+y
+
+x_77!
+x_79
+
+
+x
+Ä*
+name
+
+
+"
+x_79n
+add
+x
+
+
+input_83
+y
+
+x_79%
+input_93
+
+
+x
+Ä*
+name
+
+"
+
+input_93d
+const
+x_83_pad_type_0
+*
+val
+
+
+"
+custom*%
+name
+
+"
+x_83_pad_type_0f
+const
+
+x_83_pad_0
+
+
+*
+val
+
+
+
+
+* 
+name
+
+"
+
+x_83_pad_0\
+const
+x_83_groups_0
+*
+val
+
+
+Ä*#
+name
+
+"
+x_83_groups_0m
+const
+x_83_strides_0
+
+
+*
+val
+
+
+
+
+*$
+name
+
+"
+x_83_strides_0q
+const 
+x_83_dilations_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+x_83_dilations_0y
+const#
+transpose_16_perm_0
+
+
+* 
+val
+
+
+	
+
+ *)
+name!
+
+"
+transpose_16_perm_0é
+	transpose
+x
+
+
+input_93
+perm
+
+transpose_16_perm_0)
+transpose_16
+
+
+Ä
+x*"
+name
+
+"
+transpose_38›
+conv
+x
+
+transpose_165
+weight+
+)
+'vocos_backbone_convnext_3_dwconv_weight
+groups
+
+x_83_groups_01
+bias)
+'
+%vocos_backbone_convnext_3_dwconv_bias!
+	dilations
+
+x_83_dilations_0
+pad_type
+
+x_83_pad_type_0
+strides
+
+x_83_strides_0
+pad
+
+
+x_83_pad_0!
+x_83
+
+
+Ä
+x*
+name
+
+
+"
+x_83q
+const
+input_95_perm_0
+
+
+* 
+val
+
+
+	
+
+ *%
+name
+
+"
+input_95_perm_0x
+const
+input_97_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*%
+name
+
+"
+input_97_axes_0Ç
+	transpose
+x
+
+x_83
+perm
+
+input_95_perm_0%
+input_95
+
+
+x
+Ä*"
+name
+
+"
+transpose_37Ä
+
+layer_norm
+x
+
+
+input_95/
+beta'
+%
+#vocos_backbone_convnext_3_norm_bias2
+gamma)
+'
+%vocos_backbone_convnext_3_norm_weight
+epsilon
+	
+var_222
+axes
+
+input_97_axes_0%
+input_97
+
+
+x
+Ä*
+name
+
+"
+
+input_97œ
+linear
+x
+
+
+input_976
+weight,
+*
+(vocos_backbone_convnext_3_pwconv1_weight2
+bias*
+(
+&vocos_backbone_convnext_3_pwconv1_bias%
+input_99
+
+
+x
+Ä*
+name
+
+"
+	linear_15e
+const
+input_101_mode_0
+*
+val
+
+	"
+EXACT*&
+name
+
+"
+input_101_mode_0Ä
+gelu
+x
+
+
+input_99
+mode
+
+input_101_mode_0&
+	input_101
+
+
+x
+Ä*
+name
+
+"
+	input_101Ã
+linear
+x
+
+	input_1016
+weight,
+*
+(vocos_backbone_convnext_3_pwconv2_weight2
+bias*
+(
+&vocos_backbone_convnext_3_pwconv2_bias!
+x_85
+
+
+x
+Ä*
+name
+
+"
+	linear_16}
+mul(
+x#
+!
+vocos_backbone_convnext_3_gamma
+y
+
+x_85!
+x_87
+
+
+x
+Ä*
+name
+
+
+"
+x_87p
+add
+x
+
+
+input_93
+y
+
+x_87&
+	input_103
+
+
+x
+Ä*
+name
+
+"
+	input_103d
+const
+x_91_pad_type_0
+*
+val
+
+
+"
+custom*%
+name
+
+"
+x_91_pad_type_0f
+const
+
+x_91_pad_0
+
+
+*
+val
+
+
+
+
+* 
+name
+
+"
+
+x_91_pad_0\
+const
+x_91_groups_0
+*
+val
+
+
+Ä*#
+name
+
+"
+x_91_groups_0m
+const
+x_91_strides_0
+
+
+*
+val
+
+
+
+
+*$
+name
+
+"
+x_91_strides_0q
+const 
+x_91_dilations_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+x_91_dilations_0y
+const#
+transpose_17_perm_0
+
+
+* 
+val
+
+
+	
+
+ *)
+name!
+
+"
+transpose_17_perm_0è
+	transpose
+x
+
+	input_103
+perm
+
+transpose_17_perm_0)
+transpose_17
+
+
+Ä
+x*"
+name
+
+"
+transpose_36›
+conv
+x
+
+transpose_175
+weight+
+)
+'vocos_backbone_convnext_4_dwconv_weight
+groups
+
+x_91_groups_01
+bias)
+'
+%vocos_backbone_convnext_4_dwconv_bias!
+	dilations
+
+x_91_dilations_0
+pad_type
+
+x_91_pad_type_0
+strides
+
+x_91_strides_0
+pad
+
+
+x_91_pad_0!
+x_91
+
+
+Ä
+x*
+name
+
+
+"
+x_91s
+const 
+input_105_perm_0
+
+
+* 
+val
+
+
+	
+
+ *&
+name
+
+"
+input_105_perm_0z
+const 
+input_107_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*&
+name
+
+"
+input_107_axes_0Ñ
+	transpose
+x
+
+x_91
+perm
+
+input_105_perm_0&
+	input_105
+
+
+x
+Ä*"
+name
+
+"
+transpose_35Ñ
+
+layer_norm
+x
+
+	input_105/
+beta'
+%
+#vocos_backbone_convnext_4_norm_bias2
+gamma)
+'
+%vocos_backbone_convnext_4_norm_weight
+epsilon
+	
+var_222
+axes
+
+input_107_axes_0&
+	input_107
+
+
+x
+Ä*
+name
+
+"
+	input_107—
+linear
+x
+
+	input_1076
+weight,
+*
+(vocos_backbone_convnext_4_pwconv1_weight2
+bias*
+(
+&vocos_backbone_convnext_4_pwconv1_bias&
+	input_109
+
+
+x
+Ä*
+name
+
+"
+	linear_17e
+const
+input_111_mode_0
+*
+val
+
+	"
+EXACT*&
+name
+
+"
+input_111_mode_0Å
+gelu
+x
+
+	input_109
+mode
+
+input_111_mode_0&
+	input_111
+
+
+x
+Ä*
+name
+
+"
+	input_111Ã
+linear
+x
+
+	input_1116
+weight,
+*
+(vocos_backbone_convnext_4_pwconv2_weight2
+bias*
+(
+&vocos_backbone_convnext_4_pwconv2_bias!
+x_93
+
+
+x
+Ä*
+name
+
+"
+	linear_18}
+mul(
+x#
+!
+vocos_backbone_convnext_4_gamma
+y
+
+x_93!
+x_95
+
+
+x
+Ä*
+name
+
+
+"
+x_95q
+add
+x
+
+	input_103
+y
+
+x_95&
+	input_113
+
+
+x
+Ä*
+name
+
+"
+	input_113d
+const
+x_99_pad_type_0
+*
+val
+
+
+"
+custom*%
+name
+
+"
+x_99_pad_type_0f
+const
+
+x_99_pad_0
+
+
+*
+val
+
+
+
+
+* 
+name
+
+"
+
+x_99_pad_0\
+const
+x_99_groups_0
+*
+val
+
+
+Ä*#
+name
+
+"
+x_99_groups_0m
+const
+x_99_strides_0
+
+
+*
+val
+
+
+
+
+*$
+name
+
+"
+x_99_strides_0q
+const 
+x_99_dilations_0
+
+
+*
+val
+
+
+
+
+*&
+name
+
+"
+x_99_dilations_0y
+const#
+transpose_14_perm_0
+
+
+* 
+val
+
+
+	
+
+ *)
+name!
+
+"
+transpose_14_perm_0è
+	transpose
+x
+
+	input_113
+perm
+
+transpose_14_perm_0)
+transpose_14
+
+
+Ä
+x*"
+name
+
+"
+transpose_34›
+conv
+x
+
+transpose_145
+weight+
+)
+'vocos_backbone_convnext_5_dwconv_weight
+groups
+
+x_99_groups_01
+bias)
+'
+%vocos_backbone_convnext_5_dwconv_bias!
+	dilations
+
+x_99_dilations_0
+pad_type
+
+x_99_pad_type_0
+strides
+
+x_99_strides_0
+pad
+
+
+x_99_pad_0!
+x_99
+
+
+Ä
+x*
+name
+
+
+"
+x_99s
+const 
+input_115_perm_0
+
+
+* 
+val
+
+
+	
+
+ *&
+name
+
+"
+input_115_perm_0z
+const 
+input_117_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*&
+name
+
+"
+input_117_axes_0Ñ
+	transpose
+x
+
+x_99
+perm
+
+input_115_perm_0&
+	input_115
+
+
+x
+Ä*"
+name
+
+"
+transpose_33Ñ
+
+layer_norm
+x
+
+	input_115/
+beta'
+%
+#vocos_backbone_convnext_5_norm_bias2
+gamma)
+'
+%vocos_backbone_convnext_5_norm_weight
+epsilon
+	
+var_222
+axes
+
+input_117_axes_0&
+	input_117
+
+
+x
+Ä*
+name
+
+"
+	input_117—
+linear
+x
+
+	input_1176
+weight,
+*
+(vocos_backbone_convnext_5_pwconv1_weight2
+bias*
+(
+&vocos_backbone_convnext_5_pwconv1_bias&
+	input_119
+
+
+x
+Ä*
+name
+
+"
+	linear_19e
+const
+input_121_mode_0
+*
+val
+
+	"
+EXACT*&
+name
+
+"
+input_121_mode_0Å
+gelu
+x
+
+	input_119
+mode
+
+input_121_mode_0&
+	input_121
+
+
+x
+Ä*
+name
+
+"
+	input_121Õ
+linear
+x
+
+	input_1216
+weight,
+*
+(vocos_backbone_convnext_5_pwconv2_weight2
+bias*
+(
+&vocos_backbone_convnext_5_pwconv2_bias"
+x_101
+
+
+x
+Ä*
+name
+
+"
+	linear_20Ä
+mul(
+x#
+!
+vocos_backbone_convnext_5_gamma
+y	
+
+x_101"
+x_103
+
+
+x
+Ä*
+name
+
+	"
+x_103r
+add
+x
+
+	input_113
+y	
+
+x_103&
+	input_123
+
+
+x
+Ä*
+name
+
+"
+	input_123f
+const
+x_107_pad_type_0
+*
+val
+
+
+"
+custom*&
+name
+
+"
+x_107_pad_type_0h
+const
+x_107_pad_0
+
+
+*
+val
+
+
+
+
+*!
+name
+
+"
+x_107_pad_0^
+const
+x_107_groups_0
+*
+val
+
+
+Ä*$
+name
+
+"
+x_107_groups_0o
+const
+x_107_strides_0
+
+
+*
+val
+
+
+
+
+*%
+name
+
+"
+x_107_strides_0s
+const!
+x_107_dilations_0
+
+
+*
+val
+
+
+
+
+*'
+name
+
+"
+x_107_dilations_0w
+const"
+transpose_8_perm_0
+
+
+* 
+val
+
+
+	
+
+ *(
+name 
+
+"
+transpose_8_perm_0ç
+	transpose
+x
+
+	input_123
+perm
+
+transpose_8_perm_0(
+transpose_8
+
+
+Ä
+x*"
+name
+
+"
+transpose_32„
+conv
+x
+
+transpose_85
+weight+
+)
+'vocos_backbone_convnext_6_dwconv_weight
+groups
+
+x_107_groups_01
+bias)
+'
+%vocos_backbone_convnext_6_dwconv_bias"
+	dilations
+
+x_107_dilations_0 
+pad_type
+
+x_107_pad_type_0
+strides
+
+x_107_strides_0
+pad
+
+x_107_pad_0"
+x_107
+
+
+Ä
+x*
+name
+
+	"
+x_107s
+const 
+input_125_perm_0
+
+
+* 
+val
+
+
+	
+
+ *&
+name
+
+"
+input_125_perm_0z
+const 
+input_127_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*&
+name
+
+"
+input_127_axes_0Ö
+	transpose
+x	
+
+x_107
+perm
+
+input_125_perm_0&
+	input_125
+
+
+x
+Ä*"
+name
+
+"
+transpose_31Ñ
+
+layer_norm
+x
+
+	input_125/
+beta'
+%
+#vocos_backbone_convnext_6_norm_bias2
+gamma)
+'
+%vocos_backbone_convnext_6_norm_weight
+epsilon
+	
+var_222
+axes
+
+input_127_axes_0&
+	input_127
+
+
+x
+Ä*
+name
+
+"
+	input_127—
+linear
+x
+
+	input_1276
+weight,
+*
+(vocos_backbone_convnext_6_pwconv1_weight2
+bias*
+(
+&vocos_backbone_convnext_6_pwconv1_bias&
+	input_129
+
+
+x
+Ä*
+name
+
+"
+	linear_21e
+const
+input_131_mode_0
+*
+val
+
+	"
+EXACT*&
+name
+
+"
+input_131_mode_0Å
+gelu
+x
+
+	input_129
+mode
+
+input_131_mode_0&
+	input_131
+
+
+x
+Ä*
+name
+
+"
+	input_131Õ
+linear
+x
+
+	input_1316
+weight,
+*
+(vocos_backbone_convnext_6_pwconv2_weight2
+bias*
+(
+&vocos_backbone_convnext_6_pwconv2_bias"
+x_109
+
+
+x
+Ä*
+name
+
+"
+	linear_22Ä
+mul(
+x#
+!
+vocos_backbone_convnext_6_gamma
+y	
+
+x_109"
+x_111
+
+
+x
+Ä*
+name
+
+	"
+x_111r
+add
+x
+
+	input_123
+y	
+
+x_111&
+	input_133
+
+
+x
+Ä*
+name
+
+"
+	input_133f
+const
+x_115_pad_type_0
+*
+val
+
+
+"
+custom*&
+name
+
+"
+x_115_pad_type_0h
+const
+x_115_pad_0
+
+
+*
+val
+
+
+
+
+*!
+name
+
+"
+x_115_pad_0^
+const
+x_115_groups_0
+*
+val
+
+
+Ä*$
+name
+
+"
+x_115_groups_0o
+const
+x_115_strides_0
+
+
+*
+val
+
+
+
+
+*%
+name
+
+"
+x_115_strides_0s
+const!
+x_115_dilations_0
+
+
+*
+val
+
+
+
+
+*'
+name
+
+"
+x_115_dilations_0w
+const"
+transpose_9_perm_0
+
+
+* 
+val
+
+
+	
+
+ *(
+name 
+
+"
+transpose_9_perm_0ç
+	transpose
+x
+
+	input_133
+perm
+
+transpose_9_perm_0(
+transpose_9
+
+
+Ä
+x*"
+name
+
+"
+transpose_30„
+conv
+x
+
+transpose_95
+weight+
+)
+'vocos_backbone_convnext_7_dwconv_weight
+groups
+
+x_115_groups_01
+bias)
+'
+%vocos_backbone_convnext_7_dwconv_bias"
+	dilations
+
+x_115_dilations_0 
+pad_type
+
+x_115_pad_type_0
+strides
+
+x_115_strides_0
+pad
+
+x_115_pad_0"
+x_115
+
+
+Ä
+x*
+name
+
+	"
+x_115s
+const 
+input_135_perm_0
+
+
+* 
+val
+
+
+	
+
+ *&
+name
+
+"
+input_135_perm_0z
+const 
+input_137_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*&
+name
+
+"
+input_137_axes_0Ö
+	transpose
+x	
+
+x_115
+perm
+
+input_135_perm_0&
+	input_135
+
+
+x
+Ä*"
+name
+
+"
+transpose_29Ñ
+
+layer_norm
+x
+
+	input_135/
+beta'
+%
+#vocos_backbone_convnext_7_norm_bias2
+gamma)
+'
+%vocos_backbone_convnext_7_norm_weight
+epsilon
+	
+var_222
+axes
+
+input_137_axes_0&
+	input_137
+
+
+x
+Ä*
+name
+
+"
+	input_137—
+linear
+x
+
+	input_1376
+weight,
+*
+(vocos_backbone_convnext_7_pwconv1_weight2
+bias*
+(
+&vocos_backbone_convnext_7_pwconv1_bias&
+	input_139
+
+
+x
+Ä*
+name
+
+"
+	linear_23e
+const
+input_141_mode_0
+*
+val
+
+	"
+EXACT*&
+name
+
+"
+input_141_mode_0Å
+gelu
+x
+
+	input_139
+mode
+
+input_141_mode_0&
+	input_141
+
+
+x
+Ä*
+name
+
+"
+	input_141Õ
+linear
+x
+
+	input_1416
+weight,
+*
+(vocos_backbone_convnext_7_pwconv2_weight2
+bias*
+(
+&vocos_backbone_convnext_7_pwconv2_bias"
+x_117
+
+
+x
+Ä*
+name
+
+"
+	linear_24Ä
+mul(
+x#
+!
+vocos_backbone_convnext_7_gamma
+y	
+
+x_117"
+x_119
+
+
+x
+Ä*
+name
+
+	"
+x_119r
+add
+x
+
+	input_133
+y	
+
+x_119&
+	input_143
+
+
+x
+Ä*
+name
+
+"
+	input_143f
+const
+x_123_pad_type_0
+*
+val
+
+
+"
+custom*&
+name
+
+"
+x_123_pad_type_0h
+const
+x_123_pad_0
+
+
+*
+val
+
+
+
+
+*!
+name
+
+"
+x_123_pad_0^
+const
+x_123_groups_0
+*
+val
+
+
+Ä*$
+name
+
+"
+x_123_groups_0o
+const
+x_123_strides_0
+
+
+*
+val
+
+
+
+
+*%
+name
+
+"
+x_123_strides_0s
+const!
+x_123_dilations_0
+
+
+*
+val
+
+
+
+
+*'
+name
+
+"
+x_123_dilations_0y
+const#
+transpose_10_perm_0
+
+
+* 
+val
+
+
+	
+
+ *)
+name!
+
+"
+transpose_10_perm_0è
+	transpose
+x
+
+	input_143
+perm
+
+transpose_10_perm_0)
+transpose_10
+
+
+Ä
+x*"
+name
+
+"
+transpose_28‰
+conv
+x
+
+transpose_105
+weight+
+)
+'vocos_backbone_convnext_8_dwconv_weight
+groups
+
+x_123_groups_01
+bias)
+'
+%vocos_backbone_convnext_8_dwconv_bias"
+	dilations
+
+x_123_dilations_0 
+pad_type
+
+x_123_pad_type_0
+strides
+
+x_123_strides_0
+pad
+
+x_123_pad_0"
+x_123
+
+
+Ä
+x*
+name
+
+	"
+x_123s
+const 
+input_145_perm_0
+
+
+* 
+val
+
+
+	
+
+ *&
+name
+
+"
+input_145_perm_0z
+const 
+input_147_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*&
+name
+
+"
+input_147_axes_0Ö
+	transpose
+x	
+
+x_123
+perm
+
+input_145_perm_0&
+	input_145
+
+
+x
+Ä*"
+name
+
+"
+transpose_27Ñ
+
+layer_norm
+x
+
+	input_145/
+beta'
+%
+#vocos_backbone_convnext_8_norm_bias2
+gamma)
+'
+%vocos_backbone_convnext_8_norm_weight
+epsilon
+	
+var_222
+axes
+
+input_147_axes_0&
+	input_147
+
+
+x
+Ä*
+name
+
+"
+	input_147—
+linear
+x
+
+	input_1476
+weight,
+*
+(vocos_backbone_convnext_8_pwconv1_weight2
+bias*
+(
+&vocos_backbone_convnext_8_pwconv1_bias&
+	input_149
+
+
+x
+Ä*
+name
+
+"
+	linear_25e
+const
+input_151_mode_0
+*
+val
+
+	"
+EXACT*&
+name
+
+"
+input_151_mode_0Å
+gelu
+x
+
+	input_149
+mode
+
+input_151_mode_0&
+	input_151
+
+
+x
+Ä*
+name
+
+"
+	input_151Õ
+linear
+x
+
+	input_1516
+weight,
+*
+(vocos_backbone_convnext_8_pwconv2_weight2
+bias*
+(
+&vocos_backbone_convnext_8_pwconv2_bias"
+x_125
+
+
+x
+Ä*
+name
+
+"
+	linear_26Ä
+mul(
+x#
+!
+vocos_backbone_convnext_8_gamma
+y	
+
+x_125"
+x_127
+
+
+x
+Ä*
+name
+
+	"
+x_127r
+add
+x
+
+	input_143
+y	
+
+x_127&
+	input_153
+
+
+x
+Ä*
+name
+
+"
+	input_153f
+const
+x_131_pad_type_0
+*
+val
+
+
+"
+custom*&
+name
+
+"
+x_131_pad_type_0h
+const
+x_131_pad_0
+
+
+*
+val
+
+
+
+
+*!
+name
+
+"
+x_131_pad_0^
+const
+x_131_groups_0
+*
+val
+
+
+Ä*$
+name
+
+"
+x_131_groups_0o
+const
+x_131_strides_0
+
+
+*
+val
+
+
+
+
+*%
+name
+
+"
+x_131_strides_0s
+const!
+x_131_dilations_0
+
+
+*
+val
+
+
+
+
+*'
+name
+
+"
+x_131_dilations_0y
+const#
+transpose_11_perm_0
+
+
+* 
+val
+
+
+	
+
+ *)
+name!
+
+"
+transpose_11_perm_0è
+	transpose
+x
+
+	input_153
+perm
+
+transpose_11_perm_0)
+transpose_11
+
+
+Ä
+x*"
+name
+
+"
+transpose_26‰
+conv
+x
+
+transpose_115
+weight+
+)
+'vocos_backbone_convnext_9_dwconv_weight
+groups
+
+x_131_groups_01
+bias)
+'
+%vocos_backbone_convnext_9_dwconv_bias"
+	dilations
+
+x_131_dilations_0 
+pad_type
+
+x_131_pad_type_0
+strides
+
+x_131_strides_0
+pad
+
+x_131_pad_0"
+x_131
+
+
+Ä
+x*
+name
+
+	"
+x_131s
+const 
+input_155_perm_0
+
+
+* 
+val
+
+
+	
+
+ *&
+name
+
+"
+input_155_perm_0z
+const 
+input_157_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*&
+name
+
+"
+input_157_axes_0Ö
+	transpose
+x	
+
+x_131
+perm
+
+input_155_perm_0&
+	input_155
+
+
+x
+Ä*"
+name
+
+"
+transpose_25Ñ
+
+layer_norm
+x
+
+	input_155/
+beta'
+%
+#vocos_backbone_convnext_9_norm_bias2
+gamma)
+'
+%vocos_backbone_convnext_9_norm_weight
+epsilon
+	
+var_222
+axes
+
+input_157_axes_0&
+	input_157
+
+
+x
+Ä*
+name
+
+"
+	input_157—
+linear
+x
+
+	input_1576
+weight,
+*
+(vocos_backbone_convnext_9_pwconv1_weight2
+bias*
+(
+&vocos_backbone_convnext_9_pwconv1_bias&
+	input_159
+
+
+x
+Ä*
+name
+
+"
+	linear_27e
+const
+input_161_mode_0
+*
+val
+
+	"
+EXACT*&
+name
+
+"
+input_161_mode_0Å
+gelu
+x
+
+	input_159
+mode
+
+input_161_mode_0&
+	input_161
+
+
+x
+Ä*
+name
+
+"
+	input_161Õ
+linear
+x
+
+	input_1616
+weight,
+*
+(vocos_backbone_convnext_9_pwconv2_weight2
+bias*
+(
+&vocos_backbone_convnext_9_pwconv2_bias"
+x_133
+
+
+x
+Ä*
+name
+
+"
+	linear_28Ä
+mul(
+x#
+!
+vocos_backbone_convnext_9_gamma
+y	
+
+x_133"
+x_135
+
+
+x
+Ä*
+name
+
+	"
+x_135r
+add
+x
+
+	input_153
+y	
+
+x_135&
+	input_163
+
+
+x
+Ä*
+name
+
+"
+	input_163f
+const
+x_139_pad_type_0
+*
+val
+
+
+"
+custom*&
+name
+
+"
+x_139_pad_type_0h
+const
+x_139_pad_0
+
+
+*
+val
+
+
+
+
+*!
+name
+
+"
+x_139_pad_0^
+const
+x_139_groups_0
+*
+val
+
+
+Ä*$
+name
+
+"
+x_139_groups_0o
+const
+x_139_strides_0
+
+
+*
+val
+
+
+
+
+*%
+name
+
+"
+x_139_strides_0s
+const!
+x_139_dilations_0
+
+
+*
+val
+
+
+
+
+*'
+name
+
+"
+x_139_dilations_0y
+const#
+transpose_12_perm_0
+
+
+* 
+val
+
+
+	
+
+ *)
+name!
+
+"
+transpose_12_perm_0è
+	transpose
+x
+
+	input_163
+perm
+
+transpose_12_perm_0)
+transpose_12
+
+
+Ä
+x*"
+name
+
+"
+transpose_24Ê
+conv
+x
+
+transpose_126
+weight,
+*
+(vocos_backbone_convnext_10_dwconv_weight
+groups
+
+x_139_groups_02
+bias*
+(
+&vocos_backbone_convnext_10_dwconv_bias"
+	dilations
+
+x_139_dilations_0 
+pad_type
+
+x_139_pad_type_0
+strides
+
+x_139_strides_0
+pad
+
+x_139_pad_0"
+x_139
+
+
+Ä
+x*
+name
+
+	"
+x_139s
+const 
+input_165_perm_0
+
+
+* 
+val
+
+
+	
+
+ *&
+name
+
+"
+input_165_perm_0z
+const 
+input_167_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*&
+name
+
+"
+input_167_axes_0Ö
+	transpose
+x	
+
+x_139
+perm
+
+input_165_perm_0&
+	input_165
+
+
+x
+Ä*"
+name
+
+"
+transpose_23Ü
+
+layer_norm
+x
+
+	input_1650
+beta(
+&
+$vocos_backbone_convnext_10_norm_bias3
+gamma*
+(
+&vocos_backbone_convnext_10_norm_weight
+epsilon
+	
+var_222
+axes
+
+input_167_axes_0&
+	input_167
+
+
+x
+Ä*
+name
+
+"
+	input_167”
+linear
+x
+
+	input_1677
+weight-
++
+)vocos_backbone_convnext_10_pwconv1_weight3
+bias+
+)
+'vocos_backbone_convnext_10_pwconv1_bias&
+	input_169
+
+
+x
+Ä*
+name
+
+"
+	linear_29e
+const
+input_171_mode_0
+*
+val
+
+	"
+EXACT*&
+name
+
+"
+input_171_mode_0Å
+gelu
+x
+
+	input_169
+mode
+
+input_171_mode_0&
+	input_171
+
+
+x
+Ä*
+name
+
+"
+	input_171œ
+linear
+x
+
+	input_1717
+weight-
++
+)vocos_backbone_convnext_10_pwconv2_weight3
+bias+
+)
+'vocos_backbone_convnext_10_pwconv2_bias"
+x_141
+
+
+x
+Ä*
+name
+
+"
+	linear_30Å
+mul)
+x$
+"
+ vocos_backbone_convnext_10_gamma
+y	
+
+x_141"
+x_143
+
+
+x
+Ä*
+name
+
+	"
+x_143r
+add
+x
+
+	input_163
+y	
+
+x_143&
+	input_173
+
+
+x
+Ä*
+name
+
+"
+	input_173f
+const
+x_147_pad_type_0
+*
+val
+
+
+"
+custom*&
+name
+
+"
+x_147_pad_type_0h
+const
+x_147_pad_0
+
+
+*
+val
+
+
+
+
+*!
+name
+
+"
+x_147_pad_0^
+const
+x_147_groups_0
+*
+val
+
+
+Ä*$
+name
+
+"
+x_147_groups_0o
+const
+x_147_strides_0
+
+
+*
+val
+
+
+
+
+*%
+name
+
+"
+x_147_strides_0s
+const!
+x_147_dilations_0
+
+
+*
+val
+
+
+
+
+*'
+name
+
+"
+x_147_dilations_0y
+const#
+transpose_13_perm_0
+
+
+* 
+val
+
+
+	
+
+ *)
+name!
+
+"
+transpose_13_perm_0è
+	transpose
+x
+
+	input_173
+perm
+
+transpose_13_perm_0)
+transpose_13
+
+
+Ä
+x*"
+name
+
+"
+transpose_22Ê
+conv
+x
+
+transpose_136
+weight,
+*
+(vocos_backbone_convnext_11_dwconv_weight
+groups
+
+x_147_groups_02
+bias*
+(
+&vocos_backbone_convnext_11_dwconv_bias"
+	dilations
+
+x_147_dilations_0 
+pad_type
+
+x_147_pad_type_0
+strides
+
+x_147_strides_0
+pad
+
+x_147_pad_0"
+x_147
+
+
+Ä
+x*
+name
+
+	"
+x_147s
+const 
+input_175_perm_0
+
+
+* 
+val
+
+
+	
+
+ *&
+name
+
+"
+input_175_perm_0z
+const 
+input_177_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*&
+name
+
+"
+input_177_axes_0Ö
+	transpose
+x	
+
+x_147
+perm
+
+input_175_perm_0&
+	input_175
+
+
+x
+Ä*"
+name
+
+"
+transpose_21Ü
+
+layer_norm
+x
+
+	input_1750
+beta(
+&
+$vocos_backbone_convnext_11_norm_bias3
+gamma*
+(
+&vocos_backbone_convnext_11_norm_weight
+epsilon
+	
+var_222
+axes
+
+input_177_axes_0&
+	input_177
+
+
+x
+Ä*
+name
+
+"
+	input_177”
+linear
+x
+
+	input_1777
+weight-
++
+)vocos_backbone_convnext_11_pwconv1_weight3
+bias+
+)
+'vocos_backbone_convnext_11_pwconv1_bias&
+	input_179
+
+
+x
+Ä*
+name
+
+"
+	linear_31e
+const
+input_181_mode_0
+*
+val
+
+	"
+EXACT*&
+name
+
+"
+input_181_mode_0Å
+gelu
+x
+
+	input_179
+mode
+
+input_181_mode_0&
+	input_181
+
+
+x
+Ä*
+name
+
+"
+	input_181œ
+linear
+x
+
+	input_1817
+weight-
++
+)vocos_backbone_convnext_11_pwconv2_weight3
+bias+
+)
+'vocos_backbone_convnext_11_pwconv2_bias"
+x_149
+
+
+x
+Ä*
+name
+
+"
+	linear_32Å
+mul)
+x$
+"
+ vocos_backbone_convnext_11_gamma
+y	
+
+x_149"
+x_151
+
+
+x
+Ä*
+name
+
+	"
+x_151b
+add
+x
+
+	input_173
+y	
+
+x_151
+x
+
+
+x
+Ä*
+name
+
+"
+xr
+const
+input_axes_0
+
+
+*'
+val 
+
+
+
+
+
+ˇˇˇˇˇˇˇˇˇ*"
+name
+
+"
+input_axes_0Ú
+
+layer_norm
+
+x
+
+x0
+beta(
+&
+$vocos_backbone_final_layer_norm_bias3
+gamma*
+(
+&vocos_backbone_final_layer_norm_weight
+epsilon
+	
+var_222
+axes
+
+input_axes_0"
+input
+
+
+x
+Ä*
+name
+
+	"
+inputï
+linear
+x	
+
+input
+weight
+
+linear_weight
+bias
+
+linear_bias$
+var_600
+
+
+x
+Ä*
+name
+
+"
+	linear_33n
+const
+var_603_perm_0
+
+
+* 
+val
+
+
+	
+
+ *#
+name
+
+"
+op_603_perm_0Ç
+	transpose
+x
+	
+var_600
+perm
+
+var_603_perm_0#
+result
+
+
+Ä
+x*"
+name
+
+"
+transpose_20"Î
+	buildInfo›"
+
+
+ "«
+8
+!
+
+"
+coremltools-version
+
+	"
+8.3.0
+D
+)
+!
+"
+coremltools-component-torch
+
+"
+	2.7.0+cpu
+E
+(
+ 
+"
+coremltools-source-dialect
+
+"
+TorchScript
