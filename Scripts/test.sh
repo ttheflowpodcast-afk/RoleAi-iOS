@@ -24,3 +24,5 @@ run_test CallPermissionPreflightTests CallPermissionPreflight
 run_test GoogleCallbackPreflightTests GoogleCallbackPreflight
 
 run_test CallPermissionJournalTests CallPermissionJournal
+
+run_test ConnectPCMTests AudioReadPlan ConnectWire

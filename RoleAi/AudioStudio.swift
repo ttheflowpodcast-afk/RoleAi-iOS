@@ -141,6 +141,7 @@ final class AudioStudio: ObservableObject {
     private var liveTask: Task<Void,Never>?
     private var liveID: UUID?
     private var stream: LiveAudio?
+    private var connectTestSender: ConnectSender?
     private var recorder: AVAudioRecorder?
     private var player: AVAudioPlayer?
     private let session = AVAudioSession.sharedInstance()
@@ -193,7 +194,7 @@ final class AudioStudio: ObservableObject {
         return folder.appendingPathComponent(String(name)).appendingPathExtension(ext)
     }
 
-    func startLive(mode: String, k: Int, route: MonitorRoute, volume: Float) {
+    func startLive(mode: String, k: Int, route: MonitorRoute, volume: Float, connect: ConnectDestination? = nil) {
         guard !busy, !recording, installed, !selection.isEmpty else { return }
         stop()
         let id = UUID()
@@ -228,8 +229,11 @@ final class AudioStudio: ObservableObject {
                 try Task.checkCancellation()
                 liveCompute = request
                 liveBlockMS = hop / 16
-                let pipe = LiveAudio(xvc:isXVC)
+                let pipe = LiveAudio(xvc:isXVC, connect:connect)
                 stream = pipe
+                if connect != nil { status = "RoleAi Connect · Wi-Fi …" }
+                try await pipe.openConnection()
+                try Task.checkCancellation()
                 liveOutput = try pipe.open(route,volume: volume)
                 preparingLive = false
                 live = true
@@ -243,6 +247,36 @@ final class AudioStudio: ObservableObject {
                     }
                 }
                 if liveID == id { stop() }
+            } catch {
+                guard liveID == id else { return }
+                stop()
+                if !(error is CancellationError) { self.error = error.localizedDescription }
+            }
+        }
+    }
+
+    // The transport can be tested without downloading a voice model, recording
+    // the microphone or needing any account. It sends a two-second sine tone.
+    func startConnectTest(_ destination: ConnectDestination) {
+        guard !busy, !recording else { return }
+        stop()
+        let id = UUID()
+        liveID = id
+        preparingLive = true
+        busy = true
+        status = "RoleAi Connect · Wi-Fi …"
+        let sender = ConnectSender(destination)
+        connectTestSender = sender
+        liveTask = Task {
+            do {
+                try await sender.open()
+                try Task.checkCancellation()
+                status = "RoleAi Connect · 440 Hz …"
+                try await sender.submit(ConnectPCM.testTone())
+                try await sender.finish()
+                guard liveID == id else { return }
+                stop()
+                status = "أُرسلت نغمة الاختبار؛ تحقق من سماعها على المستقبل. · Test tone sent; check receiver audio."
             } catch {
                 guard liveID == id else { return }
                 stop()
@@ -278,6 +312,8 @@ final class AudioStudio: ObservableObject {
             liveTask = nil
             stream?.close()
             stream = nil
+            connectTestSender?.stop()
+            connectTestSender = nil
             live = false
             preparingLive = false
             liveOutput = ""

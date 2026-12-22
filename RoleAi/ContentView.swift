@@ -32,6 +32,11 @@ struct ContentView: View {
     @State private var testLive = true
     @State private var liveMode = false
     @State private var confirmSpeaker = false
+    // Don't persist pairing information or consent across app launches.
+    @State private var connectEnabled = false
+    @State private var connectHost = ""
+    @State private var connectKey = ""
+    @State private var connectConsent = false
     @StateObject private var xvcPicker = XVCCopySession()
     @State private var picker: ImportKind?
     @State private var pendingPicker: ImportKind?
@@ -114,7 +119,7 @@ struct ContentView: View {
             audio.memoryPressure()
         }
         .onChange(of: phase) { _, state in
-            if state == .background { audio.stop(); audio.cancel(); audio.releaseCache() }
+            if state == .background { audio.stop(); audio.cancel(); audio.releaseCache(); connectConsent = false; connectKey = "" }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main)) { _ in audio.stop() }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: DispatchQueue.main)) { n in
@@ -468,8 +473,23 @@ struct ContentView: View {
         }
     }
 
+    private func createConnectDestination() throws -> ConnectDestination {
+        guard connectConsent else {
+            throw Issue(tr("يلزم الإذن باستخدام الصوت وإعلام المستمعين.", "Confirm voice-owner consent and inform listeners first."))
+        }
+        return try ConnectDestination(host:connectHost,key:connectKey)
+    }
+
     private func beginLive() {
-        audio.startLive(mode: requested(true),k: k,route: route,volume: Float(volume))
+        do {
+            let destination: ConnectDestination? = connectEnabled ? try createConnectDestination() : nil
+            audio.startLive(mode:requested(true),k:k,route:route,volume:Float(volume),connect:destination)
+        } catch { audio.error = error.localizedDescription }
+    }
+
+    private func testConnect() {
+        do { audio.startConnectTest(try createConnectDestination()) }
+        catch { audio.error = error.localizedDescription }
     }
 
     private func primaryAction() {
@@ -479,7 +499,7 @@ struct ContentView: View {
             Task { await audio.record(reference: false) }
         } else if !audio.installed { settings = true }
         else if audio.selection.isEmpty { page = 1 }
-        else if route == .speaker { confirmSpeaker = true }
+        else if route == .speaker && !connectEnabled { confirmSpeaker = true }
         else { beginLive() }
     }
 
@@ -566,6 +586,10 @@ struct ContentView: View {
             Text(tr("مباشر","Live")).tag(true)
         }.pickerStyle(.segmented).disabled(blocked)
         voiceSelector
+        if liveMode {
+            ConnectControls(english:english, enabled:$connectEnabled, host:$connectHost,
+                            key:$connectKey, consent:$connectConsent, busy:blocked, test:testConnect)
+        }
         if let key = audio.selectedProfile, page == 0 {
             Button { editPortrait(key) } label: {
                 VoiceDot(portrait:audio.portrait(key),animated:true,level:audio.paused ? 0 : audio.levels.last ?? 0)
@@ -614,11 +638,17 @@ struct ContentView: View {
                     }.font(.footnote)
                 }
             } else if !audio.preparingLive {
-                Button { settings = true } label: {
-                    Label(routeLabel(route),systemImage: route == .speaker ? "speaker.wave.2.fill" : "headphones")
-                }.buttonStyle(.glass).disabled(blocked)
-                Text(tr("مراقبة داخل التطبيق مع تأخير المعالجة. لا يُحفظ البث.","In-app monitoring with processing delay. Live audio is not saved."))
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                if connectEnabled {
+                    Text(tr("سيُرسل خرج النموذج فقط إلى المستقبل عبر Wi-Fi؛ خرج الهاتف صامت. أبقِ التطبيق مفتوحًا.",
+                            "Only converted model output is sent via Wi-Fi; local playback is silent. Keep the app open."))
+                        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                } else {
+                    Button { settings = true } label: {
+                        Label(routeLabel(route),systemImage: route == .speaker ? "speaker.wave.2.fill" : "headphones")
+                    }.buttonStyle(.glass).disabled(blocked)
+                    Text(tr("مراقبة داخل التطبيق مع تأخير المعالجة. لا يُحفظ البث.","In-app monitoring with processing delay. Live audio is not saved."))
+                        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
             }
         } else if let last = audio.takes.first, !audio.recording {
             Button { audio.play(last) } label: {

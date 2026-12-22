@@ -16,11 +16,15 @@ final class LiveAudio: @unchecked Sendable {
     private let gate = CaptureGate()
     private let playbackState: MonitorPlayout
     private var profileKey = ""
+    private let sender: ConnectSender?
 
-    init(xvc: Bool) {
+    init(xvc: Bool, connect: ConnectDestination? = nil) {
+        sender = connect.map { ConnectSender($0) }
         input = StreamBuffer(xvc ? 1_152_000 : 384000)
         playbackState = MonitorPlayout(reserve:xvc ? 1280 : 960)
     }
+
+    func openConnection() async throws { try await sender?.open() }
 
     func finishCapture() { gate.finish.store(true,ordering:.releasing) }
     var finishing: Bool { gate.finish.load(ordering:.acquiring) }
@@ -42,13 +46,19 @@ final class LiveAudio: @unchecked Sendable {
     // capture only preallocated single-producer/single-consumer buffers.
     func open(_ route: MonitorRoute, volume: Float) throws -> String {
         let session = AVAudioSession.sharedInstance()
-        let speaker = route == .speaker
-        let options: AVAudioSession.CategoryOptions = speaker ? [.defaultToSpeaker] :
+        let network = sender != nil
+        let speaker = !network && route == .speaker
+        let options: AVAudioSession.CategoryOptions = (speaker || network) ? [.defaultToSpeaker] :
             (route == .wired ? [] : route == .headset ? [.allowBluetoothHFP] : [.allowBluetoothA2DP])
         try session.setCategory(.playAndRecord, mode: speaker ? .voiceChat : .default, options: options)
         try? session.setPreferredIOBufferDuration(0.01)
         try session.setActive(true)
-        if route == .headset {
+        if network {
+            guard let mic = session.availableInputs?.first(where: { $0.portType == .builtInMic }) else {
+                throw Issue("ميكروفون الهاتف غير متاح · Built-in mic unavailable")
+            }
+            try session.setPreferredInput(mic)
+        } else if route == .headset {
             let candidates = (session.availableInputs ?? []).filter { $0.portType == .bluetoothHFP }
             let current = session.currentRoute.inputs.first { $0.portType == .bluetoothHFP }
             guard let mic = current ?? (candidates.count == 1 ? candidates.first : nil) else {
@@ -70,17 +80,21 @@ final class LiveAudio: @unchecked Sendable {
             try session.overrideOutputAudioPort(.speaker)
         }
         guard let port = session.currentRoute.outputs.first else { throw Issue("لا يوجد مخرج صوتي") }
-        if speaker {
+        if network {
+            guard session.currentRoute.inputs.first?.portType == .builtInMic else {
+                throw Issue("لم يُفعّل ميكروفون الهاتف · Built-in mic not active")
+            }
+        } else if speaker {
             guard port.portType == .builtInSpeaker else { throw Issue("تعذر تفعيل مكبر الهاتف") }
         } else {
             guard port.portType != .builtInSpeaker && port.portType != .builtInReceiver else {
                 throw Issue("اختر سماعة متصلة من قائمة الإخراج أو فعّل مكبّر الهاتف من الإعدادات.")
             }
         }
-        if route == .headset && port.portType != .bluetoothHFP {
+        if !network && route == .headset && port.portType != .bluetoothHFP {
             throw Issue("لم ينتقل iOS إلى سماعة Bluetooth. اخترها من مركز التحكم.")
         }
-        if route == .wired {
+        if !network && route == .wired {
             let wired: [AVAudioSession.Port] = [.lineOut,.headphones,.usbAudio]
             guard wired.contains(port.portType), session.currentRoute.outputs.count == 1,
                   session.currentRoute.inputs.first?.portType == .builtInMic else {
@@ -100,7 +114,7 @@ final class LiveAudio: @unchecked Sendable {
         rate = hardware.sampleRate
         let variant = XVCUpgrade.enabled ? "Hybrid" : "FP32"
         let noise = UserDefaults.standard.bool(forKey:"H1Clean") ? "clean" : "raw"
-        profileKey = ["LiveH1",variant,route.rawValue,port.portType.rawValue,String(Int(rate)),XVCUpgrade.compute,noise].joined(separator:".")
+        profileKey = ["LiveH1",variant,network ? "LAN" : route.rawValue,port.portType.rawValue,String(Int(rate)),XVCUpgrade.compute,noise].joined(separator:".")
         let capture = AVAudioSinkNode { [input,gate] _, count, list in
             guard !gate.finish.load(ordering:.acquiring) else { return 0 }
             let first = list.pointee.mBuffers
@@ -121,13 +135,13 @@ final class LiveAudio: @unchecked Sendable {
         engine.attach(playback)
         engine.connect(micNode,to: capture,format: hardware)
         engine.connect(playback,to: engine.mainMixerNode,format: speech)
-        engine.mainMixerNode.outputVolume = min(speaker ? 0.32 : 1, max(0,volume))
+        engine.mainMixerNode.outputVolume = network ? 0 : min(speaker ? 0.32 : 1, max(0,volume))
         engine.prepare()
         try engine.start()
         guard session.currentRoute.outputs.first?.uid == routeID, session.currentRoute.inputs.first?.uid == inputID else { throw Issue("تغيّر مخرج الصوت. أعد بدء البث.") }
         startedAt = ProcessInfo.processInfo.systemUptime
         running.store(true,ordering: .releasing)
-        return port.portName
+        return network ? "RoleAi Connect · Wi-Fi" : port.portName
     }
 
     var validRoute: Bool {
@@ -139,6 +153,7 @@ final class LiveAudio: @unchecked Sendable {
 
     func close() {
         running.store(false,ordering: .releasing)
+        sender?.stop()
         playbackState.muted.store(true,ordering: .releasing)
         engine.stop()
     }
@@ -253,8 +268,12 @@ final class LiveAudio: @unchecked Sendable {
             let time = ProcessInfo.processInfo.systemUptime-start
             // Never drop converted samples when clearing a backlog.
             if xvc { try await waitForOutput(roomFor:result.count) }
+            guard !result.isEmpty else { throw Issue("خرج التحويل فارغ · Empty model output") }
             let ok = result.withUnsafeBufferPointer { playbackState.queue.push($0.baseAddress!, $0.count) }
             guard ok else { throw Issue("تأخر مخرج الصوت. جرّب سماعات سلكية.") }
+            // Export only completed model output, never the microphone buffer.
+            // Network I/O is off both audio render callbacks.
+            try await sender?.submit(result)
             let buffered = Double(input.available)/rate + Double(pending.count+playbackState.queue.available)/16000
             report(time,result.count,underruns,buffered)
             if xvc {
@@ -271,6 +290,7 @@ final class LiveAudio: @unchecked Sendable {
         }
         if xvc && finishing {
             try await waitForOutput(roomFor:MonitorPlayout.capacity)
+            try await sender?.finish()
             // Leave time for the hardware/A2DP tail after the last render.
             try await Task.sleep(nanoseconds:350_000_000)
             if overloaded {
