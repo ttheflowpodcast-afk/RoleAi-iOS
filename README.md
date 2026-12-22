@@ -97,3 +97,10 @@ The tests cover audio read limits, ring buffers, streaming boundaries, import ca
 ## License and attribution
 
 Original RoleAi code is licensed under [GPL-3.0-only](LICENSE). External projects and model parameters retain their own terms. See [third-party notices](NOTICE.md). **Built with glm-4.** Use only voices you own or have permission to use, and disclose synthetic audio when sharing it.
+
+
+## Optional Google account (iOS v0.14)
+
+RoleAi offers Google Sign-In via Firebase Authentication; choose **Skip · Continue as guest** to use the entire local audio studio without a Google account or internet connection. A guest can sign in later under Settings → Account. Signed-in users can sign out or delete their Firebase account there without deleting their local recordings. Firebase Auth is used only for account identity; this version does not upload or synchronize audio, models, or recordings. It does not include Analytics.
+
+The registered application identifier is `org.roleai.open.ios`. Keep it and the Google OAuth URL scheme unchanged when building or signing if your signing workflow supports it. The free Firebase Spark project is used only for authentication. The bundled GoogleService-Info.plist contains public mobile-client identifiers; never bundle a server/service-account private key. Real-device Google sign-in after sideloading requires verification.

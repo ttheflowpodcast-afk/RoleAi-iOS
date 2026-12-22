@@ -2,11 +2,24 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>FirebaseAppDelegateProxyEnabled</key>
-    <false/>
-    <key>NSMicrophoneUsageDescription</key>
-    <string>Record your voice and convert speech locally on this iPhone.</string>
-    <key>NSMicrophoneInjectionUsageDescription</key>
-    <string>Play a converted clip you select into a supported call for both sides to hear.</string>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<false/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Record your voice and convert speech locally on this iPhone.</string>
+	<key>NSMicrophoneInjectionUsageDescription</key>
+	<string>Play a converted clip you select into a supported call for both sides to hear.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>Google Sign-In</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.570385842299-n98f04rblj833uhogi1la6uhu01bu1sc</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

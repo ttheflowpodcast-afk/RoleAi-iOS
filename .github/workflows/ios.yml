@@ -44,6 +44,23 @@ jobs:
           lipo "$app/RoleAi" -verify_arch arm64
           test -s "$app/Assets.car"
           plutil -lint "$app/Info.plist"
+          if [[ "${GITHUB_REF_NAME}" == "feature/google-signin" ]]; then
+            test -s "$app/GoogleService-Info.plist"
+            plutil -lint "$app/GoogleService-Info.plist"
+            python3 - "$app" <<'PY_CHECK'
+          import plistlib, pathlib, sys
+          app = pathlib.Path(sys.argv[1])
+          with (app / 'GoogleService-Info.plist').open('rb') as file:
+              config = plistlib.load(file)
+          with (app / 'Info.plist').open('rb') as file:
+              info = plistlib.load(file)
+          assert config['PROJECT_ID'] == 'roleai-d9662'
+          assert config['BUNDLE_ID'] == info['CFBundleIdentifier'] == 'org.roleai.open.ios'
+          assert config['CLIENT_ID'].endswith('.apps.googleusercontent.com')
+          assert any(config['REVERSED_CLIENT_ID'] in item.get('CFBundleURLSchemes', []) for item in info['CFBundleURLTypes'])
+          print('Firebase client identity and Google OAuth callback verified.')
+          PY_CHECK
+          fi
           for key in NSMicrophoneUsageDescription NSMicrophoneInjectionUsageDescription CFBundleIcons; do
             plutil -extract "$key" xml1 -o - "$app/Info.plist"
           done
