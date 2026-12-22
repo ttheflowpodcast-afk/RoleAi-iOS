@@ -1,0 +1,48 @@
+workflows:
+  roleai-unsigned:
+    name: RoleAi — unsigned iPhone IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: "26.3"
+    scripts:
+      - name: Compile the iPhone app
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project RoleAi.xcodeproj -scheme RoleAi -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build -jobs 2 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee build-xcode.log
+      - name: Package and verify IPA
+        script: |
+          set -euo pipefail
+          mkdir -p Payload
+          ditto build/Build/Products/Release-iphoneos/RoleAi.app Payload/RoleAi.app
+          app=Payload/RoleAi.app
+          test -x "$app/RoleAi"
+          lipo "$app/RoleAi" -verify_arch arm64
+          test -s "$app/Assets.car"
+          plutil -lint "$app/Info.plist"
+          plutil -lint "$app/GoogleService-Info.plist"
+          python3 - "$app" <<'PY_CHECK'
+          import pathlib, plistlib, sys
+          app = pathlib.Path(sys.argv[1])
+          with (app / 'GoogleService-Info.plist').open('rb') as file:
+              config = plistlib.load(file)
+          with (app / 'Info.plist').open('rb') as file:
+              info = plistlib.load(file)
+          assert all(isinstance(info.get(key), str) and info[key].strip() for key in ('NSMicrophoneUsageDescription', 'NSMicrophoneInjectionUsageDescription'))
+          assert config['PROJECT_ID'] == 'roleai-d9662'
+          assert config['BUNDLE_ID'] == info['CFBundleIdentifier'] == 'org.roleai.open.ios'
+          assert info['CFBundleShortVersionString'] == '0.14.0'
+          assert config['CLIENT_ID'].endswith('.apps.googleusercontent.com')
+          assert any(config['REVERSED_CLIENT_ID'] in item.get('CFBundleURLSchemes', []) for item in info['CFBundleURLTypes'])
+          print('Firebase client identity, OAuth callback, and microphone descriptions verified.')
+          PY_CHECK
+          ditto -c -k --keepParent --norsrc Payload RoleAi-unsigned.ipa
+          unzip -tq RoleAi-unsigned.ipa
+          shasum -a 256 RoleAi-unsigned.ipa > SHA256SUMS
+    artifacts:
+      - RoleAi-unsigned.ipa
+      - SHA256SUMS
+      - build-xcode.log
