@@ -18,7 +18,7 @@ permissions:
   contents: read
 jobs:
   device:
-    runs-on: ${{ inputs.runner || (github.ref_name == 'feature/google-signin' && 'macos-15' || 'macos-26-intel') }}
+    runs-on: ${{ inputs.runner || (github.ref_name == 'feature/google-signin' && 'macos-26' || 'macos-26-intel') }}
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4

@@ -55,6 +55,14 @@ final class RoleAiAccount: ObservableObject {
             failure = english ? "Google sign-in is unavailable in this build. You can continue as a guest." : "تسجيل Google غير متاح في هذه النسخة. يمكنك المتابعة كضيف."
             return
         }
+        let callbackSchemes = (Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? [])
+            .flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
+        guard GoogleCallbackPreflight.supports(clientID: clientID, urlSchemes: callbackSchemes) else {
+            failure = english
+                ? "This installed build is missing its Google sign-in callback. Reinstall an intact IPA or continue as a guest."
+                : "تفتقد هذه النسخة المثبتة رابط العودة من تسجيل Google. أعد تثبيت IPA سليمًا أو تابع كضيف."
+            return
+        }
         guard let presenter = Self.presentingController() else {
             failure = english ? "Please try again." : "يرجى المحاولة مجددًا."
             return
