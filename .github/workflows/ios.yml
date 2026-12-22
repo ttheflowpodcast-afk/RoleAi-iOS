@@ -12,7 +12,7 @@ on:
         default: false
         description: Publish a verified unsigned IPA as a prerelease
   push:
-    branches: [main, 'fix/roleai-ipa']
+    branches: [main, 'fix/roleai-ipa', 'feature/google-signin']
     paths: ['RoleAi/**', 'Resources/**', 'RoleAi.xcodeproj/**', '.github/workflows/ios.yml']
 permissions:
   contents: read

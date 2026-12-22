@@ -244,6 +244,7 @@ struct ContentView: View {
                 }
                 .environment(\.layoutDirection,.leftToRight)
                 .frame(maxWidth:.infinity).listRowBackground(Color.clear)
+                RoleAiAccountSettings(english: english)
                 Section(tr("المظهر واللغة","Appearance and language")) {
                     Picker(tr("المظهر","Appearance"), selection:$appearance) {
                         Text(tr("النظام","System")).tag("system")

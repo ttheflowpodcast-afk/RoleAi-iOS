@@ -1,7 +1,7 @@
 PRODUCT_NAME = RoleAi
 PRODUCT_BUNDLE_IDENTIFIER = org.roleai.open.ios
-MARKETING_VERSION = 0.13.0
-CURRENT_PROJECT_VERSION = 130
+MARKETING_VERSION = 0.14.0
+CURRENT_PROJECT_VERSION = 140
 TARGETED_DEVICE_FAMILY = 1
 SUPPORTS_MACCATALYST = NO
 SUPPORTED_PLATFORMS = iphoneos iphonesimulator
@@ -14,3 +14,5 @@ INFOPLIST_KEY_UILaunchScreen_Generation = YES
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks
+
+OTHER_LDFLAGS = $(inherited) -ObjC
