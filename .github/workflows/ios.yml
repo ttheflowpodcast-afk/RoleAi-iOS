@@ -18,8 +18,8 @@ permissions:
   contents: read
 jobs:
   device:
-    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 35
+    runs-on: ${{ inputs.runner || (github.ref_name == 'feature/google-signin' && 'macos-26' || 'macos-26-intel') }}
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode 26
@@ -33,7 +33,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project RoleAi.xcodeproj -scheme RoleAi -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath build \
+            -destination 'generic/platform=iOS' -derivedDataPath build -jobs 2 \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee "$RUNNER_TEMP/build.log"
       - name: Package and verify the unsigned IPA
         run: |
