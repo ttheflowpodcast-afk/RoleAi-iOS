@@ -22,3 +22,5 @@ run_test XVCTests AudioReadPlan ModelArchive ModelDigest ModelFiles PremiumModel
 run_test CallPermissionPreflightTests CallPermissionPreflight
 
 run_test GoogleCallbackPreflightTests GoogleCallbackPreflight
+
+run_test CallPermissionJournalTests CallPermissionJournal

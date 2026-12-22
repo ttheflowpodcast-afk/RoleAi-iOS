@@ -7,6 +7,9 @@ func testCallPermissionPreflight() {
                  isUndetermined: undetermined, purpose: purpose)
     }
     precondition(decision() == .request)
+    precondition(P.decide(isActive: true, isRequesting: false, isGranted: false, isUndetermined: true, purpose: "Play a selected clip.", previousRequestInterrupted: true) == .interrupted)
+    precondition(P.decide(isActive: true, isRequesting: false, isGranted: false, isUndetermined: true, purpose: "Play a selected clip.", previousRequestInterrupted: true, explicitRetry: true) == .request)
+    precondition(P.decide(isActive: true, isRequesting: false, isGranted: false, isUndetermined: true, purpose: nil, previousRequestInterrupted: true, explicitRetry: true) == .missingPurpose)
     precondition(decision(true, false, false, true, nil) == .missingPurpose)
     precondition(decision(true, false, false, true, " \n\t ") == .missingPurpose)
     precondition(decision(false) == .inactive)

@@ -34,7 +34,7 @@ workflows:
           assert all(isinstance(info.get(key), str) and info[key].strip() for key in ('NSMicrophoneUsageDescription', 'NSMicrophoneInjectionUsageDescription'))
           assert config['PROJECT_ID'] == 'roleai-d9662'
           assert config['BUNDLE_ID'] == info['CFBundleIdentifier'] == 'org.roleai.open.ios'
-          assert info['CFBundleShortVersionString'] == '0.14.0'
+          assert info['CFBundleShortVersionString'] == '0.14.1'
           assert config['CLIENT_ID'].endswith('.apps.googleusercontent.com')
           assert any(config['REVERSED_CLIENT_ID'] in item.get('CFBundleURLSchemes', []) for item in info['CFBundleURLTypes'])
           print('Firebase client identity, OAuth callback, and microphone descriptions verified.')
