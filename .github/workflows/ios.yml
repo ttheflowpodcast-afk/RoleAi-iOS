@@ -54,6 +54,7 @@ jobs:
               config = plistlib.load(file)
           with (app / 'Info.plist').open('rb') as file:
               info = plistlib.load(file)
+          assert all(isinstance(info.get(key), str) and info[key].strip() for key in ('NSMicrophoneUsageDescription', 'NSMicrophoneInjectionUsageDescription'))
           assert config['PROJECT_ID'] == 'roleai-d9662'
           assert config['BUNDLE_ID'] == info['CFBundleIdentifier'] == 'org.roleai.open.ios'
           assert config['CLIENT_ID'].endswith('.apps.googleusercontent.com')

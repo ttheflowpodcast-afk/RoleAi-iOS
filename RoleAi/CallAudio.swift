@@ -26,6 +26,7 @@ final class CallPlayback: ObservableObject {
     private var player: AVAudioPlayer?
     @Published private(set) var permission = AVAudioApplication.shared.microphoneInjectionPermission
     @Published private(set) var available = AVAudioSession.sharedInstance().isMicrophoneInjectionAvailable
+    @Published private(set) var requesting = false
     @Published private(set) var playing = false
     @Published private(set) var progress = 0.0
     @Published var failure: String?
@@ -41,14 +42,54 @@ final class CallPlayback: ObservableObject {
         progress = player.currentTime / max(0.001, player.duration)
     }
 
-    func request() async {
-        if permission == .undetermined {
-            _ = await AVAudioApplication.requestMicrophoneInjectionPermission()
-        } else {
-            do { try await AccessibilitySettings.openSettings(for: .allowAppsToAddAudioToCalls) }
-            catch { failure = error.localizedDescription }
-        }
+    func request(english: Bool) async {
         refresh()
+        let decision = CallPermissionPreflight.decide(
+            isActive: UIApplication.shared.applicationState == .active,
+            isRequesting: requesting,
+            isGranted: permission == .granted,
+            isUndetermined: permission == .undetermined,
+            purpose: Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneInjectionUsageDescription") as? String
+        )
+        switch decision {
+        case .ignore:
+            return
+        case .inactive:
+            failure = english ? "Return to RoleAi and try again." : "ارجع إلى RoleAi ثم أعد المحاولة."
+        case .missingPurpose:
+            // TCC terminates the process if this description is missing. A
+            // sideloading tool may change the actual installed Info.plist.
+            failure = english
+                ? "This installed build is missing the call audio permission description. Reinstall an intact IPA; do not request access until then."
+                : "تفتقد هذه النسخة المثبتة وصف إذن الصوت في المكالمات. أعد تثبيت IPA سليمًا قبل طلب الإذن."
+        case .openSettings:
+            await openSettings(english: english)
+        case .request:
+            requesting = true
+            failure = nil
+            // Explicit Sendable callback: the system can respond from another
+            // queue. Only the resumed MainActor task updates observable state.
+            let _: AVAudioApplication.MicrophoneInjectionPermission = await withCheckedContinuation { continuation in
+                AVAudioApplication.requestMicrophoneInjectionPermission(completionHandler: { @Sendable result in
+                    continuation.resume(returning: result)
+                })
+            }
+            requesting = false
+            refresh()
+        }
+    }
+
+    func openSettings(english: Bool) async {
+        guard !requesting, UIApplication.shared.applicationState == .active else { return }
+        requesting = true
+        failure = nil
+        defer { requesting = false; refresh() }
+        do { try await AccessibilitySettings.openSettings(for: .allowAppsToAddAudioToCalls) }
+        catch {
+            failure = english
+                ? "Open Settings → Accessibility → Audio & Visual → Add Audio in Calls manually."
+                : "افتح الإعدادات ← تسهيلات الاستخدام ← الصوت والمرئيات ← إضافة الصوت في المكالمات يدويًا."
+        }
     }
 
     func play(_ url: URL, english: Bool) {
@@ -110,7 +151,8 @@ struct CallAudioView: View {
         case .granted: return tr("مسموح", "Allowed")
         case .denied: return tr("الإذن مرفوض", "Access denied")
         case .serviceDisabled: return tr("الخدمة متوقفة", "Service off")
-        default: return tr("يتطلب إذنًا", "Permission needed")
+        case .undetermined: return tr("يتطلب إذنًا", "Permission needed")
+        @unknown default: return tr("غير متاح", "Unavailable")
         }
     }
 
@@ -121,7 +163,15 @@ struct CallAudioView: View {
                 if call.permission != .granted {
                     Button(call.permission == .undetermined ? tr("طلب الإذن", "Request access") :
                            tr("فتح إعدادات المكالمات", "Open call audio settings")) {
-                        Task { await call.request() }
+                        Task { await call.request(english: english) }
+                    }.disabled(call.requesting)
+                    if call.permission == .undetermined {
+                        Button(tr("فتح إعدادات النظام", "Open system settings")) {
+                            Task { await call.openSettings(english: english) }
+                        }.disabled(call.requesting)
+                    }
+                    if call.requesting {
+                        ProgressView(tr("جارٍ التحقق من الإذن", "Checking permission"))
                     }
                 }
                 Label(call.available ? tr("مكالمة مدعومة", "Compatible call") :

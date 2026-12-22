@@ -18,3 +18,5 @@ run_test AudioReadPlanTests AudioReadPlan
 run_test StreamTests ConversionLayout ReferenceSpan StreamBuffer SpeechDSP
 run_test XVCTransferTests XVCTransfer
 run_test XVCTests AudioReadPlan ModelArchive ModelDigest ModelFiles PremiumModels AdditionalModels StudioModels LabFiles XVCFiles ZipInflate ConversionLayout SpeechDSP XVCSignal XVCStream XVCPrecision XVCProbes XVCFit
+
+run_test CallPermissionPreflightTests CallPermissionPreflight
