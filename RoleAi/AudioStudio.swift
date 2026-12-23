@@ -142,6 +142,15 @@ final class AudioStudio: ObservableObject {
     private var liveID: UUID?
     private var stream: LiveAudio?
     private var connectTestSender: ConnectSender?
+    @Published private(set) var pairingCode: String?
+    @Published private(set) var pairingApproved = false
+
+    func confirmConnectPairing() {
+        guard pairingCode != nil, !pairingApproved else { return }
+        pairingApproved = true
+        stream?.confirmPairing()
+        connectTestSender?.confirmPairing()
+    }
     private var recorder: AVAudioRecorder?
     private var player: AVAudioPlayer?
     private let session = AVAudioSession.sharedInstance()
@@ -232,7 +241,16 @@ final class AudioStudio: ObservableObject {
                 let pipe = LiveAudio(xvc:isXVC, connect:connect)
                 stream = pipe
                 if connect != nil { status = "RoleAi Connect · Wi-Fi …" }
-                try await pipe.openConnection()
+                try await pipe.openConnection { [weak self] code in
+                    Task { @MainActor in
+                        guard let self,self.liveID == id else { return }
+                        self.pairingCode = code
+                        self.pairingApproved = false
+                        self.status = ""
+                    }
+                }
+                pairingCode = nil
+                pairingApproved = false
                 try Task.checkCancellation()
                 liveOutput = try pipe.open(route,volume: volume)
                 preparingLive = false
@@ -269,7 +287,16 @@ final class AudioStudio: ObservableObject {
         connectTestSender = sender
         liveTask = Task {
             do {
-                try await sender.open()
+                try await sender.open { [weak self] code in
+                    Task { @MainActor in
+                        guard let self,self.liveID == id else { return }
+                        self.pairingCode = code
+                        self.pairingApproved = false
+                        self.status = ""
+                    }
+                }
+                pairingCode = nil
+                pairingApproved = false
                 try Task.checkCancellation()
                 status = "RoleAi Connect · 440 Hz …"
                 try await sender.submit(ConnectPCM.testTone())
@@ -314,6 +341,8 @@ final class AudioStudio: ObservableObject {
             stream = nil
             connectTestSender?.stop()
             connectTestSender = nil
+            pairingCode = nil
+            pairingApproved = false
             live = false
             preparingLive = false
             liveOutput = ""

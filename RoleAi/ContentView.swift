@@ -35,7 +35,6 @@ struct ContentView: View {
     // Don't persist pairing information or consent across app launches.
     @State private var connectEnabled = false
     @State private var connectHost = ""
-    @State private var connectKey = ""
     @State private var connectConsent = false
     @StateObject private var xvcPicker = XVCCopySession()
     @State private var picker: ImportKind?
@@ -119,7 +118,7 @@ struct ContentView: View {
             audio.memoryPressure()
         }
         .onChange(of: phase) { _, state in
-            if state == .background { audio.stop(); audio.cancel(); audio.releaseCache(); connectConsent = false; connectKey = "" }
+            if state == .background { audio.stop(); audio.cancel(); audio.releaseCache(); connectConsent = false }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main)) { _ in audio.stop() }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: DispatchQueue.main)) { n in
@@ -477,7 +476,7 @@ struct ContentView: View {
         guard connectConsent else {
             throw Issue(tr("يلزم الإذن باستخدام الصوت وإعلام المستمعين.", "Confirm voice-owner consent and inform listeners first."))
         }
-        return try ConnectDestination(host:connectHost,key:connectKey)
+        return try ConnectDestination(host:connectHost)
     }
 
     private func beginLive() {
@@ -588,7 +587,9 @@ struct ContentView: View {
         voiceSelector
         if liveMode {
             ConnectControls(english:english, enabled:$connectEnabled, host:$connectHost,
-                            key:$connectKey, consent:$connectConsent, busy:blocked, test:testConnect)
+                            consent:$connectConsent, busy:blocked, test:testConnect,
+                            pairingCode:audio.pairingCode, approved:audio.pairingApproved,
+                            confirm:audio.confirmConnectPairing, cancel:audio.stop)
         }
         if let key = audio.selectedProfile, page == 0 {
             Button { editPortrait(key) } label: {

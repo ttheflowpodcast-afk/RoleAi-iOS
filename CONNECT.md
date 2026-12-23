@@ -1,18 +1,19 @@
-# RoleAi Connect (experimental)
+# RoleAi Connect HQ (experimental)
  
-The sender is part of RoleAi 0.15.0, not a system microphone.
+The sender is part of RoleAi 0.16.0, not a system microphone. Requires the matching v2 Android receiver; v1 is not compatible.
+
+1. Start RoleAi Connect HQ Receiver on Android on the same private Wi-Fi.
+2. In RoleAi on iPhone choose Studio → Live → RoleAi Connect HQ, enter the Android IPv4 address, then confirm permission from the voice owner and disclosure to listeners.
+3. Tap **Send test tone** or start live conversion. Both phones display a freshly derived four-digit comparison code. Compare their screens directly, then confirm on BOTH only if identical. If either differs, cancel. Never send the code over an untrusted channel. Pairing expires after 60 seconds; no automatic retry or legacy fallback.
+4. The test sends a native 48 kHz two-second, 440 Hz tone without microphone or model. Successful transmission is not a playback acknowledgement.
+5. Install/select a local model and an authorized reference voice, then start live conversion. Only converted model output is sent. The engine currently produces 16 kHz mono speech; a stateful band-limited 3x resampler transports it at 48 kHz without lossy compression or sample-boundary resets. Upsampling cannot produce absent source bandwidth. No raw microphone fallback, local output, saved stream, or cloud relay. Keep iPhone app open.
+
+Without an input accessory or an app-specific integration, Android cannot substitute the ordinary app's received audio as WhatsApp or telephone microphone. Connect respects system audio restrictions, and the network, model processing, interruptions and hardware still affect continuity.
+
+## Transport v2
  
-1. Start RoleAi Connect Receiver on Android, on the same private Wi-Fi.
-2. In RoleAi on iPhone choose Studio → Live → RoleAi Connect.
-3. Enter the receiver IPv4 address and its fresh 32-character hexadecimal pairing key.
-4. Confirm permission from the voice owner and disclosure to listeners.
-5. Tap **Send test tone**. A two-second, 440 Hz tone should appear on the receiver. No model or microphone is used by the test. A successful sender status means it transmitted audio, not that the receiver necessarily played it.
-6. Install/select a local model and an authorized reference voice, then start live conversion. Only model output is sent; no raw mic fallback, no local monitor output, no saved stream. Keep both apps foreground. Stop immediately if unwanted sound or excessive delay develops.
+TCP, port 8765. Both sides commit to fresh ephemeral P256 public keys and 16-byte salts before revealing either. Receiver sends SHA256("RoleAiConnect/v2/receiver-commit" || P_r || R_r); sender sends analogous sender-commit over P_s || R_s. Receiver then reveals 65-byte uncompressed P_r || R_r, sender verifies commitment and reveals P_s || R_s. Both verify commitment and validate curve public key. Derive shared P256 ECDH secret (32-byte x-coordinate), then HKDF-SHA256 master=32 bytes with salt SHA256("RoleAiConnect/v2/transcript" || C_r || C_s || P_r || R_r || P_s || R_s), info "RoleAiConnect/v2/session". Four-digit code is unsigned big-endian first 4 bytes of HMAC-SHA256(master,"RoleAiConnect/v2/sas") modulo 10000. The comparison code is not a password and only provides limited (approximately 1 in 10,000 per fully compared attempt) active-attack protection; decline mismatches, use trusted private Wi-Fi. Both local users explicitly approve. Sender sends HMAC-SHA256(master,"RoleAiConnect/v2/sender-confirm"); receiver responds with HMAC-SHA256(master,"RoleAiConnect/v2/receiver-confirm") after local approval. Each verifies peer proof before streaming. Separate audio key=HMAC-SHA256(master,"RoleAiConnect/v2/audio").
  
-Without a compatible input accessory or app-specific integration, Android cannot route another ordinary app's received audio as the WhatsApp microphone; Connect does not circumvent system audio restrictions.
+Each packet uses 48,000 Hz signed little-endian mono PCM16, exactly 960 samples / 20 ms / 1920 bytes plus AES-GCM 16-byte tag. Nonce = four zero bytes plus uint64 big-endian sequence starting zero. No AAD. Sender validates private IPv4, requires Wi-Fi, caps queue at four seconds and paces against monotonic deadlines, with late-delivery rebasing. No retry/downgrade. No playback acknowledgement.
  
-## Transport v1
- 
-TCP, port 8765; the Android receiver generates a fresh random 16-byte challenge per TCP connection. Sender returns a fresh random 16-byte salt. Session key = HMAC-SHA256(pairing secret bytes, challenge || sender salt). Before any audio, the receiver returns a 32-byte HMAC-SHA256 over UTF-8 literal `RoleAiConnect/receiver/v1` keyed with the derived key; the sender validates it and aborts on failure. Each packet is exactly 656 bytes (AES-256-GCM encrypted 640-byte PCM frame + 16-byte tag), 16,000 Hz, 16-bit signed little-endian mono, 320 samples/20 ms. Nonce = four zero bytes + big-endian UInt64 sequence starting at zero. No AAD. Independent key, challenge and sender salt on each connection; both random contributions are required. The pairing secret must not be shared publicly. The sender validates a private IPv4 address, requires Wi-Fi, caps backlog at four seconds, and sends at most one frame every 20 ms. The receiver authenticates each frame; protocol v1 does not return a playback acknowledgement. The stream uses app transport, not voice-call injection. No cloud relay or audio storage.
- 
-Portable checks: Scripts/test.sh. CryptoKit reference-vector checks on macOS: Scripts/test-connect.sh.
+Portable test: Scripts/test.sh. CryptoKit independent P256/HKDF/SAS/audio vector check on macOS: Scripts/test-connect.sh.

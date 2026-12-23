@@ -1,14 +1,13 @@
 import Foundation
 
-// RoleAi Connect v1 · local, one-way, consent-based audio streaming.
-// The pairing secret lives only in memory. No microphone audio is sent here;
+// RoleAi Connect v2 · local, one-way, consent-based audio streaming.
+// The ephemeral session key lives only in memory. No microphone audio is sent here;
 // callers provide only model output or a locally synthesized test tone.
 struct ConnectDestination: Sendable {
     let host: String
-    let secret: Data
     static let port: UInt16 = 8765
 
-    init(host: String, key: String) throws {
+    init(host: String) throws {
         let octets = host.trimmingCharacters(in: .whitespacesAndNewlines)
             .split(separator: ".", omittingEmptySubsequences: false)
         guard octets.count == 4, octets.allSatisfy({
@@ -21,11 +20,7 @@ struct ConnectDestination: Sendable {
               (bytes[0] == 192 && bytes[1] == 168) ||
               (bytes[0] == 169 && bytes[1] == 254)
         else { throw Issue("أدخل عنوان الشبكة المحلية الخاص · Enter a private LAN IPv4 address") }
-        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let decoded = Self.hex(trimmed), decoded.count == 16
-        else { throw Issue("رمز الاقتران يجب أن يكون 32 خانة سداسية · Enter the 32-digit hexadecimal pairing key") }
         self.host = bytes.map { String($0) }.joined(separator: ".")
-        self.secret = decoded
     }
 
     static func hex(_ value: String) -> Data? {
@@ -50,8 +45,8 @@ struct ConnectDestination: Sendable {
 }
 
 struct ConnectPCM {
-    static let sampleRate = 16_000
-    static let frameSamples = 320
+    static let sampleRate = 48_000
+    static let frameSamples = 960
     static let frameBytes = frameSamples * 2
     private var remainder = [Float]()
 
@@ -99,5 +94,76 @@ struct ConnectPCM {
             output.append(Float(pcm) / 32768)
         }
         return output
+    }
+}
+
+// Integer-ratio, band-limited 3x streaming resampling for the existing 16 kHz
+// model output. 33-tap Blackman-windowed sinc per phase, DC-normalised;
+// filter delay is removed; chunks share state and the final tail is drained.
+// It preserves the 16 kHz source bandwidth; it cannot create missing detail.
+struct ConnectUpsampler {
+    private static let radius = 16
+    private static let taps = radius*2+1
+    private static let coefficients: [[Float]] = (0..<3).map { phase in
+        let weights = (0..<taps).map { i -> Double in
+            let t = Double(i-radius)+Double(phase)/3
+            guard abs(t) <= Double(radius) else { return 0 }
+            let x = Double.pi*t
+            let sinc = abs(x)<1e-10 ? 1 : sin(x)/x
+            let edge = t/Double(radius)
+            return sinc*(0.42+0.5*cos(Double.pi*edge)+0.08*cos(2*Double.pi*edge))
+        }
+        let sum = weights.reduce(0,+)
+        return weights.map { Float($0/sum) }
+    }
+    private var history = [Float](repeating:0,count:ConnectUpsampler.taps)
+    private var cursor = 0
+    private var pending = 0
+    private var drained = false
+
+    mutating func append(_ samples:[Float]) -> [Float] {
+        guard !drained else { return [] }
+        var result = [Float]()
+        result.reserveCapacity(samples.count*3)
+        for s in samples {
+            process(s.isFinite ? s : 0, into:&result)
+            if pending < Self.radius { pending += 1 }
+        }
+        return result
+    }
+
+    private mutating func process(_ sample:Float, into output:inout [Float], flush:Bool = false) {
+        cursor = (cursor+1)%Self.taps
+        history[cursor] = sample
+        guard pending >= Self.radius || flush else { return }
+        for phase in 0..<3 {
+            let weights = Self.coefficients[phase]
+            var idx = cursor
+            var sum:Float = 0
+            for tap in 0..<Self.taps {
+                sum += history[idx]*weights[tap]
+                idx = idx == 0 ? Self.taps-1 : idx-1
+            }
+            output.append(sum)
+        }
+    }
+
+    mutating func finish() -> [Float] {
+        guard !drained else { return [] }
+        drained = true
+        let count = pending
+        guard count>0 else { return [] }
+        // If shorter than the filter delay, advance silently to the first output.
+        if pending < Self.radius {
+            var unused = [Float]()
+            while pending < Self.radius {
+                process(0,into:&unused)
+                pending += 1
+            }
+        }
+        var tail = [Float]()
+        tail.reserveCapacity(count*3)
+        for _ in 0..<count { process(0,into:&tail,flush:true) }
+        return tail
     }
 }

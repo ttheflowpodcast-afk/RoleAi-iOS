@@ -24,7 +24,8 @@ final class LiveAudio: @unchecked Sendable {
         playbackState = MonitorPlayout(reserve:xvc ? 1280 : 960)
     }
 
-    func openConnection() async throws { try await sender?.open() }
+    func openConnection(onCode:@escaping @Sendable (String)->Void) async throws { try await sender?.open(onCode:onCode) }
+    func confirmPairing() { sender?.confirmPairing() }
 
     func finishCapture() { gate.finish.store(true,ordering:.releasing) }
     var finishing: Bool { gate.finish.load(ordering:.acquiring) }
@@ -273,7 +274,7 @@ final class LiveAudio: @unchecked Sendable {
             guard ok else { throw Issue("تأخر مخرج الصوت. جرّب سماعات سلكية.") }
             // Export only completed model output, never the microphone buffer.
             // Network I/O is off both audio render callbacks.
-            try await sender?.submit(result)
+            try await sender?.submit(result,sourceRate:16000)
             let buffered = Double(input.available)/rate + Double(pending.count+playbackState.queue.available)/16000
             report(time,result.count,underruns,buffered)
             if xvc {
