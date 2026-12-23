@@ -71,7 +71,7 @@ final class ConnectSender: @unchecked Sendable {
         case .posix(let code):reason = "TCP error \(code.rawValue)"
         case .dns(let code):reason = "DNS error \(code)"
         case .tls(let code):reason = "TLS error \(code)"
-        @unknown default:reason = "Network error"
+        default:reason = "Network error"
         }
         fail(reason)
     }
