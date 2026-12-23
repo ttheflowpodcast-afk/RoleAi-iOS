@@ -9,6 +9,8 @@ struct ConnectControls: View {
     let test: () -> Void
     let pairingCode: String?
     let approved: Bool
+    let status: String
+    let diagnostic: String
     let confirm: () -> Void
     let cancel: () -> Void
 
@@ -34,13 +36,22 @@ struct ConnectControls: View {
                               "I have permission to use the voice and will tell listeners it is converted."),isOn:$consent)
                         .font(.footnote)
                     Button(action:test) {
-                        Label(tr("إرسال نغمة اختبار","Send test tone"),systemImage:"waveform.badge.checkmark")
+                        Label(tr("نغمة اختبار لمدة ثانيتين","Two-second test tone"),systemImage:"waveform.badge.checkmark")
                     }.buttonStyle(.glass).disabled(!consent || host.isEmpty)
-                    Text(tr("PCM 48 kHz مشفّر. جودة النموذج الفعلية قد تكون أقل. لا ميكروفون افتراضي أو خادم.",
-                            "Encrypted 48 kHz PCM transport; model bandwidth may be lower. No virtual mic or relay."))
+                    Text(tr("تنتهي جلسة النغمة تلقائياً بعد ثانيتين؛ البث المباشر يستمر حتى إيقافه. PCM 48 kHz مشفّر. جودة النموذج الفعلية قد تكون أقل. لا ميكروفون افتراضي أو خادم.",
+                            "The test session closes after two seconds; Live continues until stopped. Encrypted 48 kHz PCM transport; model bandwidth may be lower. No virtual mic or relay."))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }.disabled(busy)
+            if enabled && !status.isEmpty {
+                Text(status).font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                    .accessibilityHint(tr("حالة الاتصال","Connection status"))
+                if !diagnostic.isEmpty && !busy {
+                    ShareLink(item:diagnostic) {
+                        Label(tr("مشاركة تقرير الاتصال (دون بيانات خاصة)","Share connection report (no private data)"),systemImage:"square.and.arrow.up")
+                    }.buttonStyle(.glass)
+                }
+            }
             if let pairingCode {
                 VStack(alignment:.center,spacing:10) {
                     Text(tr("تحقق من الاقتران","Verify pairing")).font(.headline)

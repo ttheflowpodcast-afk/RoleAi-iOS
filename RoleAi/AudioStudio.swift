@@ -144,6 +144,57 @@ final class AudioStudio: ObservableObject {
     private var connectTestSender: ConnectSender?
     @Published private(set) var pairingCode: String?
     @Published private(set) var pairingApproved = false
+    @Published private(set) var connectStatus = ""
+    @Published private(set) var connectDiagnostic = ""
+    private var connectStage: ConnectStage?
+    private var connectTrace = [String]()
+    private var connectActive = false
+
+    private func beginConnectReport(_ stage:ConnectStage) {
+        connectActive = true
+        connectTrace = []
+        connectStage = nil
+        noteConnect(stage)
+    }
+
+    private func noteConnect(_ stage:ConnectStage,reason:String? = nil) {
+        // Preserve only fixed stage, coarse state and whitelisted reason.
+        if connectStage == stage && reason == nil { return }
+        connectStage = stage
+        connectStatus = stage.title+(reason.map { " · "+$0 } ?? "")
+        connectTrace.append(stage.rawValue+(reason.map { ": "+$0 } ?? ""))
+        if connectTrace.count>18 { connectTrace.removeFirst(connectTrace.count-18) }
+        connectDiagnostic = "RoleAi Connect iOS 0.16.1\n"+connectTrace.joined(separator:" → ")
+    }
+    private func connectError(_ error:Error) {
+        guard connectActive else { return }
+        if let network = error as? ConnectFailure {
+            noteConnect(.failed,reason:network.stage.rawValue+": "+network.reason)
+        } else if !(error is CancellationError) {
+            // The actual alert is local. Export only category, never source filenames/paths.
+            noteConnect(.failed,reason:(connectStage?.rawValue ?? "local")+": local model/microphone/audio error")
+        }
+    }
+    func foregroundEnded() {
+        if connectActive {
+            noteConnect(.stopped,reason:"خرج التطبيق من الواجهة · iPhone app backgrounded")
+        }
+        stop()
+        cancel()
+        releaseCache()
+    }
+    func handleInterruption(_ type:UInt?) {
+        guard type == AVAudioSession.InterruptionType.began.rawValue else { return }
+        // Pairing and test tone do not use the microphone. Ignore unrelated
+        // audio-session notifications unless an actual audio operation is active.
+        guard live || recording || active != nil || playingPreview else { return }
+        if connectActive {
+            noteConnect(.failed,reason:"قاطع iOS تسجيل الميكروفون · iOS interrupted microphone capture")
+        }
+        stop()
+        error = "قاطع نظام iOS عملية الصوت. أعد البدء يدويًا. · iOS interrupted audio. Restart manually."
+    }
+
 
     func confirmConnectPairing() {
         guard pairingCode != nil, !pairingApproved else { return }
@@ -212,6 +263,7 @@ final class AudioStudio: ObservableObject {
         scan?.cancel()
         busy = true
         status = "Core ML …"
+        if connect != nil { beginConnectReport(.preparingModel) }
         let refs = selection.sorted { $0.path < $1.path }
         let isXVC = usingXVC
         liveTask = Task {
@@ -241,7 +293,12 @@ final class AudioStudio: ObservableObject {
                 let pipe = LiveAudio(xvc:isXVC, connect:connect)
                 stream = pipe
                 if connect != nil { status = "RoleAi Connect · Wi-Fi …" }
-                try await pipe.openConnection { [weak self] code in
+                try await pipe.openConnection(onStage:{ [weak self] stage in
+                    Task { @MainActor in
+                        guard let self,self.liveID == id else { return }
+                        self.noteConnect(stage)
+                    }
+                }) { [weak self] code in
                     Task { @MainActor in
                         guard let self,self.liveID == id else { return }
                         self.pairingCode = code
@@ -252,7 +309,9 @@ final class AudioStudio: ObservableObject {
                 pairingCode = nil
                 pairingApproved = false
                 try Task.checkCancellation()
-                liveOutput = try pipe.open(route,volume: volume)
+                if connect != nil { noteConnect(.preparingMic) }
+                liveOutput = try await pipe.open(route,volume:volume)
+                try Task.checkCancellation()
                 preparingLive = false
                 live = true
                 status = ""
@@ -264,9 +323,13 @@ final class AudioStudio: ObservableObject {
                         if isXVC { self.liveStats += String(format:" · %.2f s",buffered) }
                     }
                 }
-                if liveID == id { stop() }
+                if liveID == id {
+                    if connectActive && connectStage?.terminal != true { noteConnect(.complete) }
+                    stop()
+                }
             } catch {
                 guard liveID == id else { return }
+                connectError(error)
                 stop()
                 if !(error is CancellationError) { self.error = error.localizedDescription }
             }
@@ -283,11 +346,17 @@ final class AudioStudio: ObservableObject {
         preparingLive = true
         busy = true
         status = "RoleAi Connect · Wi-Fi …"
+        beginConnectReport(.connecting)
         let sender = ConnectSender(destination)
         connectTestSender = sender
         liveTask = Task {
             do {
-                try await sender.open { [weak self] code in
+                try await sender.open(onStage:{ [weak self] stage in
+                    Task { @MainActor in
+                        guard let self,self.liveID == id else { return }
+                        self.noteConnect(stage)
+                    }
+                }) { [weak self] code in
                     Task { @MainActor in
                         guard let self,self.liveID == id else { return }
                         self.pairingCode = code
@@ -302,10 +371,12 @@ final class AudioStudio: ObservableObject {
                 try await sender.submit(ConnectPCM.testTone())
                 try await sender.finish()
                 guard liveID == id else { return }
+                noteConnect(.complete,reason:"انتهت نغمة الاختبار ذات الثانيتين عمدًا · Two-second test intentionally ended")
                 stop()
-                status = "أُرسلت نغمة الاختبار؛ تحقق من سماعها على المستقبل. · Test tone sent; check receiver audio."
+                status = "انتهت نغمة الاختبار ذات الثانيتين عمدًا. تحقق من سماعها على أندرويد؛ المستقبل جاهز لاقتران جديد. · Two-second test sent; session intentionally closed. Pair again to retry."
             } catch {
                 guard liveID == id else { return }
+                connectError(error)
                 stop()
                 if !(error is CancellationError) { self.error = error.localizedDescription }
             }
@@ -314,9 +385,11 @@ final class AudioStudio: ObservableObject {
 
     func checkRoute(_ code: UInt?) {
         if live {
-            if stream?.validRoute != true || code == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+            let network = stream?.networkOnly == true
+            if stream?.validRoute != true || (!network && code == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue) {
+                if connectActive { noteConnect(.failed,reason:"تغيّر مسار الميكروفون أو توقف محرك الصوت · Input route or engine changed") }
                 stop()
-                error = "توقف البث لتغيّر مسار الصوت. تحقق من السماعة ثم أعد التشغيل."
+                error = "توقف البث لتغيّر مسار الصوت. تحقق من الميكروفون ثم أعد التشغيل. · Audio route changed. Restart manually."
             }
         } else if !preparingLive && (code == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue ||
                     code == AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue) {
@@ -334,6 +407,8 @@ final class AudioStudio: ObservableObject {
 
     func stop() {
         if liveID != nil {
+            if connectActive && connectStage?.terminal != true { noteConnect(.stopped) }
+            connectActive = false
             liveID = nil
             liveTask?.cancel()
             liveTask = nil

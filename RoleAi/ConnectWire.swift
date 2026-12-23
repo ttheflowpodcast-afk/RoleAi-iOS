@@ -167,3 +167,37 @@ struct ConnectUpsampler {
         return tail
     }
 }
+
+
+// Diagnostic labels contain no private address, comparison code, key or audio.
+enum ConnectStage: String, Sendable {
+    case preparingModel, connecting, tcpWaiting, receiverCommit, senderCommit, receiverReveal, senderReveal
+    case compare, waitingPeer, authenticated, preparingMic, sending, draining, complete, stopped, failed
+    var title: String {
+        switch self {
+        case .preparingModel:return "تهيئة النموذج أولاً · Preparing model"
+        case .connecting:return "جارٍ اتصال Wi-Fi · Connecting TCP"
+        case .tcpWaiting:return "انتظار الشبكة · Waiting for LAN"
+        case .receiverCommit:return "انتظار بداية الاقتران · Waiting for receiver commitment"
+        case .senderCommit:return "إرسال بداية الاقتران · Sending commitment"
+        case .receiverReveal:return "فحص مفتاح المستقبل · Verifying receiver key"
+        case .senderReveal:return "إرسال مفتاح الآيفون · Sending iPhone key"
+        case .compare:return "قارن الرقم على الهاتفين · Compare both codes"
+        case .waitingPeer:return "تأكيد الآيفون تم · Waiting for Android confirmation"
+        case .authenticated:return "الاقتران ناجح · Pairing authenticated"
+        case .preparingMic:return "تهيئة الميكروفون الداخلي · Preparing built-in microphone"
+        case .sending:return "إرسال الصوت المشفّر · Sending audio"
+        case .draining:return "إنهاء الصوت المتبقي · Finishing audio"
+        case .complete:return "اكتمل الإرسال · Session finished"
+        case .stopped:return "أُوقفت الجلسة · Session stopped"
+        case .failed:return "توقفت الجلسة بسبب خطأ · Session failed"
+        }
+    }
+    var terminal:Bool { self == .complete || self == .stopped || self == .failed }
+}
+
+struct ConnectFailure: LocalizedError, Sendable {
+    let stage:ConnectStage
+    let reason:String // only fixed/sanitised diagnostic strings
+    var errorDescription:String? { stage.title + " · " + reason }
+}

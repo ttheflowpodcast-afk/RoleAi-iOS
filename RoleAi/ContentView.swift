@@ -118,9 +118,11 @@ struct ContentView: View {
             audio.memoryPressure()
         }
         .onChange(of: phase) { _, state in
-            if state == .background { audio.stop(); audio.cancel(); audio.releaseCache(); connectConsent = false }
+            if state == .background { audio.foregroundEnded(); connectConsent = false }
         }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main)) { _ in audio.stop() }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main)) { notification in
+            audio.handleInterruption(notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)
+        }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: DispatchQueue.main)) { n in
             let code = n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
             audio.checkRoute(code)
@@ -589,6 +591,7 @@ struct ContentView: View {
             ConnectControls(english:english, enabled:$connectEnabled, host:$connectHost,
                             consent:$connectConsent, busy:blocked, test:testConnect,
                             pairingCode:audio.pairingCode, approved:audio.pairingApproved,
+                            status:audio.connectStatus, diagnostic:audio.connectDiagnostic,
                             confirm:audio.confirmConnectPairing, cancel:audio.stop)
         }
         if let key = audio.selectedProfile, page == 0 {
