@@ -1,14 +1,11 @@
-## Resona · Optical welcome
+## Resona · Prism studio
 
-**iPhone · iOS 26 or later**. Sign **Resona-unsigned.ipa** with SideStore using the same identity as the previous build. Keep the existing installation and model packs.
+**iOS 26 or later**. Sign **Resona-unsigned.ipa** with SideStore and your existing signing identity. This update uses the same app identifier, model packs and audio library.
 
-- The new welcome opens once after this update. Drag over the floating objects to magnify them. Replay it under Settings → Appearance.
-- Core Haptics follows the moving lens, expansion and release. Skip, Reduce Motion and the app’s Haptics preference are supported.
-- Swipe from Home to reveal your voice, tools and projects. The panel supports both layout directions. Tap **More** for conversion, recording, speech and images.
-- Refined type, original outline icons, a floating New button and searchable recordings.
+- Tap the glass in Studio to start or stop. Incoming levels drive the light. After recording, preview and share the saved take directly.
+- Search the new Tools grid in Arabic or English. Hold a tool to pin the middle tab. Settings and model management open directly from the grid.
+- Import from Files, record a take or select a saved recording. Reference imports from your library create an independent copy.
+- Scrub the waveform before playing or while listening. Audio time moves left to right. Navigation and text follow the interface language.
+- Haptics respect Settings. Reduce Motion is supported. Check tactile strength, microphone behavior and Live on your own iPhone.
 
-This update changes the interface. Audio processing and neural weights are unchanged. The feel of haptics needs confirmation on physical hardware.
-
-[Source](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/tree/resona) · [Optional voice models](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/MODELS.md)
-
-**Resona-Motion-Study.mp4** is an 11-second silent render from the app's animation coordinates. It illustrates the lens and object choreography. Native text, lighting, and controls vary on the device.
+[Source](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/tree/resona) · [Optional model packs](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/MODELS.md)

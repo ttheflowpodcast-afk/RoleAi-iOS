@@ -21,6 +21,22 @@ Export failed|تعذّر التصدير|Échec de l’export|导出失败|Error 
 Characters|الشخصيات|Personnages|角色|Personajes|Personagens|Figuren|キャラクター
 Photo|صورة|Photo|照片|Foto|Foto|Foto|写真
 Samples|عينات الصوت|Échantillons|样本|Muestras|Amostras|Proben|サンプル
+Choose audio|اختيار الصوت|Choisir un son|选择音频|Elegir audio|Escolher áudio|Audio wählen|音声を選択
+Browse files|تصفّح الملفات|Parcourir les fichiers|浏览文件|Explorar archivos|Explorar arquivos|Dateien durchsuchen|ファイルを選択
+Record now|تسجيل الآن|Enregistrer|立即录制|Grabar ahora|Gravar agora|Jetzt aufnehmen|今すぐ録音
+Select audio or video|اختر ملفًا صوتيًا أو فيديو|Sélectionnez un son ou une vidéo|选择音频或视频|Selecciona audio o vídeo|Selecione áudio ou vídeo|Audio oder Video auswählen|音声またはビデオを選択
+Playback position|موضع التشغيل|Position de lecture|播放位置|Posición de reproducción|Posição da reprodução|Wiedergabeposition|再生位置
+Pause|إيقاف مؤقت|Pause|暂停|Pausa|Pausar|Pause|一時停止
+Pin to tab bar|تثبيت في شريط التبويب|Épingler à la barre|固定到标签栏|Fijar en la barra|Fixar na barra|Anheften|タブに固定
+Unpin|إلغاء التثبيت|Désépingler|取消固定|Desfijar|Desafixar|Lösen|固定解除
+Pin hint|اضغط مطوّلًا على أداة لتثبيتها في الشريط السفلي.|Maintenez un outil pour l’épingler en bas.|长按工具可将其固定到底栏。|Mantén pulsada una herramienta para fijarla abajo.|Mantenha uma ferramenta pressionada para fixá-la na barra.|Zum Anheften ein Werkzeug gedrückt halten.|ツールを長押しして下部に固定できます。
+Recording saved|حُفظ التسجيل|Enregistrement sauvegardé|录音已保存|Grabación guardada|Gravação salva|Aufnahme gespeichert|録音を保存しました
+Importing audio|جارٍ استيراد الصوت|Importation du son|正在导入音频|Importando audio|Importando áudio|Audioimport|音声を読み込み中
+Imported|تم الاستيراد|Importé|已导入|Importado|Importado|Importiert|読み込み済み
+Import stopped|توقّف الاستيراد|Importation arrêtée|导入已停止|Importación detenida|Importação interrompida|Import gestoppt|読み込み停止
+Converted files|ملفات أُعيد ترميزها|Fichiers convertis|已转码文件|Archivos convertidos|Arquivos convertidos|Konvertierte Dateien|変換されたファイル
+First 5 minutes used|يُستخدم أول خمس دقائق|Les cinq premières minutes sont utilisées|使用前五分钟|Se usan los primeros cinco minutos|São usados os primeiros cinco minutos|Erste fünf Minuten werden verwendet|最初の5分を使用
+Playback only|للتشغيل فقط|Lecture seule|仅播放|Solo reproducción|Somente reprodução|Nur Wiedergabe|再生のみ
 Clear|إلغاء التحديد|Effacer|清除|Borrar|Limpar|Löschen|クリア
 Appearance and language|المظهر واللغة|Apparence et langue|外观和语言|Aspecto e idioma|Aparência e idioma|Darstellung und Sprache|外観と言語
 Call audio|الصوت في المكالمات|Audio des appels|通话音频|Audio en llamadas|Áudio em chamadas|Anrufton|通話音声

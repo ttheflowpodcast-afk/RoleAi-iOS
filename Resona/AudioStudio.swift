@@ -23,6 +23,8 @@ final class AudioStudio: ObservableObject {
     @Published var error: String?
     @Published var paused = false
     @Published var position = 0.0
+    @Published private(set) var importCount: Int?
+    @Published private(set) var importTotal = 0
     @Published var status = ""
     @Published var version5 = Inference.master
     @Published var version4 = Inference.studio
@@ -395,7 +397,14 @@ final class AudioStudio: ObservableObject {
     func play(_ url: URL) {
         guard !busy else { return }
         if active == url, let player {
-            if paused { paused = !player.play() }
+            if paused {
+                do {
+                    try session.setActive(true)
+                    if position >= 1 { seek(0) }
+                    guard player.play() else { throw AudioFailure.start }
+                    paused = false
+                } catch { stop(); self.error = error.localizedDescription }
+            }
             else { player.pause(); paused = true }
             return
         }
@@ -416,21 +425,25 @@ final class AudioStudio: ObservableObject {
         stop()
         busy = true
         cancellable = true
-        status = "استيراد الصوت …"
+        let language = Language.chosen
+        importTotal = urls.count
+        importCount = 0
+        status = language.text("Importing audio")
         job = Task {
-            defer { job = nil; busy = false; cancellable = false }
+            defer { job = nil; busy = false; cancellable = false; importCount = nil }
             var failures = [String]()
             var saved = 0
             var converted = 0
             var longFiles = 0
             for (i, source) in urls.enumerated() {
                 if Task.isCancelled { break }
-                status = "استيراد · \(i+1)/\(urls.count) · " + source.lastPathComponent
+                importCount = i
+                status = language.text("Importing audio") + " · \(i+1)/\(urls.count) · " + source.lastPathComponent
                 do {
                     let target = destination(reference, source.pathExtension)
                     let result = try await importer.store(source, at: target, reference: reference)
                     info[result.url] = result.info
-                    rename(result.url,source.deletingPathExtension().lastPathComponent)
+                    rename(result.url,names[source.lastPathComponent] ?? source.deletingPathExtension().lastPathComponent)
                     if result.converted { converted += 1 }
                     if result.info == nil || (reference && (result.info?.duration ?? 0) > 300) { longFiles += 1 }
                     saved += 1
@@ -438,10 +451,10 @@ final class AudioStudio: ObservableObject {
                 catch { failures.append(source.lastPathComponent + " · " + error.localizedDescription) }
             }
             do { try reload() } catch { failures.append(error.localizedDescription) }
-            status = (Task.isCancelled ? "توقف الاستيراد · " : "تم استيراد ") + "\(saved)/\(urls.count)"
-            if converted > 0 { status += " · أعيد ترميزها \(converted)" }
+            status = language.text(Task.isCancelled ? "Import stopped" : "Imported") + " · " + "\(saved)/\(urls.count)"
+            if converted > 0 { status += " · " + language.text("Converted files") + " \(converted)" }
             if longFiles > 0 {
-                status += reference ? "\nيُستخدم أول 5 دقائق من المرجع الطويل" : "\nملفات أطول من 5 دقائق للتشغيل فقط · \(longFiles)"
+                status += "\n" + language.text(reference ? "First 5 minutes used" : "Playback only") + " · \(longFiles)"
             }
             if !failures.isEmpty { error = failures.joined(separator: "\n") }
         }
@@ -490,10 +503,29 @@ final class AudioStudio: ObservableObject {
         }
         catch { self.error = error.localizedDescription }
     }
+    func cue(_ url: URL, at fraction: Double) {
+        guard !busy, !recording else { return }
+        if active != url || player == nil {
+            stop()
+            do {
+                try session.setCategory(.playback)
+                let next = try AVAudioPlayer(contentsOf:url)
+                next.isMeteringEnabled = true
+                guard next.prepareToPlay() else { throw AudioFailure.start }
+                player = next
+                paused = true
+                active = url
+            } catch { stop(); self.error = error.localizedDescription; return }
+        }
+        seek(fraction)
+    }
+
     func seek(_ fraction: Double) {
-        if let player {
-            player.currentTime = player.duration * fraction
-            position = fraction
+        if let player, fraction.isFinite {
+            let clamped = min(1,max(0,fraction))
+            player.currentTime = player.duration * clamped
+            position = clamped
+            seconds = Int(player.currentTime)
         }
     }
 

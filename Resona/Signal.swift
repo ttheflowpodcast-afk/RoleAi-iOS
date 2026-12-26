@@ -419,9 +419,12 @@ struct ClipInfo {
                 vDSP_rmsqv(data.baseAddress! + i, 1, &rms, vDSP_Length(count))
                 if rms > 0.01 { active += count }
             }
-            for i in 0..<56 {
+            for i in 0..<108 {
                 var peak: Float = 0
-                vDSP_maxmgv(data.baseAddress! + i*x.count/56, 1, &peak, vDSP_Length(x.count/56))
+                let range = ClipTimeline.bucket(i,count:108,total:x.count)
+                if !range.isEmpty {
+                    vDSP_maxmgv(data.baseAddress! + range.lowerBound,1,&peak,vDSP_Length(range.count))
+                }
                 pixels.append(CGFloat(min(1,sqrt(peak))))
             }
         }

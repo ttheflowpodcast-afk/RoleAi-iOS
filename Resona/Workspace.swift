@@ -136,27 +136,35 @@ struct StudioDock: View {
     let page:Int
     let language:Language
     let go:(Int)->Void
+    @AppStorage("StudioShortcut") private var shortcut = 5
     @Namespace private var dock
     @Environment(\.accessibilityReduceMotion) private var reduced
-    var body:some View {
+    private var middle: ToolItem {
+        ToolItem.all.first { $0.id == shortcut && $0.id != 3 } ?? ToolItem.all[1]
+    }
+
+    var body: some View {
         HStack(spacing:8) {
-            ForEach([3,5,4],id:\.self) { id in
-                let selected = page == id || (id == 5 && page == 0) || (id == 4 && ![0,3,4,5].contains(page))
+            ForEach([3,middle.id,4],id:\.self) { id in
+                let selected = page == id || (id == 4 && ![3,middle.id,4].contains(page))
                 Button { go(id) } label: {
-                    StudioMark(name:id == 3 ? "house" : id == 5 ? "waveform" : "grid", size:22, filled:selected && id == 3)
-                        .font(.system(size:21,weight:.medium))
-                        .foregroundStyle(selected ? .primary : .secondary)
-                        .frame(width:64,height:40)
-                        .background {
-                            if selected {
-                                Capsule().fill(.primary.opacity(0.13)).matchedGeometryEffect(id:"active",in:dock)
-                            }
+                    ZStack {
+                        if selected {
+                            Capsule().fill(.primary.opacity(0.13)).matchedGeometryEffect(id:"active",in:dock)
                         }
+                        if id == 3 || id == 4 || id == 5 {
+                            StudioMark(name:id == 3 ? "house" : id == 4 ? "grid" : "waveform",
+                                       size:23,filled:selected && id != 5)
+                        } else {
+                            Image(systemName:middle.symbol).font(.system(size:21,weight:.medium))
+                        }
+                    }.foregroundStyle(selected ? .primary : .secondary)
+                        .frame(width:66,height:44).contentShape(Capsule())
                 }.buttonStyle(CapturePress())
-                    .accessibilityLabel(language.text(id == 3 ? "Home" : id == 5 ? "Voice conversion" : "Tools"))
+                    .accessibilityLabel(language.text(id == 3 ? "Home" : id == 4 ? "Tools" : middle.title))
                     .accessibilityAddTraits(selected ? .isSelected : [])
             }
-        }.animation(reduced ? nil : .spring(duration:0.35,bounce:0.19),value:page)
+        }.animation(reduced ? nil : .spring(duration:0.32,bounce:0.13),value:page)
     }
 }
 

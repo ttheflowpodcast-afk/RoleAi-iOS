@@ -86,6 +86,10 @@ struct ContentView: View {
     @StateObject private var motion = DrawerMotion()
     @State private var draft = ""
     @State private var source:URL?
+    @State private var reviewTake: URL?
+    @State private var sourceSheet: MediaDestination?
+    @State private var pendingSource: (MediaDestination,AudioSourceChoice)?
+    @State private var returnToConversion = false
     @StateObject private var narrator = SpeechPreview()
     @AppStorage("Haptics") private var haptics = true
     @AppStorage("OpticalWelcomeComplete") private var welcomed = false
@@ -103,6 +107,8 @@ struct ContentView: View {
         narrator.stop()
         if audio.active != nil { audio.stop() }
         if destination == 0 { liveMode = false }
+        reviewTake = nil
+        returnToConversion = false
         if drawer { reveal(false) } else { Touch.tap() }
         composing = false
         page = destination
@@ -193,8 +199,17 @@ struct ContentView: View {
             }
         }
         .onDisappear { motion.invalidate() }
-        .onChange(of:audio.recording) { _,recording in Touch.tap(recording ? 0.84 : 0.45) }
+        .onChange(of:liveMode) { _,_ in
+            reviewTake = nil
+            returnToConversion = false
+            Touch.tap(0.48)
+        }
         .onChange(of:audio.live) { _,live in Touch.tap(live ? 0.84 : 0.45) }
+        .onChange(of:audio.references) { old,new in
+            if haptics && new.count > old.count {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            }
+        }
         .onChange(of:audio.selection) { _,_ in Touch.tap(0.3) }
         .onChange(of:language) { _,_ in Touch.tap(0.45) }
         .onChange(of:audio.error) { _,message in
@@ -203,7 +218,7 @@ struct ContentView: View {
         .onChange(of:audio.takes) { old,new in
             if new.count>old.count {
                 source = new.first
-                Touch.tap(0.8)
+                if haptics { UINotificationFeedbackGenerator().notificationOccurred(.success) }
                 if page == 3 { page = 5 }
             }
         }
@@ -213,13 +228,13 @@ struct ContentView: View {
         VStack(spacing:0) {
             HStack {
                 Button { reveal(true) } label: {
-                    StudioMark(name:"menu",size:22).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
+                    StudioMark(name:"menu",size:24).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
                 }.accessibilityLabel(say("Tools"))
                 Spacer()
                 if page != 3 { Text("Resona").font(.headline) }
                 Spacer()
                 Button { go(1) } label: {
-                    StudioMark(name:"waveform",size:22).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
+                    StudioMark(name:"waveform",size:24).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
                 }.accessibilityLabel(say("Voices"))
             }.buttonStyle(CapturePress()).padding(.horizontal,17).padding(.vertical,6).disabled(blocked)
             Group {
@@ -257,8 +272,8 @@ struct ContentView: View {
             if audio.recording { LevelRibbon(levels:audio.levels,live:false).frame(height:42) }
             HStack(spacing:10) {
                 Menu {
-                    Button(say("Import audio")) { picker = .recording }
-                    Button(say("Reference voice")) { page = 1; picker = .reference }
+                    Button { openSource(.conversion) } label: { Label(say("Import audio"),systemImage:"folder") }
+                    Button { page = 1; openSource(.reference) } label: { Label(say("Reference voice"),systemImage:"person.wave.2") }
                     Button(say("Images")) { go(7) }
                 } label: { StudioMark(name:"plus",size:23).frame(width:44,height:46).contentShape(Rectangle()) }
                     .accessibilityLabel(say("Import")).disabled(blocked)
@@ -308,8 +323,7 @@ struct ContentView: View {
     private func tool(_ title:String,_ symbol:String, action:@escaping ()->Void) -> some View {
         Button(action:action) {
             HStack(spacing:14) {
-                Image(systemName:symbol).font(.system(size:20,weight:.medium)).frame(width:40,height:40)
-                    .background(.primary.opacity(0.065),in:RoundedRectangle(cornerRadius:11))
+                ToolArtwork(id:symbol == "cpu" ? 8 : 1,size:28)
                 Text(title).font(.body.weight(.semibold)).multilineTextAlignment(.leading)
                 Spacer()
                 Image(systemName:"chevron.forward").font(.footnote).foregroundStyle(.secondary)
@@ -317,19 +331,47 @@ struct ContentView: View {
         }.buttonStyle(CapturePress())
     }
     private var tools: some View {
-        ScrollView {
-            VStack(alignment:.leading,spacing:18) {
-                Text(say("Tools")).font(.largeTitle.weight(.semibold))
-                VStack(spacing:0) {
-                    ForEach(ToolItem.all.dropFirst()) { item in
-                        tool(say(item.title),item.symbol) { go(item.id) }
-                        Divider().padding(.leading,62)
-                    }
-                    tool(say("Settings"),"gearshape",action:configure)
-                }.background(.primary.opacity(0.085),in:RoundedRectangle(cornerRadius:24))
-            }.padding(20)
+        ToolGallery(language:language,go:go,settings:configure,models:{ modelSheet = true })
+    }
+
+    private func openSource(_ destination: MediaDestination) {
+        guard !blocked else { return }
+        composing = false
+        narrator.stop()
+        if audio.active != nil { audio.stop() }
+        Touch.tap(0.52)
+        pendingSource = nil
+        sourceSheet = destination
+    }
+
+    private func finishSourceChoice() {
+        guard let (destination,choice) = pendingSource else { return }
+        pendingSource = nil
+        let reference = destination == .reference
+        switch choice {
+        case .browse:
+            if destination == .conversion { page = 5 }
+            picker = reference ? .reference : .recording
+        case .record:
+            if !reference {
+                go(0)
+                returnToConversion = destination == .conversion
+            } else { page = 1 }
+            Task { await audio.record(reference:reference) }
+        case .take(let url):
+            if reference { audio.add([url],reference:true) }
+            else { source = url; go(5) }
         }
     }
+
+    private func audioInput(_ destination:MediaDestination) -> some View {
+        AudioSourceSheet(audio:audio,language:language,destination:destination) { choice in
+            Touch.tap()
+            pendingSource = (destination,choice)
+            sourceSheet = nil
+        }
+    }
+
     private var imageSpace: some View {
         DotStudio(language:language) { go(1) }
     }
@@ -338,39 +380,53 @@ struct ContentView: View {
         if let source, audio.takes.contains(source) { return source }
         return audio.takes.first
     }
+    @ViewBuilder private var sourcePanel: some View {
+        if let url = selectedTake {
+            VStack(alignment:.leading,spacing:14) {
+                Button { openSource(.conversion) } label: {
+                    HStack(spacing:12) {
+                        ToolArtwork(id:5,size:32)
+                        VStack(alignment:.leading,spacing:4) {
+                            Text(audio.names[url.lastPathComponent] ?? url.deletingPathExtension().lastPathComponent)
+                                .font(.headline).lineLimit(2).truncationMode(.middle)
+                                .multilineTextAlignment(.leading)
+                            Text(url.pathExtension.uppercased()).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName:"chevron.up.chevron.down").foregroundStyle(.secondary)
+                    }.frame(minHeight:48).contentShape(Rectangle())
+                }.buttonStyle(CapturePress())
+                ClipPlayer(audio:audio,url:url,language:language).id(url)
+                Divider()
+                Button { openSource(.conversion) } label: {
+                    Label(say("Choose audio"),systemImage:"arrow.triangle.2.circlepath")
+                        .font(.subheadline.weight(.medium)).frame(maxWidth:.infinity,minHeight:44)
+                }.buttonStyle(CapturePress())
+            }.padding(.horizontal,17).padding(.top,17).padding(.bottom,6)
+                .background(Color(uiColor:.secondarySystemBackground),in:RoundedRectangle(cornerRadius:26))
+        } else {
+            Button { openSource(.conversion) } label: {
+                VStack(spacing:9) {
+                    ToolArtwork(id:2,size:40)
+                    Text(say("Import audio")).font(.headline)
+                    Text(say("Select audio or video")).font(.subheadline).foregroundStyle(.secondary)
+                }.frame(maxWidth:.infinity,minHeight:152)
+                    .background(Color(uiColor:.secondarySystemBackground),in:RoundedRectangle(cornerRadius:26))
+            }.buttonStyle(CapturePress())
+        }
+    }
+
     private var conversion: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:16) {
                 Text(say("Voice conversion")).font(.largeTitle.weight(.semibold))
                 Text(say("Source audio")).font(.subheadline).foregroundStyle(.secondary)
-                VStack(alignment:.leading,spacing:8) {
-                    if let url = selectedTake {
-                        Menu {
-                            ForEach(audio.takes,id:\.self) { file in
-                                Button(audio.names[file.lastPathComponent] ?? file.lastPathComponent) { source = file }
-                            }
-                        } label: {
-                            Label(audio.names[url.lastPathComponent] ?? url.lastPathComponent, systemImage:"chevron.down")
-                                .lineLimit(1).font(.subheadline)
-                        }.padding(.horizontal,16).padding(.top,16)
-                        HStack {
-                            Button { audio.play(url) } label: {
-                                Image(systemName:audio.active == url && !audio.paused ? "pause.fill" : "play.fill")
-                                    .frame(width:40,height:44)
-                            }.accessibilityLabel(say("Play"))
-                            if let info = audio.info[url] {
-                                ClipWave(bars:info.bars,played:audio.position,active:audio.active == url,accent:accent).frame(height:44)
-                                Text(String(format:"%.1fs",info.duration)).font(.caption.monospacedDigit())
-                            }
-                        }.padding(.horizontal,12)
-                    }
-                    tool(say("Import audio"),"plus") { picker = .recording }
-                }.background(.primary.opacity(0.085),in:RoundedRectangle(cornerRadius:22)).disabled(blocked)
+                sourcePanel.disabled(blocked)
                 Text(say("Reference voice")).font(.subheadline).foregroundStyle(.secondary)
                 VStack(spacing:0) {
                     tool(audio.selection.isEmpty ? say("Choose a reference") : target,"waveform") { go(1) }
                     Divider().padding(.leading,62)
-                    tool(say("Models and processing"),"cpu") { modelSheet = true }
+                    tool(say("Models and processing"),"cpu") { Touch.tap(); modelSheet = true }
                 }.background(.primary.opacity(0.085),in:RoundedRectangle(cornerRadius:22)).disabled(blocked)
                 Text(say("Use only voices you have permission to use.")).font(.footnote).foregroundStyle(.secondary)
                 progress
@@ -486,8 +542,14 @@ struct ContentView: View {
         }
     }
 
+    private var audioSourcePresentation: some View {
+        sharePresentation.sheet(item:$sourceSheet,onDismiss:finishSourceChoice) { destination in
+            audioInput(destination)
+        }
+    }
+
     private var importPresentation: some View {
-        sharePresentation
+        audioSourcePresentation
         .sheet(item: $picker, onDismiss: { xvcPicker.dismissed() }) { kind in
             ImportPicker(kind: kind, xvc: xvcPicker, close: { picker = nil }) { urls in
                 picker = nil
@@ -754,7 +816,12 @@ struct ContentView: View {
 
     @ViewBuilder private var progress: some View {
         if !audio.status.isEmpty {
+            if let completed = audio.importCount, audio.importTotal > 0 {
+                ProgressView(value:Double(completed),total:Double(audio.importTotal))
+                    .accessibilityLabel(say("Importing audio"))
+            }
             Text(audio.status).font(.caption.monospacedDigit()).foregroundStyle(statusColor)
+                .lineLimit(audio.importCount == nil ? nil : 2).truncationMode(.middle)
             if audio.cancellable {
                 Button(tr("إلغاء العملية","Cancel operation")) { audio.cancel() }.buttonStyle(.glass)
             }
@@ -826,7 +893,19 @@ struct ContentView: View {
 
     private func primaryAction() {
         if streaming { audio.endMonitoring(); return }
-        if audio.recording { audio.stop(); return }
+        if audio.recording {
+            let saved = audio.active
+            audio.stop()
+            if let saved, audio.takes.contains(saved) {
+                source = saved
+                if returnToConversion { page = 5 }
+                else { reviewTake = saved }
+            }
+            returnToConversion = false
+            return
+        }
+        reviewTake = nil
+        Touch.tap(0.83)
         if !liveMode {
             Task { await audio.record(reference: false) }
         } else if !audio.installed { settings = true }
@@ -931,21 +1010,17 @@ struct ContentView: View {
                 .accessibilityLabel(tr("تعديل شخصية ","Edit character ")+key)
                 .transition(reduceMotion ? .identity : .scale(scale:0.86).combined(with:.opacity))
         }
-        Text(clock).font(.system(size: 64, weight: .light, design: .rounded))
+        Text(clock).font(.system(size: 56, weight: .light, design: .rounded))
             .contentTransition(reduceMotion ? .identity : .numericText())
             .animation(reduceMotion ? nil : .easeOut(duration:0.18),value:audio.seconds)
             .monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
             .environment(\.layoutDirection,.leftToRight)
-        LevelRibbon(levels:audio.levels,live:liveMode)
-            .padding(.horizontal,6)
-            .accessibilityLabel(tr("مستوى الصوت","Audio level"))
-        Button(action: primaryAction) {
-            StudioTrigger(active:streaming || audio.recording,live:liveMode,level:audio.levels.last ?? 0)
-        }.buttonStyle(CapturePress())
-         .disabled(audio.busy && !streaming)
-         .accessibilityLabel(actionName)
-
-        Text(actionName).font(.title3.weight(.semibold))
+        CaptureControl(audio:audio,language:language,live:liveMode,label:actionName,
+                       review:reviewTake,action:primaryAction,dismiss:{
+            Touch.tap()
+            audio.stop()
+            reviewTake = nil
+        })
         if audio.usingXVC {
             if liveMode {
                 xvcLiveInfo
@@ -977,7 +1052,7 @@ struct ContentView: View {
                 Text(tr("مراقبة داخل التطبيق مع تأخير المعالجة. لا يُحفظ البث.","In-app monitoring with processing delay. Live audio is not saved."))
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
-        } else if let last = audio.takes.first, !audio.recording {
+        } else if let last = audio.takes.first, !audio.recording, reviewTake == nil {
             Button { audio.play(last) } label: {
                 let playing = audio.active == last && !audio.paused
                 Label(playing ? tr("إيقاف مؤقت","Pause") : tr("آخر تسجيل","Latest take"),systemImage: playing ? "pause.fill" : "play.fill")
@@ -1157,8 +1232,8 @@ struct ContentView: View {
                             Label(audio.recording ? clock : tr("تسجيل عينة","Record"), systemImage: audio.recording ? "stop.fill" : "mic.fill")
                         }.buttonStyle(.glassProminent).disabled(audio.busy)
                     }
-                    Button { picker = reference ? .reference : .recording } label: {
-                        Label(tr("استيراد","Import"), systemImage: "plus")
+                    Button { openSource(reference ? .reference : .recording) } label: {
+                        Label(say("Import"),systemImage:"folder.badge.plus")
                     }.buttonStyle(.glass).disabled(blocked)
                 }
                 if streaming {
@@ -1190,14 +1265,12 @@ struct ContentView: View {
                 }
                 ForEach(files, id: \.self) { url in
                     clip(url, reference).disabled(blocked)
-                    Divider().opacity(0.6)
                 }
             }.padding(20)
         }.background(backdrop)
     }
 
     private func clip(_ url: URL, _ reference: Bool) -> some View {
-        let playing = audio.active == url && !audio.paused
         let title = audio.names[url.lastPathComponent] ?? url.deletingPathExtension().lastPathComponent
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -1208,7 +1281,8 @@ struct ContentView: View {
                         Image(systemName: audio.selection.contains(url) ? "checkmark.circle.fill" : "circle").font(.title2)
                     }.frame(minWidth:44,minHeight:44).accessibilityLabel(tr("تحديد","Select"))
                 }
-                Text(title).font(.headline).lineLimit(2)
+                Text(title).font(.headline).lineLimit(2).truncationMode(.middle)
+                    .multilineTextAlignment(.leading)
                 Spacer()
                 ShareLink(item: url) { Image(systemName: "square.and.arrow.up").frame(width:44,height:44) }
                 Menu {
@@ -1224,25 +1298,16 @@ struct ContentView: View {
                     Button(tr("حذف","Delete"), role: .destructive) { deleting = url }
                 } label: { Image(systemName: "ellipsis.circle").frame(width:44,height:44) }
             }
-            HStack {
-                Button { audio.play(url) } label: {
-                    Image(systemName: playing ? "pause.fill" : "play.fill").frame(width: 26,height: 32)
-                }.buttonStyle(.glass).accessibilityLabel(playing ? tr("تعليق","Pause") : tr("تشغيل","Play"))
-                if let info = audio.info[url] {
-                    ClipWave(bars:info.bars,played:audio.position,active:audio.active == url,accent:accent)
-                    Text(String(format:"%.1f s",info.duration)).font(.caption.monospacedDigit())
+            ClipPlayer(audio:audio,url:url,language:language)
+            HStack(spacing:10) {
+                Text(url.pathExtension.uppercased()).fontWeight(.semibold)
+                    .padding(.horizontal,7).padding(.vertical,3)
+                    .background(.primary.opacity(0.07),in:RoundedRectangle(cornerRadius:6))
+                if let date = audio.info[url]?.created {
+                    Text(date,style:.date)
+                    Text(date,style:.time)
                 }
-            }
-            if let date = audio.info[url]?.created {
-                Text(date.formatted(date: .abbreviated, time: .shortened) + " · " + url.pathExtension.uppercased()).font(.caption).foregroundStyle(.secondary)
-            }
-            if audio.active == url {
-                HStack {
-                    Text(clock).font(.caption.monospacedDigit())
-                    Slider(value: Binding(get: { audio.position }, set: { audio.seek($0) }), in: 0...1)
-                    Button { audio.stop() } label: { Image(systemName: "stop.fill") }
-                }
-            }
+            }.font(.caption).foregroundStyle(.secondary)
             if reference, let info = audio.info[url] {
                 Text(String(format: "%.1f s > −40 dBFS",info.activeSeconds) + (info.clipping ? " · " + tr("احتمال قص","Possible clipping") : ""))
                     .font(.caption).foregroundStyle(info.clipping ? Color.orange : Color.secondary)
@@ -1251,6 +1316,14 @@ struct ContentView: View {
                 Button { audio.run(mode: requested(false), take: url, k: k) } label: {
                     Label(tr("تحويل إلى","Convert to") + " · " + target, systemImage: "waveform")
                 }.buttonStyle(.glass)
+            }
+        }
+        .padding(.horizontal,16).padding(.bottom,16).padding(.top,8)
+        .background(Color(uiColor:.secondarySystemBackground),in:RoundedRectangle(cornerRadius:24))
+        .overlay {
+            if reference && audio.selection.contains(url) {
+                RoundedRectangle(cornerRadius:24).strokeBorder(statusColor.opacity(0.65),lineWidth:1.5)
+                    .allowsHitTesting(false)
             }
         }
     }

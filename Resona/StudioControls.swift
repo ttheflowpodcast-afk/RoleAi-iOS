@@ -57,35 +57,6 @@ struct StudioBackdrop: View {
     }
 }
 
-struct StudioTrigger: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let active: Bool
-    let live: Bool
-    let level: Double
-
-    var body: some View {
-        let color = active ? Color.red : live ? Color(red:0.015,green:0.49,blue:0.53) : Color.indigo
-        ZStack {
-            Circle().stroke(color.opacity(0.23),lineWidth:2)
-                .scaleEffect(reduceMotion ? 1 : 1 + 0.09*level)
-                .animation(reduceMotion ? nil : .easeOut(duration:0.14),value:level)
-            Circle().stroke(color.opacity(0.10),lineWidth:1)
-                .scaleEffect(reduceMotion ? 1.08 : 1.08 + 0.15*level)
-                .animation(reduceMotion ? nil : .easeOut(duration:0.20),value:level)
-            Circle().fill(color.gradient)
-                .overlay { Circle().strokeBorder(.white.opacity(0.23),lineWidth:1) }
-                .frame(width:100,height:100)
-                .shadow(color:color.opacity(0.26),radius:16,y:5)
-            Image(systemName:active ? "stop.fill" : live ? "waveform" : "mic.fill")
-                .font(.system(size:38,weight:.medium))
-                .foregroundStyle(.white)
-                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-        }.frame(width:116,height:116)
-        .background { Circle().fill(.clear).glassEffect(.regular.interactive(),in:Circle()) }
-        .contentShape(Circle())
-    }
-}
-
 struct OperationPanel: View {
     let message: String
     let installing: Bool
