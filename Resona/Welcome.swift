@@ -95,14 +95,15 @@ struct Welcome: View {
                 Button(action:exit) {
                     Text(language.text("Get started")).font(.headline)
                         .frame(maxWidth:.infinity,minHeight:52)
-                        .background(Color(white:0.07),in:Capsule()).foregroundStyle(.white)
+                        .background(Color(uiColor:.label),in:Capsule())
+                        .foregroundStyle(Color(uiColor:.systemBackground))
                 }.buttonStyle(CapturePress()).padding(.top,10).disabled(account.working)
             }
             .padding(.horizontal,30).padding(.bottom,12)
         }
-        .background(Color(white:0.977).ignoresSafeArea())
+        .background(Color(uiColor:.systemBackground).ignoresSafeArea())
         .environment(\.layoutDirection,language.arabic ? .rightToLeft : .leftToRight)
-        .environment(\.colorScheme,.light).tint(.black)
+        .tint(Color(uiColor:.label))
         .onAppear { if phase == .active { begin() } }
         .onChange(of:phase) { _, next in
             if next != .active { feedback.stop() }
@@ -131,7 +132,7 @@ struct Welcome: View {
                     .saturation(0.55)
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance:0).onChanged { drag in
-                        guard scene.time > 3.94 else { return }
+                        guard !reduced, scene.time > 3.94 else { return }
                         touch = drag.location
                         let point = drag.location
                         let distance = lastPoint.map { hypot(point.x-$0.x,point.y-$0.y) } ?? 100

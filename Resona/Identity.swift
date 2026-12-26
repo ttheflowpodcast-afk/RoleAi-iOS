@@ -66,6 +66,7 @@ struct Personalization: View {
                         }
                         ResonaMark(size:36).foregroundStyle(.white).blendMode(.difference)
                     }
+                    .compositingGroup()
                     .frame(height:72)
                     .overlay(RoundedRectangle(cornerRadius:15).strokeBorder(.primary.opacity(selected ? 1 : 0.13),lineWidth:selected ? 2 : 1))
                 Text(language.text(name)).font(.subheadline.weight(selected ? .semibold : .regular))
@@ -87,9 +88,10 @@ struct Personalization: View {
                 Picker(selection:$language) {
                     ForEach(Language.allCases,id:\.self) { Text($0.name).tag($0) }
                 } label: { Label(language.text("Language"),systemImage:"globe") }
+                    .tint(Color(uiColor:.label))
             }
             Section(language.text("Waveform")) {
-                Prism(active:false,live:false,levels:[]).frame(height:88)
+                Prism(active:false,live:false,levels:[]).frame(height:88).clipped()
                 Picker(language.text("Waveform"),selection:$ink) {
                     Text(language.text("Graphite")).tag("graphite")
                     Text(language.text("Jade")).tag("jade")
@@ -99,12 +101,13 @@ struct Personalization: View {
             }
             Section {
                 Toggle(isOn:$haptics) { Label(language.text("Haptics"),systemImage:"hand.tap") }
+                    .tint(Color(uiColor:.systemTeal))
                 if haptics {
                     HStack {
                         Image(systemName:"waveform.low").accessibilityHidden(true)
                         Slider(value:$strength,in:0.25...1,step:0.05,onEditingChanged:{ editing in
                             if !editing { Touch.tap(1) }
-                        }).accessibilityLabel(language.text("Haptic strength"))
+                        }).tint(Color(uiColor:.label)).accessibilityLabel(language.text("Haptic strength"))
                         Image(systemName:"waveform.high").accessibilityHidden(true)
                     }
                 }

@@ -16,10 +16,12 @@ import UIKit
 }
 
 struct OpticalCanvas: View {
+    @Environment(\.colorScheme) private var scheme
     let scene: Optics
     let touch: CGPoint?
 
     var body: some View {
+        let dark = scheme == .dark
         let sprites = Specimens.sprites
         Canvas(opaque:true) { context, size in
             let w = size.width, h = size.height
@@ -31,14 +33,17 @@ struct OpticalCanvas: View {
             let surface = CGRect(x:-w*0.24 + w*0.088*sin(t*1.72),y:h*scene.crest,
                                  width:w*1.48,height:w*0.88)
             let canvas = Path(CGRect(origin:.zero,size:size))
-            let paper = Color(red:0.965,green:0.975,blue:0.969)
+            let paper = dark ? Color(white:0.025) : Color.white
             context.fill(canvas,with:.color(paper))
             // One world in two projections. The second is clipped to the lens
             // and magnified around its physical center, even during a drag.
             func project(_ c: inout GraphicsContext) {
                 c.fill(canvas,with:.color(paper))
-                c.draw(texture,in:surface)
+                var jade = c
+                jade.opacity *= dark ? 0.54 : 1
+                jade.draw(texture,in:surface)
                 var light = c
+                light.opacity *= dark ? 0.32 : 1
                 light.blendMode = .screen
                 let glint = CGPoint(x:w*(0.5+0.53*sin(t*1.7)),y:surface.minY+0.091*w)
                 light.fill(canvas,with:.radialGradient(Gradient(colors:[
@@ -49,6 +54,7 @@ struct OpticalCanvas: View {
                     guard visibility > 0 else { continue }
                     var tile = c
                     tile.opacity *= visibility
+                    if dark { tile.blendMode = .screen }
                     tile.translateBy(x:item.x*w,y:item.y*h)
                     tile.rotate(by:.radians(item.angle))
                     let d = item.size*w
@@ -62,7 +68,7 @@ struct OpticalCanvas: View {
                     let b = CGPoint(x:x == 0 ? 0.077*w : 0.923*w,y:0)
                     let edge = x == 0 ? Color.mint : Color(red:0.57,green:0.85,blue:0.47)
                     context.fill(canvas,with:.linearGradient(Gradient(colors:[
-                        edge.opacity(0.45*scene.edge),.clear
+                        edge.opacity((dark ? 0.22 : 0.38)*scene.edge),.clear
                     ]),startPoint:a,endPoint:b))
                 }
             }

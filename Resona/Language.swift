@@ -105,7 +105,6 @@ Light|فاتح|Clair|浅色|Claro|Claro|Hell|ライト
 System|النظام|Système|系统|Sistema|Sistema|System|システム
 New|جديد|Nouveau|新建|Nuevo|Novo|Neu|新規
 Done|تم|Terminé|完成|Listo|Pronto|Fertig|完了
-Search|بحث|Rechercher|搜索|Buscar|Buscar|Suche|検索
 Models and processing|النماذج والمعالجة|Modèles et traitement|模型和处理|Modelos y procesamiento|Modelos e processamento|Modelle und Verarbeitung|モデルと処理
 Haptics|الاستجابة اللمسية|Retour haptique|触感反馈|Respuesta háptica|Resposta tátil|Haptik|触覚
 Images|الصور|Images|图像|Imágenes|Imagens|Bilder|画像

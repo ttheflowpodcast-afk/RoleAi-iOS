@@ -64,8 +64,8 @@ struct ContentView: View {
         return tr("عينات محددة","Selected samples") + " · " + String(keys.count)
     }
 
-    private var dark: Bool { appearance == "system" ? scheme == .dark : appearance == "dark" }
-    private var accent: Color { dark ? .white : .black }
+    private var dark: Bool { scheme == .dark }
+    private var accent: Color { Color(uiColor:.label) }
     private var statusColor: Color { dark ? .mint : Color(red:0.02,green:0.39,blue:0.32) }
     private func currentLayout(_ live: Bool) -> ConversionLayout {
         .select(v4:audio.version4,v3:audio.premium,v2:audio.extended,live:live,wide:wideLive,focus:focusLive,master:audio.version5 && longStudio)
@@ -130,7 +130,7 @@ struct ContentView: View {
     }
     @State private var dragAxis: Bool?
     @GestureState private var panning = false
-    private func drawerGesture(width: CGFloat) -> some Gesture {
+    private func drawerGesture(width: CGFloat, height: CGFloat) -> some Gesture {
         let travel: CGFloat = max(1,min(244,width*0.63))
         let direction: CGFloat = english ? 1 : -1
         return DragGesture(minimumDistance:9)
@@ -140,7 +140,7 @@ struct ContentView: View {
                 if dragAxis == nil {
                     let edge = english ? value.startLocation.x : width-value.startLocation.x
                     let horizontal = abs(dx) > abs(value.translation.height)*1.28
-                    let canOpen = (page == 3 || edge < 28) && dx > 0
+                    let canOpen = value.startLocation.y < height-60 && (page == 3 || edge < 28) && dx > 0
                     dragAxis = !blocked && horizontal && (drawer || motion.progress > 0 || canOpen)
                 }
                 guard dragAxis == true else { return }
@@ -165,7 +165,7 @@ struct ContentView: View {
             .onTapGesture { reveal(false) }
     }
 
-    private func drawerLayout(width: CGFloat) -> some View {
+    private func drawerLayout(width: CGFloat, height: CGFloat) -> some View {
         let amount: CGFloat = motion.progress
         let blur: CGFloat = reduceMotion ? 0 : 11*amount
         let opacity: Double = 1 - 0.64*Double(amount)
@@ -187,12 +187,12 @@ struct ContentView: View {
             }
         }
         .contentShape(Rectangle())
-        .simultaneousGesture(drawerGesture(width:width))
+        .simultaneousGesture(drawerGesture(width:width,height:height))
     }
 
     private var tabContent: some View {
         GeometryReader { geometry in
-            drawerLayout(width:geometry.size.width)
+            drawerLayout(width:geometry.size.width,height:geometry.size.height)
         }
         .onChange(of:panning) { _,active in
             if !active {
@@ -244,18 +244,23 @@ struct ContentView: View {
                     StudioMark(name:"waveform",size:24).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
                 }.accessibilityLabel(say("Voices"))
             }.buttonStyle(CapturePress()).padding(.horizontal,17).padding(.vertical,6).disabled(blocked)
-            Group {
-                switch page {
-                case 0: studio
-                case 1: library(true)
-                case 2: library(false)
-                case 3: home
-                case 5: conversion
-                case 6: speech
-                case 7: imageSpace
-                default: tools
-                }
-            }.frame(maxWidth:.infinity,maxHeight:.infinity)
+            ZStack {
+                Group {
+                    switch page {
+                    case 0: studio
+                    case 1: library(true)
+                    case 2: library(false)
+                    case 3: home
+                    case 5: conversion
+                    case 6: speech
+                    case 7: imageSpace
+                    default: tools
+                    }
+                }.frame(maxWidth:.infinity,maxHeight:.infinity)
+                    .id(page)
+                    .transition(.opacity)
+            }
+            .animation(reduceMotion ? nil : .easeInOut(duration:0.18),value:page)
             if !composing && !blocked {
                 StudioDock(page:page,language:language,go:go).padding(.vertical,4)
             }
@@ -622,7 +627,6 @@ struct ContentView: View {
             }
         }
         #endif
-        .preferredColorScheme(appearance == "system" ? nil : appearance == "dark" ? .dark : .light)
         .environment(\.layoutDirection, english ? .leftToRight : .rightToLeft)
         .tint(accent)
         .environment(\.locale,Locale(identifier:language.rawValue))
@@ -817,13 +821,12 @@ struct ContentView: View {
         }
         .environment(\.layoutDirection,language.arabic ? .rightToLeft : .leftToRight)
         .environment(\.locale,Locale(identifier:language.rawValue))
-        .preferredColorScheme(appearance == "system" ? nil : appearance == "dark" ? .dark : .light)
     }
 
     @ViewBuilder private var accountControls: some View {
         if let identity = account.identity {
             HStack(spacing:14) {
-                Image(systemName:"person.crop.circle.fill").font(.largeTitle).foregroundStyle(.secondary)
+                GoogleBadgeView()
                 VStack(alignment:.leading,spacing:4) {
                     Text(identity.name ?? "Google").font(.headline)
                     Text(identity.email).font(.subheadline).foregroundStyle(.secondary)

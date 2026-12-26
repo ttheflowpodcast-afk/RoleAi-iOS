@@ -41,9 +41,6 @@ struct SidePanel: View {
     let settings: () -> Void
     let rename: (URL) -> Void
     let remove: (URL) -> Void
-    @State private var searching = false
-    @State private var filter = ""
-    @FocusState private var focus: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @ScaledMetric(relativeTo:.title2) private var headline: CGFloat = 24
@@ -66,24 +63,9 @@ struct SidePanel: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment:.leading,spacing:0) {
-                if searching {
-                    TextField(language.text("Search"),text:$filter)
-                        .padding(14).background(.thinMaterial,in:Capsule()).focused($focus)
-                        .padding(.vertical,9)
-                    ForEach(ToolItem.all) { item in
-                        let name = language.text(item.title)
-                        if filter.isEmpty || name.localizedCaseInsensitiveContains(filter) {
-                            Button { go(item.id) } label: {
-                                Label(name,systemImage:item.symbol).font(.headline)
-                                    .frame(maxWidth:.infinity,minHeight:50,alignment:.leading)
-                            }.buttonStyle(CapturePress())
-                        }
-                    }
-                } else {
-                    link(3,language.text("Home"),"house")
-                    link(1,audio.selectedProfile ?? language.text("Voices"),"voice")
-                    link(4,language.text("More"),"grid")
-                }
+                link(3,language.text("Home"),"house")
+                link(1,audio.selectedProfile ?? language.text("Voices"),"voice")
+                link(4,language.text("More"),"grid")
                 if !audio.takes.isEmpty {
                     Text(language.text("Recent projects"))
                         .font(.system(size:row,weight:.medium))
@@ -91,19 +73,17 @@ struct SidePanel: View {
                         .accessibilityAddTraits(.isHeader)
                     ForEach(audio.takes,id:\.self) { clip in
                         let name = audio.displayName(clip,language:language)
-                        if filter.isEmpty || name.localizedCaseInsensitiveContains(filter) {
-                            Button { select(clip) } label: {
-                                Text(name).font(.system(size:row)).lineLimit(1)
-                                    .truncationMode(.middle)
-                                    .frame(maxWidth:.infinity,minHeight:52,alignment:.leading)
-                                    .contentShape(Rectangle())
-                            }.buttonStyle(CapturePress())
-                            .contextMenu {
-                                Button { rename(clip) } label: { Label(language.text("Rename"),systemImage:"pencil") }
-                                ShareLink(item:clip)
-                                Button(role:.destructive) { remove(clip) } label: {
-                                    Label(language.text("Delete"),systemImage:"trash")
-                                }
+                        Button { select(clip) } label: {
+                            Text(name).font(.system(size:row)).lineLimit(1)
+                                .truncationMode(.middle)
+                                .frame(maxWidth:.infinity,minHeight:52,alignment:.leading)
+                                .contentShape(Rectangle())
+                        }.buttonStyle(CapturePress())
+                        .contextMenu {
+                            Button { rename(clip) } label: { Label(language.text("Rename"),systemImage:"pencil") }
+                            ShareLink(item:clip)
+                            Button(role:.destructive) { remove(clip) } label: {
+                                Label(language.text("Delete"),systemImage:"trash")
                             }
                         }
                     }
@@ -112,7 +92,6 @@ struct SidePanel: View {
             .padding(.horizontal,17).padding(.top,20).padding(.bottom,104)
         }
         .scrollIndicators(.hidden)
-        .scrollDismissesKeyboard(.interactively)
         .mask(LinearGradient(stops:[.init(color:.black,location:0),.init(color:.black,location:0.88),
                                     .init(color:.clear,location:1)],startPoint:.top,endPoint:.bottom))
         // Offset in physical coordinates. Restore the locale for the actual content.
@@ -134,60 +113,115 @@ struct SidePanel: View {
                     .background(scheme == .dark ? Color.white : .black,in:Capsule())
             }
             Spacer(minLength:0)
-            HStack(spacing:4) {
-                Button {
-                    searching.toggle()
-                    filter = ""
-                    focus = searching
-                    Touch.tap()
-                } label: {
-                    Group {
-                        if searching { Image(systemName:"xmark").font(.title3) }
-                        else { StudioMark(name:"search") }
-                    }.frame(width:48,height:48).contentShape(Circle())
-                }.accessibilityLabel(language.text(searching ? "Cancel" : "Search"))
-                Button(action:settings) {
-                    StudioMark(name:"gear",size:26).frame(width:48,height:48).contentShape(Circle())
-                }.accessibilityLabel(language.text("Settings"))
-            }.padding(.horizontal,4).glassEffect(.regular,in:Capsule())
+            Button(action:settings) {
+                StudioMark(name:"gear",size:26)
+                    .frame(width:50,height:50).contentShape(Circle())
+                    .glassEffect(.regular.interactive(),in:Circle())
+            }.accessibilityLabel(language.text("Settings"))
         }
         .buttonStyle(CapturePress()).frame(maxWidth:.infinity)
     }
 }
 
 struct StudioDock: View {
-    let page:Int
-    let language:Language
-    let go:(Int)->Void
+    let page: Int
+    let language: Language
+    let go: (Int) -> Void
     @AppStorage("StudioShortcut") private var shortcut = 5
-    @Namespace private var dock
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @GestureState private var dragX: CGFloat? = nil
+
     private var middle: ToolItem {
         ToolItem.all.first { $0.id == shortcut && $0.id != 3 } ?? ToolItem.all[1]
     }
+    private var ids: [Int] { [3,middle.id,4] }
+    private var current: Int { DockPosition.slot(page:page,shortcut:middle.id) }
+    private var restingX: CGFloat { DockPosition.center(slot:current,rtl:language.arabic) }
+    private var focus: Int {
+        DockPosition.nearest(dragX ?? restingX,rtl:language.arabic)
+    }
+    private var snap: Animation? {
+        reduced ? nil : .spring(duration:0.32,bounce:0.12)
+    }
+
+    private func commit(_ slot: Int) {
+        let destination = ids[slot]
+        if destination != page { go(destination) }
+    }
+
+    private func position(_ value: DragGesture.Value) -> CGFloat {
+        // Keep the grab offset when lifting the lens from its resting position.
+        let start = DockPosition.nearest(value.startLocation.x,rtl:language.arabic)
+        let x = start == current ? restingX + value.translation.width : value.location.x
+        return DockPosition.clamp(x)
+    }
+
+    private var slide: some Gesture {
+        DragGesture(minimumDistance:5)
+            .updating($dragX) { value,x,transaction in
+                transaction.animation = nil
+                x = position(value)
+            }
+            .onEnded { value in
+                guard abs(value.translation.width) > abs(value.translation.height),
+                      (-28...80).contains(value.location.y) else { return }
+                commit(DockPosition.nearest(position(value),rtl:language.arabic))
+            }
+    }
+
+    @ViewBuilder private var lens: some View {
+        let lifted = dragX != nil && !reduced
+        let x = reduced ? DockPosition.center(slot:focus,rtl:language.arabic) : dragX ?? restingX
+        Group {
+            if solid {
+                Capsule().fill(Color(uiColor:.systemGray4))
+            } else {
+                Color.clear.glassEffect(.clear.tint(Color.primary.opacity(lifted ? 0.025 : 0.095)),in:Capsule())
+            }
+        }
+        .frame(width:lifted ? 77 : 66,height:lifted ? 50 : 44)
+        .animation(snap,value:lifted)
+        .position(x:x,y:26)
+        .animation(dragX == nil ? snap : nil,value:x)
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    private func tab(_ slot: Int) -> some View {
+        let id = ids[slot]
+        let selected = slot == focus
+        return Button { commit(slot) } label: {
+            Group {
+                if id == 3 || id == 4 || id == 5 {
+                    StudioMark(name:id == 3 ? "house" : id == 4 ? "grid" : "waveform",
+                               size:23,filled:selected && id != 5)
+                } else {
+                    Image(systemName:middle.symbol).font(.system(size:21,weight:.medium))
+                }
+            }
+            .foregroundStyle(selected ? .primary : .secondary)
+            .scaleEffect(selected && !reduced ? 1.07 : 1)
+            .animation(reduced ? nil : .easeOut(duration:0.14),value:selected)
+            .frame(width:DockPosition.stride,height:52).contentShape(Rectangle())
+        }
+        .buttonStyle(CapturePress())
+        .accessibilityLabel(language.text(id == 3 ? "Home" : id == 4 ? "Tools" : middle.title))
+        .accessibilityAddTraits(slot == current ? .isSelected : [])
+    }
 
     var body: some View {
-        HStack(spacing:8) {
-            ForEach([3,middle.id,4],id:\.self) { id in
-                let selected = page == id || (id == 4 && ![3,middle.id,4].contains(page))
-                Button { go(id) } label: {
-                    ZStack {
-                        if selected {
-                            Capsule().fill(.primary.opacity(0.13)).matchedGeometryEffect(id:"active",in:dock)
-                        }
-                        if id == 3 || id == 4 || id == 5 {
-                            StudioMark(name:id == 3 ? "house" : id == 4 ? "grid" : "waveform",
-                                       size:23,filled:selected && id != 5)
-                        } else {
-                            Image(systemName:middle.symbol).font(.system(size:21,weight:.medium))
-                        }
-                    }.foregroundStyle(selected ? .primary : .secondary)
-                        .frame(width:66,height:44).contentShape(Capsule())
-                }.buttonStyle(CapturePress())
-                    .accessibilityLabel(language.text(id == 3 ? "Home" : id == 4 ? "Tools" : middle.title))
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }.animation(reduced ? nil : .spring(duration:0.32,bounce:0.13),value:page)
+        // Physical coordinates for the drag. Only the button order is mirrored.
+        ZStack {
+            if solid { lens }
+            HStack(spacing:0) { ForEach(0..<3,id:\.self) { tab($0) } }
+                .environment(\.layoutDirection,language.arabic ? .rightToLeft : .leftToRight)
+            if !solid { lens }
+        }
+        .frame(width:DockPosition.width,height:52)
+        .contentShape(Rectangle())
+        .highPriorityGesture(slide)
+        .environment(\.layoutDirection,.leftToRight)
+        .onChange(of:focus) { _,_ in if dragX != nil { Touch.tap(0.32) } }
     }
 }
 

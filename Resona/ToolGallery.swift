@@ -7,8 +7,6 @@ struct ToolGallery: View {
     let models: () -> Void
     @AppStorage("StudioShortcut") private var shortcut = 5
     @AppStorage("HiddenToolMask") private var hidden = 0
-    @State private var query = ""
-    @FocusState private var focused: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -19,16 +17,10 @@ struct ToolGallery: View {
             ToolItem(id:8,title:"Models and processing",symbol:"cpu"),
             ToolItem(id:9,title:"Settings",symbol:"gearshape")
         ]
-        let text = query.trimmingCharacters(in:.whitespacesAndNewlines)
-        return all.filter { item in
-            if text.isEmpty { return hidden & (1 << item.id) == 0 }
-            return language.text(item.title).localizedCaseInsensitiveContains(text)
-                || item.title.localizedCaseInsensitiveContains(text)
-        }
+        return all.filter { hidden & (1 << $0.id) == 0 }
     }
 
     private func open(_ id:Int) {
-        focused = false
         switch id {
         case 8: Touch.tap(); models()
         case 9: Touch.tap(); settings()
@@ -91,37 +83,25 @@ struct ToolGallery: View {
         ScrollView {
             VStack(alignment:.leading,spacing:16) {
                 Text(language.text("Tools")).font(.largeTitle.weight(.semibold))
-                if results.isEmpty {
-                    ContentUnavailableView.search(text:query)
-                } else {
-                    LazyVGrid(columns:type.isAccessibilitySize ? [column] : [column,column],spacing:14) {
-                        ForEach(results) { item in cell(item) }
-                    }
-                    if hidden != 0 {
-                        Button(language.text("Restore tools")) {
-                            Touch.tap()
-                            withAnimation(reduced ? nil : .snappy(duration:0.28)) { hidden = 0 }
-                        }.frame(maxWidth:.infinity,minHeight:44)
-                    }
-                    Text(language.text("Pin hint")).font(.footnote).foregroundStyle(.secondary)
-                        .frame(maxWidth:.infinity).multilineTextAlignment(.center)
+                LazyVGrid(columns:type.isAccessibilitySize ? [column] : [column,column],spacing:14) {
+                    ForEach(results) { item in cell(item) }
                 }
-            }.padding(.horizontal,20).padding(.vertical,12)
-        }.scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge:.bottom) {
-            HStack(spacing:10) {
-                StudioMark(name:"search",size:22)
-                TextField(language.text("Search"),text:$query).focused($focused)
-                    .submitLabel(.search).onSubmit { focused = false }
-                    .autocorrectionDisabled().multilineTextAlignment(.leading)
-                if !query.isEmpty || focused {
-                    Button { query = ""; focused = false } label: {
-                        Image(systemName:"xmark.circle.fill").font(.title3).foregroundStyle(.secondary)
-                            .frame(width:44,height:44)
-                    }.accessibilityLabel(language.text("Clear"))
+                if hidden != 0 {
+                    Button(language.text("Restore tools")) {
+                        Touch.tap()
+                        withAnimation(reduced ? nil : .snappy(duration:0.28)) { hidden = 0 }
+                    }.frame(maxWidth:.infinity,minHeight:44)
                 }
-            }.padding(.horizontal,16).frame(minHeight:50)
-                .glassEffect(.regular,in:Capsule()).padding(.horizontal,20).padding(.bottom,6)
+                Text(language.text("Pin hint")).font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth:.infinity).multilineTextAlignment(.center)
+            }.padding(.horizontal,20).padding(.vertical,20)
+        }
+        .mask {
+            VStack(spacing:0) {
+                LinearGradient(colors:[.clear,.black],startPoint:.top,endPoint:.bottom).frame(height:14)
+                Color.black
+                LinearGradient(colors:[.black,.clear],startPoint:.top,endPoint:.bottom).frame(height:18)
+            }
         }
     }
 }

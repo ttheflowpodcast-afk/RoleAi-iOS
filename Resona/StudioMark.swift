@@ -56,9 +56,6 @@ struct StudioMark: View {
                     let x = 2.8+Double(i)*4.6
                     line(x,12-h,x,12+h)
                 }
-            case "search":
-                dot(10.3,10.3,7.5)
-                line(15.8,15.8,21.5,21.5)
             case "gear":
                 for i in 0...120 {
                     let a = Double(i)*Double.pi/60

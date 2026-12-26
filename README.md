@@ -6,14 +6,14 @@
 
 Resona is a native Swift 6 app for recording speech, creating local voice profiles and converting a take on iPhone. The interface has a fluid side drawer, an audio-reactive character for each voice, a quiet recording screen and a separate conversion workspace. This branch shares model formats and signal processing code with RoleAi. It has its own Xcode target, app identifier and storage.
 
-The new introduction uses an interactive magnifying lens, a procedurally textured jade surface, and a synchronized Core Haptics pattern. After the reveal, drag over the objects to inspect them. From Home, swipe toward the center to reveal recent projects. Open **More** for the full tool list.
+The introduction follows the iPhone appearance. Inside the studio, choose System, Light or Dark in **Settings → Customize Resona**. The introduction uses an interactive magnifying lens, a procedurally textured jade surface, and a synchronized Core Haptics pattern. After the reveal, drag over the objects to inspect them. From Home, swipe toward the center to reveal recent projects. Open **More** for the full tool list.
 
 ## Try it
 
 1. Install **Resona-unsigned.ipa** from a Resona release with SideStore and your own signing identity. Requires iOS 26 or newer. The IPA cannot be installed directly from Safari.
 2. Pick a language on the intro screen. **Get started** opens a local session. Choose [Sign in with Google](GOOGLE.md) to add a display profile. No configuration file is needed.
 3. Tap the microphone to start a recording and tap again to stop. Use **+** for an existing recording. Tap the fuzzy Dot or open **Voices** to manage references.
-   In **Tools**, search by name or hold a tool to pin the middle tab. In **Studio**, tap the waveform to start and stop, then scrub the saved take. In **Voice conversion**, the source picker can open Files, use a recording, or record a new take. The audio timeline always advances left to right.
+   Tap or slide across the bottom bar to change tabs. In **Tools**, hold a tool to pin the middle tab. In **Studio**, tap the waveform to start and stop, then scrub the saved take. In **Voice conversion**, the source picker can open Files, use a recording, or record a new take. The audio timeline always advances left to right.
 4. Import at least five seconds of clear, authorized speech. Select the samples, name a profile, and pick a Dot, contour, character or local photo. Choose one speaker per profile.
 5. Open the menu → **Settings → Models and processing**. Import all five X-VC ZIPs, then optionally import Hybrid, GTCRN and ECAPA. Keep the ZIPs intact and wait for device validation. [Detailed instructions and Classic V5 alternative](MODELS.md).
 6. Open **More → Voice conversion**, choose the source and the reference, then convert. Listen in **Recordings** before trying live monitoring with headphones in **Studio**.

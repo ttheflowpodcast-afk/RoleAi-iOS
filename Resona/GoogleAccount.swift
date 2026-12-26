@@ -109,7 +109,18 @@ final class GoogleAccount: ObservableObject {
     }
 }
 
+struct GoogleBadgeView: View {
+    var body: some View {
+        Image(.googleBadge)
+            .renderingMode(.original)
+            .frame(width:44,height:44)
+            .environment(\.layoutDirection,.leftToRight)
+            .accessibilityHidden(true)
+    }
+}
+
 struct GoogleEntry: View {
+    @Environment(\.colorScheme) private var scheme
     let language: Language
     var before: () -> Void = {}
     var success: () -> Void = {}
@@ -139,20 +150,20 @@ struct GoogleEntry: View {
 
     var body: some View {
         Button(action:connect) {
-            HStack(spacing:10) {
-                if account.working { ProgressView() }
-                else {
-                    Image("GoogleIdentity").resizable().scaledToFit()
-                        .frame(width:40,height:40)
-                        .frame(width:26,height:26).clipped()
-                        .accessibilityHidden(true)
-                }
+            HStack(spacing:8) {
+                ZStack {
+                    if account.working { ProgressView() }
+                    else { GoogleBadgeView().clipShape(Circle().inset(by:3)) }
+                }.frame(width:44,height:44)
                 Text(language.text("Sign in with Google"))
-                    .lineLimit(1).minimumScaleFactor(0.73)
-            }.font(.headline).frame(maxWidth:.infinity,minHeight:50)
-                .foregroundStyle(.black)
-                .background(.white,in:Capsule())
-                .overlay(Capsule().strokeBorder(.black.opacity(0.19)))
+                    .lineLimit(1).minimumScaleFactor(0.72)
+            }
+            .padding(.leading,5).padding(.trailing,17)
+            .font(.headline).frame(maxWidth:.infinity,minHeight:52)
+            .foregroundStyle(.primary)
+            .background(scheme == .dark ? Color(red:19/255,green:19/255,blue:20/255) : .white,in:Capsule())
+            .overlay(Capsule().strokeBorder(.primary.opacity(scheme == .dark ? 0.36 : 0.23)))
+            .contentShape(Capsule())
         }.buttonStyle(CapturePress()).disabled(account.working)
         .sheet(isPresented:$setup,onDismiss:{
             if retry { retry = false; connect() }
