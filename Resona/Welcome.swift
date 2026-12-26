@@ -5,7 +5,9 @@ import UIKit
 enum Touch {
     static func tap(_ strength: CGFloat = 0.5) {
         if UserDefaults.standard.object(forKey:"Haptics") as? Bool == false { return }
-        UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: strength)
+        let scale = UserDefaults.standard.double(forKey:"HapticScale")
+        UIImpactFeedbackGenerator(style:strength > 0.72 ? .medium : .soft)
+            .impactOccurred(intensity:min(1,strength*scale))
     }
 }
 
@@ -51,10 +53,12 @@ struct Welcome: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var phase
     @AppStorage("ResonaLanguage") private var language = Language.system
+    @EnvironmentObject private var account: GoogleAccount
     @State private var start: Date?
     @State private var feedback = IntroHaptics()
     @State private var touch: CGPoint?
-    @State private var lastCell = -1
+    @State private var lastContact: Date = .distantPast
+    @State private var lastPoint: CGPoint?
     var finish: () -> Void
 
     private func begin() {
@@ -82,9 +86,19 @@ struct Welcome: View {
                     Label(language.name,systemImage:"globe").padding(.horizontal,12).frame(minHeight:44)
                 }
                 Spacer()
-                Button(language.text("Skip"),action:exit).padding(.horizontal,12).frame(minHeight:44)
+                ResonaMark(size:27).padding(.horizontal,12)
             }
             .font(.subheadline.weight(.medium)).padding(.horizontal,12)
+            VStack(spacing:0) {
+                Spacer()
+                GoogleEntry(language:language,before:{ feedback.stop() },success:exit)
+                Button(action:exit) {
+                    Text(language.text("Get started")).font(.headline)
+                        .frame(maxWidth:.infinity,minHeight:52)
+                        .background(Color(white:0.07),in:Capsule()).foregroundStyle(.white)
+                }.buttonStyle(CapturePress()).padding(.top,10).disabled(account.working)
+            }
+            .padding(.horizontal,30).padding(.bottom,12)
         }
         .background(Color(white:0.977).ignoresSafeArea())
         .environment(\.layoutDirection,language.arabic ? .rightToLeft : .leftToRight)
@@ -114,42 +128,37 @@ struct Welcome: View {
             let h = geo.size.height
             ZStack {
                 OpticalCanvas(scene:scene, touch:touch)
+                    .saturation(0.55)
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance:0).onChanged { drag in
                         guard scene.time > 3.94 else { return }
                         touch = drag.location
-                        let cell = Int(drag.location.y/65)*16 + Int(drag.location.x/65)
-                        if cell != lastCell {
-                            Touch.tap(lastCell == -1 ? 0.78 : 0.25)
-                            lastCell = cell
+                        let point = drag.location
+                        let distance = lastPoint.map { hypot(point.x-$0.x,point.y-$0.y) } ?? 100
+                        let now = Date()
+                        if distance > 32 && now.timeIntervalSince(lastContact) > 0.11 {
+                            Touch.tap(lastPoint == nil ? 0.80 : 0.34)
+                            lastContact = now
+                            lastPoint = point
                         }
                     }.onEnded { _ in
                         if touch != nil { Touch.tap(0.45) }
                         touch = nil
-                        lastCell = -1
+                        lastPoint = nil
                     })
                     .accessibilityHidden(true)
                 Text(verbatim:"Resona").font(.system(size:w*0.187,weight:.regular,design:.serif))
                     .tracking(-w*0.008).blur(radius:10*(1-scene.title))
                     .opacity(scene.title).position(x:w/2,y:h*0.414)
                     .allowsHitTesting(false)
-                message(scene).frame(width:w*0.91,height:h*0.228)
-                    .position(x:w/2,y:h*0.675)
+                message(scene).frame(width:w*0.91,height:h*0.205)
+                    .position(x:w/2,y:min(h*0.641,h-226))
                     .allowsHitTesting(false)
-                Button(action:exit) {
-                    Text(language.text("Get started")).font(.headline)
-                        .lineLimit(1).minimumScaleFactor(0.72)
-                        .frame(width:w*0.74,height:min(60,h*0.076))
-                        .background(Color(white:0.07),in:Capsule()).foregroundStyle(.white)
-                }.buttonStyle(CapturePress())
-                    .opacity(scene.reveal).allowsHitTesting(scene.reveal > 0.8)
-                    .accessibilityHidden(scene.reveal < 0.8)
-                    .position(x:w/2,y:h*(0.914+0.08*(1-scene.reveal)))
             }
         }.ignoresSafeArea()
     }
 
-    @ScaledMetric(relativeTo:.title) private var pointSize: CGFloat = 31
+    @ScaledMetric(relativeTo:.title) private var pointSize: CGFloat = 29
     private func message(_ scene: Optics) -> some View {
         VStack(spacing:0) {
             Text(language.text("Discover"))

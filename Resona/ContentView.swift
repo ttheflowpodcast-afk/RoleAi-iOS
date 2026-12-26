@@ -92,7 +92,9 @@ struct ContentView: View {
     @State private var returnToConversion = false
     @StateObject private var narrator = SpeechPreview()
     @AppStorage("Haptics") private var haptics = true
-    @AppStorage("OpticalWelcomeComplete") private var welcomed = false
+    @State private var showSignOut = false
+    @EnvironmentObject private var account: GoogleAccount
+    @AppStorage("ResonaEntry103") private var welcomed = false
     @FocusState private var composing: Bool
     private func say(_ key:String) -> String { language.text(key) }
 
@@ -177,7 +179,7 @@ struct ContentView: View {
                 SidePanel(language:language,page:page,audio:audio,progress:amount,go:go,select:{ url in
                     source = url
                     go(5)
-                },settings:configure)
+                },settings:configure,rename:beginRename,remove:{ deleting = $0 })
                 .frame(width:min(430,width*0.825))
                 .allowsHitTesting(drawer && amount > 0.92)
                 .accessibilityAction(.escape) { reveal(false) }
@@ -231,7 +233,12 @@ struct ContentView: View {
                     StudioMark(name:"menu",size:24).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
                 }.accessibilityLabel(say("Tools"))
                 Spacer()
-                if page != 3 { Text("Resona").font(.headline) }
+                if page != 3 {
+                    HStack(spacing:5) {
+                        ResonaMark(size:23)
+                        Text(verbatim:"Resona").font(.headline).tracking(-0.3)
+                    }.environment(\.layoutDirection,.leftToRight)
+                }
                 Spacer()
                 Button { go(1) } label: {
                     StudioMark(name:"waveform",size:24).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
@@ -387,7 +394,7 @@ struct ContentView: View {
                     HStack(spacing:12) {
                         ToolArtwork(id:5,size:32)
                         VStack(alignment:.leading,spacing:4) {
-                            Text(audio.names[url.lastPathComponent] ?? url.deletingPathExtension().lastPathComponent)
+                            Text(audio.displayName(url,language:language))
                                 .font(.headline).lineLimit(2).truncationMode(.middle)
                                 .multilineTextAlignment(.leading)
                             Text(url.pathExtension.uppercased()).font(.caption.weight(.medium)).foregroundStyle(.secondary)
@@ -583,8 +590,13 @@ struct ContentView: View {
             Button(tr("إلغاء","Cancel"), role: .cancel) {}
         }
         .confirmationDialog(tr("حذف الملف؟","Delete file?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { url in
-            Button(tr("حذف","Delete"), role: .destructive) { audio.delete(url) }
-        }
+            Button(say("Delete"), role:.destructive) {
+                Touch.tap(0.82)
+                audio.delete(url)
+                if source == url { source = nil }
+                if reviewTake == url { reviewTake = nil }
+            }
+        } message: { url in Text(audio.displayName(url,language:language)) }
     }
 
     var body: some View {
@@ -614,6 +626,12 @@ struct ContentView: View {
         .environment(\.layoutDirection, english ? .leftToRight : .rightToLeft)
         .tint(accent)
         .environment(\.locale,Locale(identifier:language.rawValue))
+    }
+
+    private func beginRename(_ url:URL) {
+        editing = url
+        name = audio.displayName(url,language:language)
+        naming = true
     }
 
     private func saveName() {
@@ -764,54 +782,91 @@ struct ContentView: View {
     private var preferences: some View {
         NavigationStack {
             Form {
-                HStack(spacing:10) {
-                    Image(systemName:"waveform").foregroundStyle(.tint)
-                    Text(verbatim:"Powered by Zakarias ❤️").font(.headline)
-                }
-                .environment(\.layoutDirection,.leftToRight)
-                .frame(maxWidth:.infinity).listRowBackground(Color.clear)
-                Section(say("Appearance")) {
-                    Picker(tr("المظهر","Appearance"), selection:$appearance) {
-                        Text(tr("النظام","System")).tag("system")
-                        Text(tr("فاتح","Light")).tag("light")
-                        Text(tr("داكن","Dark")).tag("dark")
-                    }.pickerStyle(.segmented)
-                    languageMenu
-                    Toggle(say("Haptics"),isOn:$haptics)
-                    Button(say("Replay intro")) {
-                        audio.stop()
-                        settings = false
-                        welcomed = false
-                    }.disabled(blocked)
-                }
+                BrandHeader()
                 Section {
+                    NavigationLink {
+                        Personalization(appearance:$appearance)
+                    } label: {
+                        Label(say("Customize Resona"),systemImage:"slider.horizontal.3")
+                    }
                     NavigationLink { modelPreferences } label: {
                         Label(say("Models and processing"),systemImage:"cpu")
                     }
+                }
+                Section(say("Audio")) {
                     NavigationLink { outputPreferences } label: {
                         Label(say("Live output"),systemImage:"headphones")
                     }
                     NavigationLink {
-                        CallAudioView(audio: audio, english: english)
+                        CallAudioView(audio:audio,english:english)
                     } label: {
-                        Label(tr("الصوت في المكالمات","Call audio"), systemImage:"phone.fill")
+                        Label(say("Call audio"),systemImage:"phone")
                     }.disabled(blocked)
+                    NavigationLink { exportPreferences } label: {
+                        Label(say("Export and sharing"),systemImage:"square.and.arrow.up")
+                    }
                 }
-                Section(tr("مشاركة الملفات","Sharing recordings")) {
-                    Text(tr("من قائمة التسجيل اختر مشاركة M4A. البث مسموع على المخرج المختار فقط ولا يستبدل ميكروفون المكالمات.","Choose Share M4A from a recording’s menu. Live plays on your selected output only and cannot replace a call microphone."))
+                Section(say("Account")) { accountControls }
+            }
+            .navigationTitle(say("Settings")).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement:.confirmationAction) {
+                    Button(say("Done")) { settings = false }
                 }
-                Section(tr("جودة التصدير","Export quality")) {
-                    Picker("WAV",selection:$pcm16) {
-                        Text("24-bit").tag(false)
-                        Text("16-bit").tag(true)
-                    }.pickerStyle(.segmented)
-
-                    Text(tr("التسجيل بمعدل الجهاز. التحويل محلي إلى 16 kHz. لا تُرفع ملفاتك.","Capture uses the device rate. Offline output is 16 kHz. No uploads."))
-                }
-            }.navigationTitle(tr("الإعدادات","Settings")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button(tr("تم","Done")) { settings = false } }
+            }
         }
+        .environment(\.layoutDirection,language.arabic ? .rightToLeft : .leftToRight)
+        .environment(\.locale,Locale(identifier:language.rawValue))
         .preferredColorScheme(appearance == "system" ? nil : appearance == "dark" ? .dark : .light)
+    }
+
+    @ViewBuilder private var accountControls: some View {
+        if let identity = account.identity {
+            HStack(spacing:14) {
+                Image(systemName:"person.crop.circle.fill").font(.largeTitle).foregroundStyle(.secondary)
+                VStack(alignment:.leading,spacing:4) {
+                    Text(identity.name ?? "Google").font(.headline)
+                    Text(identity.email).font(.subheadline).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle).environment(\.layoutDirection,.leftToRight)
+                }
+            }
+            Button(role:.destructive) { showSignOut = true } label: {
+                Label(say("Sign out"),systemImage:"rectangle.portrait.and.arrow.right")
+                    .foregroundStyle(.red)
+            }
+            .confirmationDialog(say("Sign out?"),isPresented:$showSignOut,titleVisibility:.visible) {
+                Button(say("Sign out"),role:.destructive) {
+                    account.signOut()
+                    if account.identity == nil {
+                        narrator.stop()
+                        audio.stop()
+                        settings = false
+                        welcomed = false
+                    }
+                }
+            } message: { Text(say("Recordings and voices remain accessible locally on this device.")) }
+            .alert(say("Sign-out failed"),isPresented:$account.failed) {
+                Button(say("Done"),role:.cancel) {}
+            }
+        } else {
+            GoogleEntry(language:language)
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+        }
+    }
+
+    private var exportPreferences: some View {
+        Form {
+            Section(tr("جودة التصدير","Export quality")) {
+                Picker("WAV",selection:$pcm16) {
+                    Text("24-bit").tag(false)
+                    Text("16-bit").tag(true)
+                }.pickerStyle(.segmented).environment(\.layoutDirection,.leftToRight)
+                Text(tr("التسجيل بمعدل الجهاز. التحويل محلي إلى 16 kHz. لا تُرفع ملفاتك.","Capture uses the device rate. Offline output is 16 kHz. No uploads."))
+            }
+            Section(tr("مشاركة الملفات","Sharing recordings")) {
+                Text(tr("من قائمة التسجيل اختر مشاركة M4A. البث مسموع على المخرج المختار فقط ولا يستبدل ميكروفون المكالمات.","Choose Share M4A from a recording’s menu. Live plays on your selected output only and cannot replace a call microphone."))
+            }
+        }.navigationTitle(say("Export and sharing"))
     }
 
     @ViewBuilder private var progress: some View {
@@ -1065,7 +1120,7 @@ struct ContentView: View {
             if !audio.takes.isEmpty {
                 Menu {
                     ForEach(audio.takes,id: \.self) { url in
-                        Button(audio.names[url.lastPathComponent] ?? url.deletingPathExtension().lastPathComponent) {
+                        Button(audio.displayName(url,language:language)) {
                             audio.lab(.fitVoice(url))
                         }
                     }
@@ -1099,7 +1154,7 @@ struct ContentView: View {
         VStack(alignment:.leading,spacing:10) {
             Menu {
                 ForEach(audio.takes,id: \.self) { url in
-                    Button(audio.names[url.lastPathComponent] ?? url.deletingPathExtension().lastPathComponent) {
+                    Button(audio.displayName(url,language:language)) {
                         audio.lab(.preview(url,k),mode:requested(false))
                     }
                 }
@@ -1163,6 +1218,10 @@ struct ContentView: View {
                     Text(key).font(.subheadline.weight(.medium)).lineLimit(1)
                 }.frame(width:100)
             }.buttonStyle(CapturePress()).accessibilityAddTraits(selected ? .isSelected : [])
+            .contextMenu {
+                Button { editPortrait(key) } label: { Label(say("Rename"),systemImage:"pencil") }
+                Button(role:.destructive) { removingVoice = key } label: { Label(say("Delete"),systemImage:"trash") }
+            }
             Menu {
                 Button { editPortrait(key) } label: {
                     Label(tr("تعديل الشخصية والاسم","Edit character and name"),systemImage:"pencil")
@@ -1271,7 +1330,7 @@ struct ContentView: View {
     }
 
     private func clip(_ url: URL, _ reference: Bool) -> some View {
-        let title = audio.names[url.lastPathComponent] ?? url.deletingPathExtension().lastPathComponent
+        let title = audio.displayName(url,language:language)
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 if reference {
@@ -1325,6 +1384,11 @@ struct ContentView: View {
         }
         .padding(.horizontal,16).padding(.bottom,16).padding(.top,8)
         .background(Color(uiColor:.secondarySystemBackground),in:RoundedRectangle(cornerRadius:24))
+        .contextMenu {
+            Button { beginRename(url) } label: { Label(say("Rename"),systemImage:"pencil") }
+            ShareLink(item:url)
+            Button(role:.destructive) { deleting = url } label: { Label(say("Delete"),systemImage:"trash") }
+        }
         .overlay {
             if reference && audio.selection.contains(url) {
                 RoundedRectangle(cornerRadius:24).strokeBorder(statusColor.opacity(0.65),lineWidth:1.5)

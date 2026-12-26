@@ -66,6 +66,7 @@ struct OpticalCanvas: View {
                     ]),startPoint:a,endPoint:b))
                 }
             }
+            guard touch != nil || scene.time < 3.62 else { return }
             let bounds = CGRect(x:center.x-radius,y:center.y-radius,width:2*radius,height:2*radius)
             let circle = Path(ellipseIn:bounds)
             var lens = context
@@ -87,15 +88,6 @@ struct OpticalCanvas: View {
             lens.stroke(circle,with:.linearGradient(Gradient(colors:[
                 .white,.mint.opacity(0.54),.white,.black.opacity(0.26),.white
             ]),startPoint:bounds.origin,endPoint:CGPoint(x:bounds.maxX,y:bounds.maxY)),lineWidth:1.8)
-            if scene.time > 3.65 && touch == nil {
-                let arm = min(10,radius*0.24)
-                var cross = Path()
-                cross.move(to:CGPoint(x:center.x-arm,y:center.y))
-                cross.addLine(to:CGPoint(x:center.x+arm,y:center.y))
-                cross.move(to:CGPoint(x:center.x,y:center.y-arm))
-                cross.addLine(to:CGPoint(x:center.x,y:center.y+arm))
-                lens.stroke(cross,with:.color(.black.opacity(0.84)),lineWidth:1.6)
-            }
         }.environment(\.layoutDirection,.leftToRight)
     }
 }

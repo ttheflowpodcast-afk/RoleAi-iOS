@@ -44,7 +44,7 @@ struct AudioSourceSheet: View {
                             Button { choose(.take(url)) } label: {
                                 HStack(spacing:14) {
                                     StudioMark(name:"waveform").foregroundStyle(.indigo)
-                                    Text(audio.names[url.lastPathComponent] ?? url.deletingPathExtension().lastPathComponent)
+                                    Text(audio.displayName(url,language:language))
                                         .lineLimit(2).truncationMode(.middle)
                                     Spacer()
                                     if let item = audio.info[url] {

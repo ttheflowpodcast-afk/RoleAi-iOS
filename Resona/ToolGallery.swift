@@ -6,6 +6,7 @@ struct ToolGallery: View {
     let settings: () -> Void
     let models: () -> Void
     @AppStorage("StudioShortcut") private var shortcut = 5
+    @AppStorage("HiddenToolMask") private var hidden = 0
     @State private var query = ""
     @FocusState private var focused: Bool
     @Environment(\.colorScheme) private var scheme
@@ -19,8 +20,11 @@ struct ToolGallery: View {
             ToolItem(id:9,title:"Settings",symbol:"gearshape")
         ]
         let text = query.trimmingCharacters(in:.whitespacesAndNewlines)
-        return all.filter { text.isEmpty || language.text($0.title).localizedCaseInsensitiveContains(text)
-            || $0.title.localizedCaseInsensitiveContains(text) }
+        return all.filter { item in
+            if text.isEmpty { return hidden & (1 << item.id) == 0 }
+            return language.text(item.title).localizedCaseInsensitiveContains(text)
+                || item.title.localizedCaseInsensitiveContains(text)
+        }
     }
 
     private func open(_ id:Int) {
@@ -66,6 +70,15 @@ struct ToolGallery: View {
                     Label(language.text(pinned && item.id != 5 ? "Unpin" : "Pin to tab bar"),
                           systemImage:pinned && item.id != 5 ? "pin.slash" : "pin")
                 }.disabled(item.id == 5 && pinned)
+                if hidden & (1 << item.id) == 0 {
+                    Button(role:.destructive) {
+                        Touch.tap(0.76)
+                        withAnimation(reduced ? nil : .snappy(duration:0.28)) {
+                            hidden |= 1 << item.id
+                            if pinned { shortcut = 5 }
+                        }
+                    } label: { Label(language.text("Remove from tools"),systemImage:"minus.circle") }
+                }
             }
             .accessibilityAction(named:Text(language.text(pinned ? "Unpin" : "Pin to tab bar"))) {
                 pin(item.id)
@@ -83,6 +96,12 @@ struct ToolGallery: View {
                 } else {
                     LazyVGrid(columns:type.isAccessibilitySize ? [column] : [column,column],spacing:14) {
                         ForEach(results) { item in cell(item) }
+                    }
+                    if hidden != 0 {
+                        Button(language.text("Restore tools")) {
+                            Touch.tap()
+                            withAnimation(reduced ? nil : .snappy(duration:0.28)) { hidden = 0 }
+                        }.frame(maxWidth:.infinity,minHeight:44)
                     }
                     Text(language.text("Pin hint")).font(.footnote).foregroundStyle(.secondary)
                         .frame(maxWidth:.infinity).multilineTextAlignment(.center)
@@ -132,6 +151,7 @@ struct ToolArtwork: View {
         Image(systemName:symbol)
             .symbolRenderingMode(.palette)
             .foregroundStyle(a.gradient,b.gradient)
+            .saturation(0.40)
             .font(.system(size:size,weight:.medium))
             .frame(width:size*1.22,height:size)
             .shadow(color:b.opacity(scheme == .dark ? 0.16 : 0.1),radius:4,y:2)

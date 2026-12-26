@@ -48,9 +48,9 @@ struct CaptureControl: View {
                         .transition(.opacity)
                 } else {
                     Button(action:action) {
-                        Prism(active:active,live:live,level:audio.levels.last ?? 0)
+                        Prism(active:active,live:live,levels:audio.levels)
                             .matchedGeometryEffect(id:"prism",in:surface)
-                            .contentShape(Capsule())
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(CapturePress())
                     .accessibilityLabel(label)
@@ -69,7 +69,7 @@ struct CaptureControl: View {
             } else {
                 Button(action:action) {
                     Label(label,systemImage:active ? "stop.fill" : live ? "waveform" : "mic.fill")
-                        .font(.headline).frame(minHeight:44).contentShape(Rectangle())
+                        .font(.headline.weight(.medium)).frame(minHeight:48).contentShape(Rectangle())
                 }.buttonStyle(CapturePress()).disabled(audio.busy && !active)
             }
         }

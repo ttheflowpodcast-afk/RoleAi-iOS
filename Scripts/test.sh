@@ -24,3 +24,4 @@ cat Resona/Portrait.swift Tests/ResonaCatalogTests.swift >> "$tmp/catalog.swift"
 swift -swift-version 6 -strict-concurrency=complete -warnings-as-errors "$tmp/catalog.swift"
 run_test OpticsTests Optics
 run_test ClipTimelineTests ClipTimeline
+run_test GoogleRequestTests GoogleRequest

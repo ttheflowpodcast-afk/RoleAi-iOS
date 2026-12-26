@@ -8,7 +8,7 @@ for hz in [30,60,120] {
         precondition(points.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.size > 0 && (0..<16).contains($0.index) })
         precondition(zip(points,points.dropFirst()).allSatisfy { $0.depth <= $1.depth })
         if scene.time >= 5 {
-            precondition(points.count == 32)
+            precondition(points.count == 16 && Set(points.map(\.index)).count == 16)
             precondition(scene.reveal == 1 && scene.title == 0)
             precondition(scene.focus.x == 0.5)
         }

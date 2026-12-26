@@ -16,6 +16,29 @@ enum Language: String, CaseIterable {
 
     static let rows: [String:[String]] = {
         let table = """
+Customize Resona|تخصيص Resona|Personnaliser Resona|自定 Resona|Personalizar Resona|Personalizar Resona|Resona anpassen|Resonaをカスタマイズ
+Audio|الصوت|Audio|音频|Audio|Áudio|Audio|オーディオ
+Export and sharing|التصدير والمشاركة|Export et partage|导出与共享|Exportar y compartir|Exportar e compartilhar|Export und Teilen|書き出しと共有
+Account|الحساب|Compte|账户|Cuenta|Conta|Konto|アカウント
+Recording|تسجيل|Enregistrement|录音|Grabación|Gravação|Aufnahme|録音
+Sample|عيّنة|Extrait|样本|Muestra|Amostra|Probe|サンプル
+Waveform|الموجة الصوتية|Forme d’onde|波形|Forma de onda|Forma de onda|Wellenform|波形
+Graphite|غرافيت|Graphite|石墨|Grafito|Grafite|Graphit|グラファイト
+Jade|يشم|Jade|翡翠|Jade|Jade|Jade|翡翠
+Slate|أزرق رمادي|Ardoise|蓝灰|Pizarra|Ardósia|Schiefer|スレート
+Haptic strength|قوة اللمس|Intensité haptique|触感强度|Intensidad táctil|Intensidade tátil|Haptikstärke|触覚の強さ
+Sign in with Google|تسجيل الدخول باستخدام Google|Se connecter avec Google|使用 Google 登录|Iniciar sesión con Google|Entrar com o Google|Mit Google anmelden|Google でログイン
+Sign out|تسجيل الخروج|Se déconnecter|退出登录|Cerrar sesión|Sair|Abmelden|ログアウト
+Sign out?|تسجيل الخروج من Resona؟|Se déconnecter de Resona ?|退出 Resona？|¿Salir de Resona?|Sair do Resona?|Bei Resona abmelden?|Resonaからログアウトしますか？
+Sign-out failed|تعذّر تسجيل الخروج|Échec de déconnexion|退出失败|No se pudo salir|Falha ao sair|Abmeldung fehlgeschlagen|ログアウトできません
+Recordings and voices remain accessible locally on this device.|ستبقى التسجيلات والأصوات على هذا الجهاز ومتاحة في الوضع المحلي.|Les voix et enregistrements restent disponibles sur cet appareil.|录音和声音仍可在本机使用。|Los audios y voces seguirán disponibles en este dispositivo.|Os áudios e vozes continuarão disponíveis neste dispositivo.|Aufnahmen und Stimmen bleiben lokal verfügbar.|録音と音声はこの端末で引き続き利用できます。
+Sign-in failed|تعذّر تسجيل الدخول|Échec de connexion|登录失败|Error de acceso|Erro ao entrar|Anmeldung fehlgeschlagen|ログインできません
+Check your connection and the Google iOS configuration, then try again.|تحقّق من اتصال الإنترنت وإعداد تطبيق iOS في Google ثم أعد المحاولة.|Vérifiez Internet et la configuration Google iOS.|检查网络和 Google iOS 设置。|Revisa la conexión y la configuración de Google para iOS.|Confira a rede e a configuração Google iOS.|Internet und Google-Einstellungen für iOS prüfen.|接続とGoogleのiOS設定を確認してください。
+Configure Google|إعداد Google|Configurer Google|配置 Google|Configurar Google|Configurar Google|Google einrichten|Googleを設定
+This build needs the Google iOS client ID for this app. You can also get started without an account.|هذه النسخة تحتاج إلى معرّف عميل Google من نوع iOS أُنشئ لهذا التطبيق. يمكنك استخدام «ابدأ الآن» دون حساب.|Cette version nécessite un identifiant client Google iOS pour cette app. Vous pouvez aussi continuer sans compte.|此版本需要应用的 Google iOS 客户端 ID，也可免登录使用。|Esta versión necesita el ID de cliente de Google para iOS. También puedes continuar sin cuenta.|Esta versão requer o ID de cliente Google iOS. Você pode continuar sem conta.|Dieser Build benötigt die Google iOS-Client-ID dieser App. Die App funktioniert auch ohne Konto.|このビルドにはアプリのGoogle iOSクライアントIDが必要です。アカウントなしでも利用できます。
+Use only the public ID for this app. Never enter a password or client secret.|ألصق المعرّف العام لهذا التطبيق فقط. لا تدخل كلمة مرور أو سرّ عميل.|Utilisez uniquement l’identifiant public de cette app. Aucun secret ni mot de passe.|只输入应用的公开 ID，切勿输入密码或密钥。|Usa solo el ID público de esta app. No introduzcas contraseñas ni secretos.|Use apenas o ID público do app. Não digite senhas nem segredos.|Nur die öffentliche ID dieser App eingeben. Kein Passwort oder Secret.|このアプリの公開IDのみ。パスワードやシークレットは入力しないでください。
+Remove from tools|إزالة من الأدوات|Retirer des outils|从工具移除|Quitar de herramientas|Remover das ferramentas|Aus Werkzeugen entfernen|ツールから削除
+Restore tools|استعادة الأدوات|Restaurer les outils|恢复工具|Restaurar herramientas|Restaurar ferramentas|Werkzeuge wiederherstellen|ツールを復元
 Share Dot|مشاركة Dot|Partager Dot|分享 Dot|Compartir Dot|Compartilhar Dot|Dot teilen|Dot を共有
 Export failed|تعذّر التصدير|Échec de l’export|导出失败|Error al exportar|Falha ao exportar|Export fehlgeschlagen|書き出しに失敗しました
 Characters|الشخصيات|Personnages|角色|Personajes|Personagens|Figuren|キャラクター
@@ -57,7 +80,6 @@ in a new light.|بطريقة جديدة.|autrement.|感受全新音色|de otra f
 More|المزيد|Plus|更多|Más|Mais|Mehr|その他
 What will you create today?|ماذا تريد أن تصنع اليوم؟|Que créer aujourd’hui ?|今天想创作什么？|¿Qué vas a crear hoy?|O que vai criar hoje?|Was möchtest du gestalten?|今日は何を作りますか？
 Your voice, new possibilities.|صوتك، بإمكانات جديدة.|Votre voix, de nouvelles possibilités.|你的声音，更多可能。|Tu voz, nuevas posibilidades.|Sua voz, novas possibilidades.|Deine Stimme, neue Möglichkeiten.|声に、新しい可能性を。
-Skip|تخطّي|Passer|跳过|Omitir|Pular|Überspringen|スキップ
 Get started|ابدأ الآن|Commencer|开始|Empezar|Começar|Los geht’s|はじめる
 Voice conversion|تحويل الصوت|Conversion vocale|声音转换|Conversión de voz|Conversão de voz|Stimme umwandeln|声の変換
 Convert|تحويل الصوت|Convertir|转换|Convertir|Converter|Umwandeln|変換
@@ -95,7 +117,6 @@ Voice icons|أيقونات الصوت|Icônes vocales|声音图标|Iconos de voz
 Voice name|اسم الشخصية|Nom de la voix|声音名称|Nombre de voz|Nome da voz|Stimmname|声の名前
 Install models|تثبيت النماذج|Installer les modèles|安装模型|Instalar modelos|Instalar modelos|Modelle installieren|モデルをインストール
 Create voice|إنشاء صوت|Créer une voix|创建声音|Crear voz|Criar voz|Stimme erstellen|声を作成
-Replay intro|إعادة المقدمة|Revoir l’intro|重新播放开场|Repetir intro|Rever introdução|Intro wiederholen|イントロを再生
 """
         var result = [String:[String]]()
         for line in table.split(separator:"\n") {

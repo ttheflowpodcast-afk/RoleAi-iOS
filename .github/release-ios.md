@@ -1,11 +1,11 @@
-## Resona · Prism studio
+## Resona · Ink
 
-**iOS 26 or later**. Sign **Resona-unsigned.ipa** with SideStore and your existing signing identity. This update uses the same app identifier, model packs and audio library.
+Install **Resona-unsigned.ipa** with your existing SideStore signing identity on iOS 26 or later. Model packs are unchanged.
 
-- Tap the glass in Studio to start or stop. Incoming levels drive the light. After recording, preview and share the saved take directly.
-- Search the new Tools grid in Arabic or English. Hold a tool to pin the middle tab. Settings and model management open directly from the grid.
-- Import from Files, record a take or select a saved recording. Reference imports from your library create an independent copy.
-- Scrub the waveform before playing or while listening. Audio time moves left to right. Navigation and text follow the interface language.
-- Haptics respect Settings. Reduce Motion is supported. Check tactile strength, microphone behavior and Live on your own iPhone.
+- A borderless, single-ink waveform replaces the colorful recorder. Tap the waveform or the text below it to record and stop.
+- Hold a recent project, recording, sample or character for its context menu. Deletion asks for confirmation. Hide tools without deleting files and use Restore tools to bring them back.
+- Settings has a new Resona header. Customize appearance, language, waveform ink and haptic intensity in one place.
+- Updated onboarding with sixteen studio objects and a new haptic sequence. Choose **Get started** to work locally.
+- Optional Google account linking requires an iOS OAuth client for this app. This build has no bundled client ID. The Google button opens setup until configured. [Configuration and privacy](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/GOOGLE.md).
 
 [Source](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/tree/resona) · [Optional model packs](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/MODELS.md)

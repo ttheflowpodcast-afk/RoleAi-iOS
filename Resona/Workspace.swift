@@ -2,6 +2,20 @@ import SwiftUI
 import Combine
 import AVFoundation
 
+extension AudioStudio {
+    func displayName(_ url:URL,language:Language) -> String {
+        if let name = names[url.lastPathComponent] { return name }
+        let stem = url.deletingPathExtension().lastPathComponent
+        guard stem.hasPrefix("Take-") || stem.hasPrefix("Ref-") else { return stem }
+        let label = language.text(stem.hasPrefix("Take-") ? "Recording" : "Sample")
+        if let date = info[url]?.created {
+            let format = Date.FormatStyle(date:.abbreviated,time:.standard,locale:Locale(identifier:language.rawValue))
+            return label + " · " + date.formatted(format)
+        }
+        return label + " · " + String(stem.suffix(6))
+    }
+}
+
 struct ToolItem: Identifiable {
     let id: Int
     let title: String
@@ -25,6 +39,8 @@ struct SidePanel: View {
     let go: (Int) -> Void
     let select: (URL) -> Void
     let settings: () -> Void
+    let rename: (URL) -> Void
+    let remove: (URL) -> Void
     @State private var searching = false
     @State private var filter = ""
     @FocusState private var focus: Bool
@@ -74,7 +90,7 @@ struct SidePanel: View {
                         .padding(.top,36).padding(.bottom,13)
                         .accessibilityAddTraits(.isHeader)
                     ForEach(audio.takes,id:\.self) { clip in
-                        let name = audio.names[clip.lastPathComponent] ?? clip.deletingPathExtension().lastPathComponent
+                        let name = audio.displayName(clip,language:language)
                         if filter.isEmpty || name.localizedCaseInsensitiveContains(filter) {
                             Button { select(clip) } label: {
                                 Text(name).font(.system(size:row)).lineLimit(1)
@@ -82,6 +98,13 @@ struct SidePanel: View {
                                     .frame(maxWidth:.infinity,minHeight:52,alignment:.leading)
                                     .contentShape(Rectangle())
                             }.buttonStyle(CapturePress())
+                            .contextMenu {
+                                Button { rename(clip) } label: { Label(language.text("Rename"),systemImage:"pencil") }
+                                ShareLink(item:clip)
+                                Button(role:.destructive) { remove(clip) } label: {
+                                    Label(language.text("Delete"),systemImage:"trash")
+                                }
+                            }
                         }
                     }
                 }
@@ -107,8 +130,8 @@ struct SidePanel: View {
                     .font(.system(size:min(row+1,23),weight:.semibold))
                     .lineLimit(1).minimumScaleFactor(0.74)
                     .padding(.horizontal,18).frame(minHeight:48)
-                    .foregroundStyle(.black)
-                    .background(Color(red:0.81,green:0.99,blue:0.08),in:Capsule())
+                    .foregroundStyle(scheme == .dark ? Color.black : .white)
+                    .background(scheme == .dark ? Color.white : .black,in:Capsule())
             }
             Spacer(minLength:0)
             HStack(spacing:4) {
