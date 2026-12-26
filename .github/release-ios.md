@@ -1,13 +1,12 @@
-## Resona · iPhone beta
+## Resona · Optical welcome
 
-**Requires iOS 26 or later.** Download **Resona-unsigned.ipa** and sign it locally using SideStore. The source ZIP is for developers.
+**iPhone · iOS 26 or later**. Sign **Resona-unsigned.ipa** with SideStore using the same identity as the previous build. Keep the existing installation and model packs.
 
-[Start here](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/tree/resona) · [Download compatible voice models](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/MODELS.md)
+- The new welcome opens once after this update. Drag over the floating objects to magnify them. Replay it under Settings → Appearance.
+- Core Haptics follows the moving lens, expansion and release. Skip, Reduce Motion and the app’s Haptics preference are supported.
+- Swipe from Home to reveal your voice, tools and projects. The panel supports both layout directions. Tap **More** for conversion, recording, speech and images.
+- Refined type, original outline icons, a floating New button and searchable recordings.
 
-- New native interface with an animated welcome, side navigation, audio-reactive Dots and optional haptics.
-- On-device recording, conversion and live monitoring with compatible model packs.
-- Swift 6 and Rust reference screening. The neural weights are unchanged.
-- Offline guest access. The Images workspace creates Dot artwork. Neural image generation is reserved for a future model.
-- Uses a separate sandbox. Keep your existing recordings backed up. Model ZIPs must be reimported.
+This update changes the interface. Audio processing and neural weights are unchanged. The feel of haptics needs confirmation on physical hardware.
 
-Device hardware utilization, call routes and subjective voice quality require testing on your iPhone. Only use authorized voices. Built with glm-4.
+[Source](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/tree/resona) · [Optional voice models](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/MODELS.md)

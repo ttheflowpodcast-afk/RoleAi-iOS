@@ -34,6 +34,11 @@ Save|حفظ|Enregistrer|保存|Guardar|Salvar|Speichern|保存
 Delete|حذف|Supprimer|删除|Eliminar|Excluir|Löschen|削除
 Rename|إعادة التسمية|Renommer|重命名|Renombrar|Renomear|Umbenennen|名前を変更
 Home|الرئيسية|Accueil|主页|Inicio|Início|Start|ホーム
+Discover|اكتشف|Découvrez|发现|Descubre|Descubra|Entdecke|見つけよう
+your voice|صوتك|votre voix|你的声音|tu voz|sua voz|deine Stimme|あなたの声を
+in every detail.|بكل تفاصيله.|dans chaque détail.|聆听每个细节|en cada detalle.|em cada detalhe.|in jedem Detail.|細部まで鮮明に
+in a new light.|بطريقة جديدة.|autrement.|感受全新音色|de otra forma.|de um novo jeito.|ganz neu.|新しい響きで
+More|المزيد|Plus|更多|Más|Mais|Mehr|その他
 What will you create today?|ماذا تريد أن تصنع اليوم؟|Que créer aujourd’hui ?|今天想创作什么？|¿Qué vas a crear hoy?|O que vai criar hoje?|Was möchtest du gestalten?|今日は何を作りますか？
 Your voice, new possibilities.|صوتك، بإمكانات جديدة.|Votre voix, de nouvelles possibilités.|你的声音，更多可能。|Tu voz, nuevas posibilidades.|Sua voz, novas possibilidades.|Deine Stimme, neue Möglichkeiten.|声に、新しい可能性を。
 Skip|تخطّي|Passer|跳过|Omitir|Pular|Überspringen|スキップ

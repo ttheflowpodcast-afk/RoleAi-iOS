@@ -83,22 +83,20 @@ struct ContentView: View {
     }
 
     @State private var drawer = false
-    @State private var drag:CGFloat = 0
+    @StateObject private var motion = DrawerMotion()
     @State private var draft = ""
     @State private var source:URL?
     @StateObject private var narrator = SpeechPreview()
     @AppStorage("Haptics") private var haptics = true
-    @AppStorage("WelcomeComplete") private var welcomed = false
+    @AppStorage("OpticalWelcomeComplete") private var welcomed = false
     @FocusState private var composing: Bool
     private func say(_ key:String) -> String { language.text(key) }
 
-    private func reveal(_ open:Bool) {
+    private func reveal(_ open:Bool, velocity:CGFloat = 0) {
         composing = false
-        if open != drawer { Touch.tap(open ? 0.67 : 0.38) }
-        withAnimation(reduceMotion ? nil : .spring(duration:0.37,bounce:0.08)) {
-            drawer = open
-            drag = 0
-        }
+        if open != drawer { Touch.tap(open ? 0.82 : 0.48) }
+        drawer = open
+        motion.settle(open,velocity:velocity,reduced:reduceMotion)
     }
     private func go(_ destination:Int) {
         guard !blocked else { return }
@@ -122,40 +120,66 @@ struct ContentView: View {
         do { try narrator.say(draft,language:language) }
         catch { audio.error = error.localizedDescription }
     }
+    @State private var dragAxis: Bool?
+    @GestureState private var panning = false
     private var tabContent: some View {
         GeometryReader { geometry in
-            let width = min(384,geometry.size.width*0.82)
-            let fraction = min(1,max(0,(drawer ? 1 : 0) + drag/width))
-            let direction:CGFloat = english ? 1 : -1
-            ZStack(alignment:.leading) {
+            let width = geometry.size.width
+            let travel = min(244,width*0.63)
+            let progress = motion.progress
+            let direction: CGFloat = english ? 1 : -1
+            let dark = scheme == .dark
+            let shade = dark ? Color.black : Color.white
+            ZStack {
                 Color(uiColor:.systemBackground).ignoresSafeArea()
                 workspace
-                    .scaleEffect(reduceMotion ? 1 : 1-0.04*fraction)
-                    .blur(radius:reduceMotion ? 0 : 9*fraction)
-                    .allowsHitTesting(!drawer).accessibilityHidden(drawer)
-                if fraction > 0 {
-                    Color.black.opacity(0.46*fraction).ignoresSafeArea()
-                        .onTapGesture { reveal(false) }
-                    SidePanel(language:language,page:page,audio:audio,go:go,select:{ url in
+                    .blur(radius:reduceMotion ? 0 : 11*progress)
+                    .opacity(1-0.64*progress)
+                    .allowsHitTesting(progress == 0 && !drawer)
+                    .accessibilityHidden(drawer)
+                if progress > 0 || drawer {
+                    LinearGradient(colors:[
+                        (dark ? Color(white:0.095) : Color(white:0.96)).opacity(0.97),
+                        shade.opacity(0.75),shade.opacity(0.3)
+                    ],startPoint:.leading,endPoint:.trailing)
+                    .opacity(progress).ignoresSafeArea().contentShape(Rectangle())
+                    .onTapGesture { reveal(false) }
+                    SidePanel(language:language,page:page,audio:audio,progress:progress,go:go,select:{ url in
                         source = url
                         go(5)
                     },settings:configure)
-                    .frame(width:width)
-                    .background(Color(uiColor:.secondarySystemBackground).ignoresSafeArea())
-                    .offset(x:direction*width*(fraction-1))
+                    .frame(width:min(430,width*0.825))
+                    .allowsHitTesting(drawer && progress > 0.92)
                     .accessibilityAction(.escape) { reveal(false) }
+                    .accessibilityAddTraits(.isModal)
                 }
             }
-            .simultaneousGesture(DragGesture(minimumDistance:14).onChanged { gesture in
-                let dx = direction*gesture.translation.width
-                let edge = english ? gesture.startLocation.x : geometry.size.width-gesture.startLocation.x
-                guard !blocked, abs(dx)>abs(gesture.translation.height),drawer || edge<24 else { return }
-                drag = dx
-            }.onEnded { gesture in
-                guard drag != 0 else { return }
-                let travel = direction*gesture.predictedEndTranslation.width
-                reveal((drawer ? width : 0)+travel > width*0.47)
+            .contentShape(Rectangle())
+            .simultaneousGesture(DragGesture(minimumDistance:9).updating($panning) { _,active,_ in
+                active = true
+            }.onChanged { value in
+                let dx = direction*value.translation.width
+                let edge = english ? value.startLocation.x : width-value.startLocation.x
+                if dragAxis == nil {
+                    let horizontal = abs(dx) > abs(value.translation.height)*1.28
+                    dragAxis = !blocked && horizontal && (drawer || progress > 0 || ((page == 3 || edge < 28) && dx > 0))
+                }
+                guard dragAxis == true else { return }
+                if composing { composing = false }
+                motion.drag(dx/travel)
+            }.onEnded { value in
+                dragAxis = nil
+                guard motion.tracking else { return }
+                let velocity = direction*value.velocity.width/travel
+                reveal(motion.progress + velocity*0.15 > 0.48,velocity:velocity)
             })
+            .onChange(of:panning) { _,active in
+                if !active {
+                    dragAxis = nil
+                    if motion.tracking { motion.settle(drawer,velocity:0,reduced:reduceMotion) }
+                }
+            }
+            .onDisappear { motion.invalidate() }
         }
         .onChange(of:audio.recording) { _,recording in Touch.tap(recording ? 0.84 : 0.45) }
         .onChange(of:audio.live) { _,live in Touch.tap(live ? 0.84 : 0.45) }
@@ -177,15 +201,15 @@ struct ContentView: View {
         VStack(spacing:0) {
             HStack {
                 Button { reveal(true) } label: {
-                    Image(systemName:"line.3.horizontal.decrease").frame(width:32,height:36)
+                    StudioMark(name:"menu",size:22).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
                 }.accessibilityLabel(say("Tools"))
                 Spacer()
                 if page != 3 { Text("Resona").font(.headline) }
                 Spacer()
                 Button { go(1) } label: {
-                    Image(systemName:"waveform").frame(width:32,height:36)
+                    StudioMark(name:"waveform",size:22).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
                 }.accessibilityLabel(say("Voices"))
-            }.buttonStyle(.glass).padding(.horizontal,18).padding(.vertical,6).disabled(blocked)
+            }.buttonStyle(CapturePress()).padding(.horizontal,17).padding(.vertical,6).disabled(blocked)
             Group {
                 switch page {
                 case 0: studio
@@ -214,8 +238,8 @@ struct ContentView: View {
                          animated:!drawer, level:audio.levels.last ?? 0)
                     .frame(width:composing ? 76 : 138,height:composing ? 76 : 138)
             }.buttonStyle(CapturePress()).accessibilityLabel(say("Voices")).disabled(blocked)
-            Text(say("What will you create today?")).font(.title2.bold()).multilineTextAlignment(.center)
-            Text(say("Your voice, new possibilities.")).foregroundStyle(.secondary)
+            Text(say("What will you create today?")).font(.title2.weight(.medium)).multilineTextAlignment(.center)
+            Text(say("Your voice, new possibilities.")).font(.title3).foregroundStyle(.secondary)
             Spacer()
             if audio.busy { progress }
             if audio.recording { LevelRibbon(levels:audio.levels,live:false).frame(height:42) }
@@ -224,7 +248,7 @@ struct ContentView: View {
                     Button(say("Import audio")) { picker = .recording }
                     Button(say("Reference voice")) { page = 1; picker = .reference }
                     Button(say("Images")) { go(7) }
-                } label: { Image(systemName:"plus").font(.title2).frame(width:42,height:46) }.disabled(blocked)
+                } label: { StudioMark(name:"plus",size:23).frame(width:44,height:46).contentShape(Rectangle()) }.disabled(blocked)
                 if audio.recording {
                     Text(clock).monospacedDigit()
                     Spacer()
@@ -238,8 +262,10 @@ struct ContentView: View {
                         Task { await audio.record(reference:false) }
                     } else { go(6) }
                 } label: {
-                    Image(systemName:audio.recording ? "stop.fill" : draft.isEmpty ? "mic" : "arrow.forward.circle.fill")
-                        .font(.title2).frame(width:42,height:46)
+                    Group {
+                        if draft.isEmpty && !audio.recording { StudioMark(name:"mic",size:23) }
+                        else { Image(systemName:audio.recording ? "stop.fill" : "arrow.forward.circle.fill").font(.title2) }
+                    }.frame(width:44,height:46).contentShape(Rectangle())
                 }.disabled(audio.busy).accessibilityLabel(say(audio.recording ? "Stop" : draft.isEmpty ? "Record" : "Text to speech"))
             }.padding(5).glassEffect(.regular,in:Capsule()).padding(.vertical,6)
         }.padding(.horizontal,16).contentShape(Rectangle())
@@ -248,7 +274,7 @@ struct ContentView: View {
 
     private var speech: some View {
         VStack(alignment:.leading,spacing:20) {
-            Text(say("Text to speech")).font(.largeTitle.bold())
+            Text(say("Text to speech")).font(.largeTitle.weight(.semibold))
             TextEditor(text:$draft).scrollContentBackground(.hidden).padding(14)
                 .background(.primary.opacity(0.07),in:RoundedRectangle(cornerRadius:22))
             HStack {
@@ -269,7 +295,7 @@ struct ContentView: View {
     private func tool(_ title:String,_ symbol:String, action:@escaping ()->Void) -> some View {
         Button(action:action) {
             HStack(spacing:14) {
-                Image(systemName:symbol).frame(width:36,height:36)
+                Image(systemName:symbol).font(.system(size:20,weight:.medium)).frame(width:40,height:40)
                     .background(.primary.opacity(0.065),in:RoundedRectangle(cornerRadius:11))
                 Text(title).font(.body.weight(.semibold)).multilineTextAlignment(.leading)
                 Spacer()
@@ -280,7 +306,7 @@ struct ContentView: View {
     private var tools: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:18) {
-                Text(say("Tools")).font(.largeTitle.bold())
+                Text(say("Tools")).font(.largeTitle.weight(.semibold))
                 VStack(spacing:0) {
                     ForEach(ToolItem.all.dropFirst()) { item in
                         tool(say(item.title),item.symbol) { go(item.id) }
@@ -302,7 +328,7 @@ struct ContentView: View {
     private var conversion: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:16) {
-                Text(say("Voice conversion")).font(.largeTitle.bold())
+                Text(say("Voice conversion")).font(.largeTitle.weight(.semibold))
                 Text(say("Source audio")).font(.subheadline).foregroundStyle(.secondary)
                 VStack(alignment:.leading,spacing:8) {
                     if let url = selectedTake {
@@ -828,7 +854,7 @@ struct ContentView: View {
         ScrollView {
             VStack(spacing:audio.selectedProfile == nil ? 18 : 11) {
                 HStack {
-                    Text(say("Studio")).font(.largeTitle.bold())
+                    Text(say("Studio")).font(.largeTitle.weight(.semibold))
                     Spacer()
                     Button(action:configure) { Image(systemName:"slider.horizontal.3").frame(width:34,height:33) }
                         .buttonStyle(.glass).disabled(blocked).accessibilityLabel(say("Settings"))
@@ -1111,7 +1137,7 @@ struct ContentView: View {
         let files = reference ? audio.references : audio.takes
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
-                Text(say(reference ? "Voices" : "Recordings")).font(.largeTitle.bold())
+                Text(say(reference ? "Voices" : "Recordings")).font(.largeTitle.weight(.semibold))
                 HStack {
                     if reference {
                         Button { Task { await audio.record(reference: true) } } label: {

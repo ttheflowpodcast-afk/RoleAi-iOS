@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct ResonaApp: App {
-    @AppStorage("WelcomeComplete") private var completed = false
+    @AppStorage("OpticalWelcomeComplete") private var completed = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     init() { UserDefaults.standard.register(defaults:["Haptics":true, "Appearance":"dark", "H1Compute":"CPU + ANE"]) }
     var body: some Scene {

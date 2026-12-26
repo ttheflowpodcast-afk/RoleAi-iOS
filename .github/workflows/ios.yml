@@ -46,6 +46,8 @@ jobs:
           test -x "$app/Resona"
           lipo "$app/Resona" -verify_arch arm64
           test -s "$app/Assets.car"
+          test -s "$app/Jade.png"
+          test -s "$app/Specimens.png"
           plutil -lint "$app/Info.plist"
           for key in NSMicrophoneUsageDescription NSMicrophoneInjectionUsageDescription CFBundleIcons; do
             plutil -extract "$key" xml1 -o - "$app/Info.plist"
@@ -84,8 +86,8 @@ jobs:
           gh release create "$tag" --draft Resona-Xcode.zip Resona-unsigned.ipa SHA256SUMS --prerelease \
             --target "$GITHUB_SHA" --title "Resona for iPhone · $tag" --notes-file .github/release-ios.md
   preview:
-    if: github.event_name == 'push'
-    runs-on: macos-26-intel
+    if: contains(github.event.head_commit.message, '[preview]')
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5

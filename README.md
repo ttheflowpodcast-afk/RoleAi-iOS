@@ -6,9 +6,7 @@
 
 Resona is a native Swift 6 app for recording speech, creating local voice profiles and converting a take on iPhone. The interface has a fluid side drawer, an audio-reactive character for each voice, a quiet recording screen and a separate conversion workspace. This branch shares model formats and signal processing code with RoleAi. It has its own Xcode target, app identifier and storage.
 
-[![Resona motion study](Media/Motion.jpg)](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/raw/refs/heads/resona/Media/Resona-Motion.mp4)
-
-[Watch the motion study](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/raw/refs/heads/resona/Media/Resona-Motion.mp4) · A 13.7-second design animation of the introduction, Dot and right-to-left drawer. This is a concept rendering.
+The new introduction uses an interactive magnifying lens, a procedurally textured jade surface, and a synchronized Core Haptics pattern. After the reveal, drag over the objects to inspect them. From Home, swipe toward the center to reveal recent projects. Open **More** for the full tool list.
 
 ## Try it
 
@@ -17,7 +15,7 @@ Resona is a native Swift 6 app for recording speech, creating local voice profil
 3. Tap the microphone to start a recording and tap again to stop. Use **+** for an existing recording. Tap the fuzzy Dot or open **Voices** to manage references.
 4. Import at least five seconds of clear, authorized speech. Select the samples, name a profile, and pick a Dot, contour, character or local photo. Choose one speaker per profile.
 5. Open the menu → **Settings → Models and processing**. Import all five X-VC ZIPs, then optionally import Hybrid, GTCRN and ECAPA. Keep the ZIPs intact and wait for device validation. [Detailed instructions and Classic V5 alternative](MODELS.md).
-6. Open **Voice conversion**, choose the source and the reference, then convert. Listen in **Recordings** before trying live monitoring with headphones in **Studio**.
+6. Open **More → Voice conversion**, choose the source and the reference, then convert. Listen in **Recordings** before trying live monitoring with headphones in **Studio**.
 
 ### What runs locally
 

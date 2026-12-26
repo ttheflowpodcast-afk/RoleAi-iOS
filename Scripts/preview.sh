@@ -15,11 +15,11 @@ xcrun simctl io "$device" recordVideo --codec=h264 Resona-preview.mp4 &
 pid=$!
 sleep 1
 xcrun simctl launch "$device" org.resona.studio.ios -ResonaLanguage ar -AppleLanguages "(ar)" -RecordPreview
-sleep 4
+sleep 6
 xcrun simctl io "$device" screenshot intro.png
-sleep 4
+sleep 6
 xcrun simctl io "$device" screenshot main.png
-sleep 15
+sleep 14
 kill -INT "$pid"
 wait "$pid" || true
 test -s Resona-preview.mp4
