@@ -63,6 +63,20 @@ struct ClipPlayer: View {
         audio.cue(url,at:value)
     }
 
+    private func scrubGesture(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance:10)
+            .updating($scrub) { value, state, _ in
+                let delta = value.translation
+                guard ClipTimeline.isScrub(dx:delta.width,dy:delta.height) else { return }
+                state = ClipTimeline.fraction(value.location.x,width:width)
+            }
+            .onEnded { value in
+                let delta = value.translation
+                guard ClipTimeline.isScrub(dx:delta.width,dy:delta.height) else { return }
+                seek(ClipTimeline.fraction(value.location.x,width:width))
+            }
+    }
+
     private var wave: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
@@ -80,10 +94,10 @@ struct ClipPlayer: View {
             }
             .frame(width:width,height:48)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance:0)
-                .updating($scrub) { value,state,_ in
-                    state = ClipTimeline.fraction(value.location.x,width:width)
-                }.onEnded { value in seek(ClipTimeline.fraction(value.location.x,width:width)) })
+            .simultaneousGesture(scrubGesture(width:width))
+            .simultaneousGesture(SpatialTapGesture().onEnded { tap in
+                seek(ClipTimeline.fraction(tap.location.x,width:width))
+            })
         }
         .frame(height:48)
         .accessibilityElement(children:.ignore)
@@ -96,7 +110,7 @@ struct ClipPlayer: View {
     }
 
     var body: some View {
-        HStack(alignment:.top,spacing:14) {
+        HStack(alignment:.top,spacing:9) {
             Button {
                 Touch.tap()
                 audio.play(url)
@@ -116,15 +130,16 @@ struct ClipPlayer: View {
                     Text(duration > 0 ? ClipTimeline.time(duration) : "–:––")
                 }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
-            if current {
-                Button { Touch.tap(); audio.stop() } label: {
-                    Image(systemName:"stop.fill").frame(width:44,height:48).contentShape(Rectangle())
-                }.buttonStyle(CapturePress()).accessibilityLabel(language.text("Stop"))
-            }
+            // Keep the time axis at the same width when a tap cues an idle player.
+            Button { Touch.tap(); audio.stop() } label: {
+                Image(systemName:"stop.fill").font(.system(size:16,weight:.medium))
+                    .frame(width:44,height:48).contentShape(Rectangle())
+            }.buttonStyle(CapturePress()).accessibilityLabel(language.text("Stop"))
+                .disabled(!current).opacity(current ? 1 : 0.22)
         }
         // Audio time always increases to the right, including in an Arabic interface.
         .environment(\.layoutDirection,.leftToRight)
-        .task(id:url) {
+        .task(id:partial ? url : nil) {
             extra = nil
             guard partial else { return }
             let item = url

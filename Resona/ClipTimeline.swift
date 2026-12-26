@@ -6,6 +6,10 @@ enum ClipTimeline {
         return max(0,min(1,x/width))
     }
 
+    static func isScrub(dx: Double, dy: Double) -> Bool {
+        dx.isFinite && dy.isFinite && abs(dx) >= 8 && abs(dx) > abs(dy)*1.25
+    }
+
     static func time(_ seconds: Double) -> String {
         guard seconds.isFinite, seconds >= 0, seconds < 1e9 else { return "–:––" }
         let value = Int(seconds)

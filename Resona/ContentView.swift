@@ -199,9 +199,9 @@ struct ContentView: View {
             }
         }
         .onDisappear { motion.invalidate() }
-        .onChange(of:liveMode) { _,_ in
+        .onChange(of:liveMode) { _,active in
             reviewTake = nil
-            returnToConversion = false
+            if active { returnToConversion = false }
             Touch.tap(0.48)
         }
         .onChange(of:audio.live) { _,live in Touch.tap(live ? 0.84 : 0.45) }
@@ -1309,8 +1309,13 @@ struct ContentView: View {
                 }
             }.font(.caption).foregroundStyle(.secondary)
             if reference, let info = audio.info[url] {
-                Text(String(format: "%.1f s > −40 dBFS",info.activeSeconds) + (info.clipping ? " · " + tr("احتمال قص","Possible clipping") : ""))
-                    .font(.caption).foregroundStyle(info.clipping ? Color.orange : Color.secondary)
+                HStack(spacing:6) {
+                    Text(String(format:"%.1f s > −40 dBFS",info.activeSeconds))
+                        .environment(\.layoutDirection,.leftToRight)
+                    if info.clipping {
+                        Label(tr("احتمال قص","Possible clipping"),systemImage:"exclamationmark.triangle")
+                    }
+                }.font(.caption).foregroundStyle(info.clipping ? Color.orange : Color.secondary)
             }
             if !reference && audio.installed && !audio.selection.isEmpty {
                 Button { audio.run(mode: requested(false), take: url, k: k) } label: {

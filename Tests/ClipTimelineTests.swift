@@ -16,3 +16,9 @@ for frames in [1,107,108,109,80_000,13_230_001] {
     precondition(cursor == frames)
 }
 print("Clip timeline, seek boundaries and waveform coverage passed")
+precondition(!ClipTimeline.isScrub(dx:0,dy:70))
+precondition(!ClipTimeline.isScrub(dx:-6,dy:0))
+precondition(!ClipTimeline.isScrub(dx:30,dy:-32))
+precondition(ClipTimeline.isScrub(dx:31,dy:-10))
+precondition(ClipTimeline.isScrub(dx:-31,dy:10))
+print("Horizontal scrub and vertical scroll separation passed")

@@ -9,7 +9,7 @@ struct CaptureControl: View {
     let action: () -> Void
     let dismiss: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @Environment(\.colorScheme) private var scheme
+    @Namespace private var surface
 
     private var active: Bool { audio.recording || audio.live || audio.preparingLive }
 
@@ -39,10 +39,17 @@ struct CaptureControl: View {
             ZStack {
                 if let url = saved {
                     reviewContent(url)
+                        .background {
+                            RoundedRectangle(cornerRadius:32,style:.continuous)
+                                .fill(Color(uiColor:.secondarySystemBackground))
+                                .glassEffect(.regular,in:RoundedRectangle(cornerRadius:32))
+                                .matchedGeometryEffect(id:"prism",in:surface)
+                        }
                         .transition(.opacity)
                 } else {
                     Button(action:action) {
                         Prism(active:active,live:live,level:audio.levels.last ?? 0)
+                            .matchedGeometryEffect(id:"prism",in:surface)
                             .contentShape(Capsule())
                     }
                     .buttonStyle(CapturePress())
@@ -52,12 +59,7 @@ struct CaptureControl: View {
                     .transition(.opacity)
                 }
             }
-            .frame(maxWidth:saved == nil ? 204 : .infinity,minHeight:144)
-            .background {
-                RoundedRectangle(cornerRadius:saved == nil ? 72 : 32,style:.continuous)
-                    .fill(Color(uiColor:.secondarySystemBackground))
-                    .opacity(saved == nil ? 0 : 1)
-            }
+            .frame(maxWidth:.infinity,minHeight:144)
             .animation(reduced ? nil : .spring(duration:0.39,bounce:0.12),value:saved)
             if saved != nil {
                 Button(action:action) {
