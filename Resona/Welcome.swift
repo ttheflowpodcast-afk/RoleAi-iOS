@@ -157,10 +157,10 @@ struct Welcome: View {
             ZStack {
                 let part = scene.split
                 Text(language.text("in every detail."))
-                    .opacity(1-part).blur(radius:part*6).offset(y:-14*part)
+                    .opacity(max(0,1-2*part)).blur(radius:part*6).offset(y:-14*part)
                     .accessibilityHidden(part > 0.5)
                 Text(language.text("in a new light."))
-                    .opacity(part).blur(radius:(1-part)*6).offset(y:14*(1-part))
+                    .opacity(max(0,2*part-1)).blur(radius:(1-part)*6).offset(y:14*(1-part))
                     .accessibilityHidden(part <= 0.5)
             }
         }

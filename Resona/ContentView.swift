@@ -248,7 +248,8 @@ struct ContentView: View {
                     Button(say("Import audio")) { picker = .recording }
                     Button(say("Reference voice")) { page = 1; picker = .reference }
                     Button(say("Images")) { go(7) }
-                } label: { StudioMark(name:"plus",size:23).frame(width:44,height:46).contentShape(Rectangle()) }.disabled(blocked)
+                } label: { StudioMark(name:"plus",size:23).frame(width:44,height:46).contentShape(Rectangle()) }
+                    .accessibilityLabel(say("Import")).disabled(blocked)
                 if audio.recording {
                     Text(clock).monospacedDigit()
                     Spacer()

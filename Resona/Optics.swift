@@ -49,15 +49,15 @@ struct Optics {
             let seed = k*2.399963
             let spin = t*0.48+seed
             let depth = 0.77 + 0.27*sin(spin) + 0.09*cos(seed)
-            let weight = (i < 16 ? 1.0 : 0.57) * depth
+            let weight = (i < 16 ? 1.05 : 0.78) * depth
             let width = 0.38 - 0.018*row
-            let lateral = (col-1.5)*width*0.65 + 0.065*cos(spin) + 0.045*sin(seed)
-            let base = 0.12 + row*0.049 + 0.023*sin(spin+row) + 0.018*sin(k*9)
+            let lateral = (col-1.5)*width*0.65 + 0.078*cos(spin) + 0.068*sin(seed)
+            let base = 0.145 + row*0.045 + 0.023*sin(spin+row) + 0.018*sin(k*9)
             let x = 0.5 + lateral*p + pulse*(lateral*0.79 + 0.056*sin(seed))
-            let y = 0.463 + (base-0.463)*p - pulse*(0.105+0.065*cos(seed))
-            let size = (0.137 + 0.044*cos(seed))*weight*sqrt(p)
+            let y = 0.463 + (base-0.463)*p - pulse*(0.094+0.059*cos(seed))
+            let size = (0.159 + 0.039*cos(seed))*weight*sqrt(p)
             let angle = 0.59*sin(spin) + (1-p)*sin(seed)*3 + pulse*1.2*cos(seed)
-            list.append(Item(index:(i*7)%16, x:x, y:y, size:size, angle:angle, depth:weight))
+            list.append(Item(index:(i*7 + (i/16)*5)%16, x:x, y:y, size:size, angle:angle, depth:weight))
         }
         return list.sorted { $0.depth < $1.depth }
     }

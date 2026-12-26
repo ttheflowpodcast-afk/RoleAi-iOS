@@ -92,7 +92,10 @@ struct SidePanel: View {
         .scrollDismissesKeyboard(.interactively)
         .mask(LinearGradient(stops:[.init(color:.black,location:0),.init(color:.black,location:0.88),
                                     .init(color:.clear,location:1)],startPoint:.top,endPoint:.bottom))
-        .offset(x:reduced ? 0 : (progress-1)*244)
+        // Offset in physical coordinates. Restore the locale for the actual content.
+        .environment(\.layoutDirection,language.arabic ? .rightToLeft : .leftToRight)
+        .offset(x:reduced ? 0 : (language.arabic ? 1 : -1)*(1-progress)*244)
+        .environment(\.layoutDirection,.leftToRight)
         .opacity(min(1,max(0,(progress-0.22)*1.8)))
         .overlay(alignment:.bottom) { actions.opacity(progress*progress) }
     }

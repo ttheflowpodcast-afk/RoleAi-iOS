@@ -45,7 +45,10 @@ struct OpticalCanvas: View {
                     .white.opacity(0.72),.mint.opacity(0.18),.clear
                 ]),center:glint,startRadius:0,endRadius:w*0.37))
                 for item in objects where item.index < sprites.count {
+                    let visibility = min(1, max(0, (item.y - 0.107) / 0.071))
+                    guard visibility > 0 else { continue }
                     var tile = c
+                    tile.opacity *= visibility
                     tile.translateBy(x:item.x*w,y:item.y*h)
                     tile.rotate(by:.radians(item.angle))
                     let d = item.size*w

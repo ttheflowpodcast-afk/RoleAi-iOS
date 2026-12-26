@@ -10,3 +10,5 @@
 This update changes the interface. Audio processing and neural weights are unchanged. The feel of haptics needs confirmation on physical hardware.
 
 [Source](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/tree/resona) · [Optional voice models](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/MODELS.md)
+
+**Resona-Motion-Study.mp4** is an 11-second silent render from the app's animation coordinates. It illustrates the lens and object choreography. Native text, lighting, and controls vary on the device.
