@@ -6,7 +6,7 @@
 
 1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), use a project you control. Configure branding, audience and test users if the app is in testing.
 2. Create an **iOS** OAuth client with the bundle identifier used by your signed application. The Xcode target uses `org.resona.studio.ios`. Check your signing tool for changes before registering it.
-3. In an unconfigured build, tap **Sign in with Google**, enter the app's public iOS client ID ending in `.apps.googleusercontent.com` and continue. No client secret is needed or accepted. Use only an ID issued for this app.
+3. In an unconfigured build, tap **Sign in with Google**, select the matching `GoogleService-Info.plist` in Files or enter the app’s public iOS client ID ending in `.apps.googleusercontent.com` and continue. No client secret is needed or accepted. Use only an ID issued for this app.
 4. For distribution, set `ResonaGoogleIOSClient` to that public ID in `Resources/Info.plist` and rebuild. Test successful sign-in, cancellation, denial and sign-out on the signed target before distribution. A bundled ID takes precedence over any local setting.
 
 ## Implementation

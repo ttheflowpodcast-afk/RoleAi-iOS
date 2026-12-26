@@ -53,3 +53,23 @@ struct GoogleRequest: Sendable {
         return Data((parts.percentEncodedQuery ?? "").replacingOccurrences(of:"+",with:"%2B").utf8)
     }
 }
+
+extension GoogleRequest {
+    /// Only decode the public iOS OAuth fields. Do not save the plist or import
+    /// the API key, project identifiers, storage, analytics, or messaging settings.
+    static func configuration(_ data: Data, bundle: String) -> GoogleRequest? {
+        struct Client: Decodable {
+            let CLIENT_ID: String
+            let BUNDLE_ID: String
+            let REVERSED_CLIENT_ID: String?
+            let IS_SIGNIN_ENABLED: Bool?
+        }
+        guard data.count <= 65536,
+              let config = try? PropertyListDecoder().decode(Client.self,from:data),
+              config.BUNDLE_ID == bundle, config.IS_SIGNIN_ENABLED != false,
+              let result = GoogleRequest(config.CLIENT_ID),
+              config.REVERSED_CLIENT_ID == nil || config.REVERSED_CLIENT_ID == result.scheme
+        else { return nil }
+        return result
+    }
+}

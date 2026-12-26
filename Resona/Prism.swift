@@ -39,39 +39,24 @@ private struct InkLines: View {
     let ink: Color
 
     var body: some View {
-        Canvas { context,size in
-            let middle = size.height / 2
-            let t = time * (live ? 1.6 : 1.15)
-            let idle = signal.isEmpty
-            let power = idle ? 0.20 : signal.suffix(5).reduce(0,+)/5
-            let shade = GraphicsContext.Shading.linearGradient(
-                Gradient(colors:[.clear,ink.opacity(0.6),ink,ink.opacity(0.6),.clear]),
-                startPoint:.zero,endPoint:CGPoint(x:size.width,y:0))
-            var wave = [CGPoint]()
-            wave.reserveCapacity(111)
-            for i in 0...110 {
-                let u = Double(i)/110
-                let envelope = sin(u*Double.pi)
-                let sample = idle ? 0.26 : signal[Int((1-abs(2*u-1))*Double(signal.count-1))]
-                let strength = min(1,0.62*power+0.38*sample)
-                let amplitude = middle*envelope*(0.075+0.86*strength)
-                let y = sin(8.0*u-t)*0.67 + sin(14.0*u+1.2*t)*0.33
-                wave.append(CGPoint(x:amplitude,y:y))
-            }
+        let shape = InkGeometry(time:time,live:live,signal:signal)
+        let edge = ink.opacity(0.6)
+        let ramp = Gradient(colors:[Color.clear,edge,ink,edge,Color.clear])
+        return Canvas { context,size in
+            let end = CGPoint(x:size.width,y:0)
+            let shade = GraphicsContext.Shading.linearGradient(ramp,startPoint:.zero,endPoint:end)
             for i in -10...10 {
-                let layer = Double(i)/10
+                let layer = Double(i)/10.0
                 var path = Path()
-                for n in wave.indices {
-                    let u = Double(n)/110
-                    let point = wave[n]
-                    let bend = sin(9.1*u-t*1.27+layer*1.85)
-                    let span = point.y*0.54 + bend*0.52 + layer*0.32
-                    let p = CGPoint(x:u*size.width,y:middle+point.x*span)
-                    if n == 0 { path.move(to:p) } else { path.addLine(to:p) }
+                for (index,sample) in shape.samples.enumerated() {
+                    let point = shape.point(sample,layer:layer,size:size)
+                    if index == 0 { path.move(to:point) } else { path.addLine(to:point) }
                 }
                 var line = context
-                line.opacity = i == 0 ? 0.90 : 0.09+0.32*(1-abs(layer))
-                line.stroke(path,with:shade,lineWidth:i == 0 ? 1.8 : 0.88)
+                let opacity: Double = 0.09 + 0.32*(1.0-abs(layer))
+                line.opacity = i == 0 ? 0.90 : opacity
+                let width: CGFloat = i == 0 ? 1.8 : 0.88
+                line.stroke(path,with:shade,lineWidth:width)
             }
         }
     }

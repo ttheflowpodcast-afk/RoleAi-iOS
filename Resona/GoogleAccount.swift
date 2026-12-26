@@ -1,6 +1,7 @@
 import SwiftUI
 import Combine
 import AuthenticationServices
+import UniformTypeIdentifiers
 import CryptoKit
 import Security
 
@@ -118,6 +119,9 @@ struct GoogleEntry: View {
     @State private var setup = false
     @State private var draft = ""
     @State private var retry = false
+    @State private var picking = false
+    @State private var invalidFile = false
+    private var bundle: String { Bundle.main.bundleIdentifier ?? "org.resona.studio.ios" }
     private var client: GoogleRequest? {
         if let id = Bundle.main.object(forInfoDictionaryKey:"ResonaGoogleIOSClient") as? String,
            let bundled = GoogleRequest(id) { return bundled }
@@ -156,13 +160,40 @@ struct GoogleEntry: View {
         } message: { Text(language.text("Check your connection and the Google iOS configuration, then try again.")) }
     }
 
+    private func loadConfiguration(_ url: URL) async {
+        let expected = bundle
+        let config = await Task.detached(priority:.userInitiated) { () -> GoogleRequest? in
+            let allowed = url.startAccessingSecurityScopedResource()
+            defer { if allowed { url.stopAccessingSecurityScopedResource() } }
+            guard let handle = try? FileHandle(forReadingFrom:url) else { return nil }
+            defer { try? handle.close() }
+            guard let data = try? handle.read(upToCount:65537) else { return nil }
+            return GoogleRequest.configuration(data,bundle:expected)
+        }.value
+        if let config {
+            draft = config.client
+            invalidFile = false
+            Touch.tap(0.7)
+        } else {
+            draft = ""
+            invalidFile = true
+        }
+    }
+
     private var configuration: some View {
         NavigationStack {
             Form {
                 Section {
                     Text(language.text("This build needs the Google iOS client ID for this app. You can also get started without an account."))
-                    Text(verbatim:"org.resona.studio.ios").font(.callout.monospaced())
+                    Text(verbatim:bundle).font(.callout.monospaced())
                         .textSelection(.enabled).environment(\.layoutDirection,.leftToRight)
+                    Button { picking = true } label: {
+                        Label("GoogleService-Info.plist",systemImage:"folder")
+                    }
+                    if invalidFile {
+                        Text(language.text("Use the Google file for this bundle ID."))
+                            .font(.footnote).foregroundStyle(.red)
+                    }
                     TextField("iOS OAuth Client ID",text:$draft)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .environment(\.layoutDirection,.leftToRight)
@@ -173,6 +204,11 @@ struct GoogleEntry: View {
                     retry = true
                     setup = false
                 }.disabled(GoogleRequest(draft) == nil)
+            }
+            .fileImporter(isPresented:$picking,allowedContentTypes:[.propertyList,.xml,.data]) { result in
+                if case .success(let url) = result {
+                    Task { @MainActor in await loadConfiguration(url) }
+                }
             }
             .navigationTitle(language.text("Configure Google"))
             .navigationBarTitleDisplayMode(.inline)

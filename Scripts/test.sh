@@ -25,3 +25,4 @@ swift -swift-version 6 -strict-concurrency=complete -warnings-as-errors "$tmp/ca
 run_test OpticsTests Optics
 run_test ClipTimelineTests ClipTimeline
 run_test GoogleRequestTests GoogleRequest
+run_test InkGeometryTests InkGeometry
