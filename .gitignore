@@ -31,3 +31,4 @@ xcuserdata/
 *.ipa
 *.p12
 *.mobileprovision
+*GoogleService-Info.plist*

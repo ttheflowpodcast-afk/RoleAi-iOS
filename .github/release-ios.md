@@ -6,6 +6,6 @@ Install **Resona-unsigned.ipa** with your existing SideStore signing identity on
 - Hold a recent project, recording, sample or character for its context menu. Deletion asks for confirmation. Hide tools without deleting files and use Restore tools to bring them back.
 - Settings has a new Resona header. Customize appearance, language, waveform ink and haptic intensity in one place.
 - Updated onboarding with sixteen studio objects and a new haptic sequence. Choose **Get started** to work locally.
-- Optional Google account linking requires an iOS OAuth client for this app. This build has no bundled client ID. The Google button opens setup until configured. Import a matching GoogleService-Info.plist or enter the public iOS client ID. [Configuration and privacy](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/GOOGLE.md).
+- Choose **Sign in with Google** to open the system sign-in sheet. This build includes the public iOS client ID and callback scheme. No file import is needed. Sign out in Settings. Recordings stay on your device. [Configuration and privacy](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/GOOGLE.md).
 
 [Source](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/tree/resona) · [Optional model packs](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/MODELS.md)

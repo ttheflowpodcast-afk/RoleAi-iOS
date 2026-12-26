@@ -141,7 +141,12 @@ struct GoogleEntry: View {
         Button(action:connect) {
             HStack(spacing:10) {
                 if account.working { ProgressView() }
-                else { Image(systemName:"person.crop.circle").font(.title3) }
+                else {
+                    Image("GoogleIdentity").resizable().scaledToFit()
+                        .frame(width:40,height:40)
+                        .frame(width:26,height:26).clipped()
+                        .accessibilityHidden(true)
+                }
                 Text(language.text("Sign in with Google"))
                     .lineLimit(1).minimumScaleFactor(0.73)
             }.font(.headline).frame(maxWidth:.infinity,minHeight:50)

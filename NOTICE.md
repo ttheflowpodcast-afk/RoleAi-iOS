@@ -15,3 +15,7 @@ The GPL-3.0-only license covers original RoleAi code. The Xcode source tree excl
 | [MeanVC2](https://huggingface.co/ASLP-lab/MeanVC2) | Static converter step for diagnostics | Apache 2.0 and notice in MeanStep ZIP |
 
 **Built with glm-4.** The [X-VC generator](https://huggingface.co/chenxie95/X-VC) was adapted to static Core ML programs for iOS. X-VC incorporates components derived from GLM-4 Voice Tokenizer, Whisper, ERes2Net and Descript Audio Codec. Check the upstream model terms, including commercial registration requirements, before deploying or distributing weights. Apple frameworks are supplied by the platform.
+
+## Google sign-in
+
+The Google sign-in image comes from the [official iOS button assets](https://developers.google.com/identity/branding-guidelines). Google and its logo are trademarks of Google LLC. The project license does not grant rights to Google branding.

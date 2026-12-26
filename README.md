@@ -11,7 +11,7 @@ The new introduction uses an interactive magnifying lens, a procedurally texture
 ## Try it
 
 1. Install **Resona-unsigned.ipa** from a Resona release with SideStore and your own signing identity. Requires iOS 26 or newer. The IPA cannot be installed directly from Safari.
-2. Pick a language on the intro screen. **Get started** opens a local session. [Optional Google sign-in](GOOGLE.md) requires an iOS OAuth client ID.
+2. Pick a language on the intro screen. **Get started** opens a local session. Choose [Sign in with Google](GOOGLE.md) to add a display profile. No configuration file is needed.
 3. Tap the microphone to start a recording and tap again to stop. Use **+** for an existing recording. Tap the fuzzy Dot or open **Voices** to manage references.
    In **Tools**, search by name or hold a tool to pin the middle tab. In **Studio**, tap the waveform to start and stop, then scrub the saved take. In **Voice conversion**, the source picker can open Files, use a recording, or record a new take. The audio timeline always advances left to right.
 4. Import at least five seconds of clear, authorized speech. Select the samples, name a profile, and pick a Dot, contour, character or local photo. Choose one speaker per profile.
