@@ -122,65 +122,77 @@ struct ContentView: View {
     }
     @State private var dragAxis: Bool?
     @GestureState private var panning = false
-    private var tabContent: some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            let travel = min(244,width*0.63)
-            let progress = motion.progress
-            let direction: CGFloat = english ? 1 : -1
-            let dark = scheme == .dark
-            let shade = dark ? Color.black : Color.white
-            ZStack {
-                Color(uiColor:.systemBackground).ignoresSafeArea()
-                workspace
-                    .blur(radius:reduceMotion ? 0 : 11*progress)
-                    .opacity(1-0.64*progress)
-                    .allowsHitTesting(progress == 0 && !drawer)
-                    .accessibilityHidden(drawer)
-                if progress > 0 || drawer {
-                    LinearGradient(colors:[
-                        (dark ? Color(white:0.095) : Color(white:0.96)).opacity(0.97),
-                        shade.opacity(0.75),shade.opacity(0.3)
-                    ],startPoint:.leading,endPoint:.trailing)
-                    .opacity(progress).ignoresSafeArea().contentShape(Rectangle())
-                    .onTapGesture { reveal(false) }
-                    SidePanel(language:language,page:page,audio:audio,progress:progress,go:go,select:{ url in
-                        source = url
-                        go(5)
-                    },settings:configure)
-                    .frame(width:min(430,width*0.825))
-                    .allowsHitTesting(drawer && progress > 0.92)
-                    .accessibilityAction(.escape) { reveal(false) }
-                    .accessibilityAddTraits(.isModal)
-                }
-            }
-            .contentShape(Rectangle())
-            .simultaneousGesture(DragGesture(minimumDistance:9).updating($panning) { _,active,_ in
-                active = true
-            }.onChanged { value in
-                let dx = direction*value.translation.width
-                let edge = english ? value.startLocation.x : width-value.startLocation.x
+    private func drawerGesture(width: CGFloat) -> some Gesture {
+        let travel: CGFloat = max(1,min(244,width*0.63))
+        let direction: CGFloat = english ? 1 : -1
+        return DragGesture(minimumDistance:9)
+            .updating($panning) { _,active,_ in active = true }
+            .onChanged { value in
+                let dx: CGFloat = direction*value.translation.width
                 if dragAxis == nil {
+                    let edge = english ? value.startLocation.x : width-value.startLocation.x
                     let horizontal = abs(dx) > abs(value.translation.height)*1.28
-                    dragAxis = !blocked && horizontal && (drawer || progress > 0 || ((page == 3 || edge < 28) && dx > 0))
+                    let canOpen = (page == 3 || edge < 28) && dx > 0
+                    dragAxis = !blocked && horizontal && (drawer || motion.progress > 0 || canOpen)
                 }
                 guard dragAxis == true else { return }
                 if composing { composing = false }
                 motion.drag(dx/travel)
-            }.onEnded { value in
+            }
+            .onEnded { value in
                 dragAxis = nil
                 guard motion.tracking else { return }
-                let velocity = direction*value.velocity.width/travel
-                reveal(motion.progress + velocity*0.15 > 0.48,velocity:velocity)
-            })
-            .onChange(of:panning) { _,active in
-                if !active {
-                    dragAxis = nil
-                    if motion.tracking { motion.settle(drawer,velocity:0,reduced:reduceMotion) }
-                }
+                let velocity: CGFloat = direction*value.velocity.width/travel
+                let open = motion.progress + velocity*0.15 > 0.48
+                reveal(open,velocity:velocity)
             }
-            .onDisappear { motion.invalidate() }
+    }
+
+    private var drawerBackdrop: some View {
+        let shade: Color = scheme == .dark ? .black : .white
+        let edge = Color(white:scheme == .dark ? 0.095 : 0.96)
+        return LinearGradient(colors:[edge.opacity(0.97),shade.opacity(0.75),shade.opacity(0.3)],
+                              startPoint:.leading,endPoint:.trailing)
+            .opacity(Double(motion.progress)).ignoresSafeArea().contentShape(Rectangle())
+            .onTapGesture { reveal(false) }
+    }
+
+    private func drawerLayout(width: CGFloat) -> some View {
+        let amount: CGFloat = motion.progress
+        let blur: CGFloat = reduceMotion ? 0 : 11*amount
+        let opacity: Double = 1 - 0.64*Double(amount)
+        return ZStack {
+            Color(uiColor:.systemBackground).ignoresSafeArea()
+            workspace.blur(radius:blur).opacity(opacity)
+                .allowsHitTesting(amount == 0 && !drawer)
+                .accessibilityHidden(drawer)
+            if amount > 0 || drawer {
+                drawerBackdrop
+                SidePanel(language:language,page:page,audio:audio,progress:amount,go:go,select:{ url in
+                    source = url
+                    go(5)
+                },settings:configure)
+                .frame(width:min(430,width*0.825))
+                .allowsHitTesting(drawer && amount > 0.92)
+                .accessibilityAction(.escape) { reveal(false) }
+                .accessibilityAddTraits(.isModal)
+            }
         }
+        .contentShape(Rectangle())
+        .simultaneousGesture(drawerGesture(width:width))
+    }
+
+    private var tabContent: some View {
+        GeometryReader { geometry in
+            drawerLayout(width:geometry.size.width)
+        }
+        .onChange(of:panning) { _,active in
+            if !active {
+                dragAxis = nil
+                if motion.tracking { motion.settle(drawer,velocity:0,reduced:reduceMotion) }
+            }
+        }
+        .onDisappear { motion.invalidate() }
         .onChange(of:audio.recording) { _,recording in Touch.tap(recording ? 0.84 : 0.45) }
         .onChange(of:audio.live) { _,live in Touch.tap(live ? 0.84 : 0.45) }
         .onChange(of:audio.selection) { _,_ in Touch.tap(0.3) }
