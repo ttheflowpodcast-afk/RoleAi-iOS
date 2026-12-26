@@ -8,6 +8,10 @@ Resona is a native Swift 6 app for recording speech, creating local voice profil
 
 The new introduction uses an interactive magnifying lens, a procedurally textured jade surface, and a synchronized Core Haptics pattern. After the reveal, drag over the objects to inspect them. From Home, swipe toward the center to reveal recent projects. Open **More** for the full tool list.
 
+[![Optical welcome motion study](Media/Motion.jpg)](https://raw.githubusercontent.com/ttheflowpodcast-afk/RoleAi-iOS/resona/Media/Resona-Motion-Study.mp4)
+
+[Watch the 11-second design animation](https://raw.githubusercontent.com/ttheflowpodcast-afk/RoleAi-iOS/resona/Media/Resona-Motion-Study.mp4). Rendered using the animation coordinates from `Optics.swift`. Live typography, lights and controls differ on device.
+
 ## Try it
 
 1. Install **Resona-unsigned.ipa** from a Resona release with SideStore and your own signing identity. Requires iOS 26 or newer. The IPA cannot be installed directly from Safari.
