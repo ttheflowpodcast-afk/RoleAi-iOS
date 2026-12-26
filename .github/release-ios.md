@@ -1,13 +1,13 @@
-## RoleAi for iPhone · Xcode beta
+## Resona · iPhone beta
 
-Download **RoleAi-unsigned.ipa** and sign it with your own Apple identity using SideStore. It will not install by tapping the file in Safari. Requires iOS 26 or later. Keep the same signing identity and app identifier when updating. Export your recordings before switching installations.
+**Requires iOS 26 or later.** Download **Resona-unsigned.ipa** and sign it locally using SideStore. The source ZIP is for developers.
 
-- Native Swift 6 Xcode project with a shared device scheme.
-- New app artwork and six audio-reactive profile icons alongside photos and characters.
-- **Settings → Call audio** can play a selected, previously converted clip into a compatible call with explicit confirmation. The microphone stays active. Verify the route with a consenting listener. Live monitoring remains local.
+[Start here](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/tree/resona) · [Download compatible voice models](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/MODELS.md)
 
-Model files are separate. [Download X-VC, Hybrid, Classic and add-ons](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/main/MODELS.md). Existing compatible packs can be reused.
+- New native interface with an animated welcome, side navigation, audio-reactive Dots and optional haptics.
+- On-device recording, conversion and live monitoring with compatible model packs.
+- Swift 6 and Rust reference screening. The neural weights are unchanged.
+- Offline guest access. The Images workspace creates Dot artwork. Neural image generation is reserved for a future model.
+- Uses a separate sandbox. Keep your existing recordings backed up. Model ZIPs must be reimported.
 
-This is an unsigned ARM64 build. Automated checks verify the executable architecture, metadata, icon resources and ZIP structure. On-device audio quality, call routing and installation still require hardware testing.
-
-Built with glm-4. Use only authorized voices and disclose synthetic speech.
+Device hardware utilization, call routes and subjective voice quality require testing on your iPhone. Only use authorized voices. Built with glm-4.

@@ -32,7 +32,7 @@ struct PortraitEditor: View {
         _choice = State(initialValue:draft.portrait)
     }
 
-    private func tr(_ ar: String,_ en: String) -> String { english ? en : ar }
+    private func tr(_ ar: String,_ en: String) -> String { english ? Language.chosen.text(en) : ar }
     private var name: String { title.trimmingCharacters(in:.whitespacesAndNewlines) }
     private var color: Color { picture == nil && choice.photo == nil ? choice.tint : .indigo }
     private var conflict: Bool { draft.name != name && audio.profiles[name] != nil }
@@ -120,6 +120,7 @@ struct PortraitEditor: View {
     private var preview: some View {
         let level = audio.active == nil || audio.paused ? 0 : (audio.levels.last ?? 0)
         return Button {
+            Touch.tap()
             reaction += 1
         } label: {
             VoiceDot(portrait:choice,animated:true,level:level,draft:draftImage,reaction:reaction)
@@ -127,7 +128,6 @@ struct PortraitEditor: View {
         }.buttonStyle(CapturePress())
             .accessibilityLabel(tr("تحريك الشخصية","Animate character"))
             .disabled(picture != nil || choice.photo != nil || reduce)
-            .sensoryFeedback(.impact(weight:.light),trigger:reaction)
             .id(picture == nil ? choice.style : -1)
             .shadow(color:color.opacity(0.22),radius:14,y:9)
             .transition(reduce ? .identity : .scale(scale:0.77).combined(with:.opacity))
@@ -137,6 +137,7 @@ struct PortraitEditor: View {
     private func tile(_ portrait: Portrait) -> some View {
         let selected = picture == nil && choice == portrait
         return Button {
+            Touch.tap(0.44)
             focused = false
             withAnimation(reduce ? nil : .spring(duration:0.32,bounce:0.17)) {
                 choice = portrait
@@ -157,7 +158,6 @@ struct PortraitEditor: View {
                 }
         }.buttonStyle(CapturePress()).disabled(loading)
             .accessibilityLabel(portrait.title(english)).accessibilityAddTraits(selected ? .isSelected : [])
-            .sensoryFeedback(.selection,trigger:selected) { _,current in current }
     }
 
     private func importPhoto(_ url: URL) {

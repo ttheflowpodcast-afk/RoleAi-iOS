@@ -16,6 +16,18 @@ func testXVC() throws {
     let clear = try XVCSignal.choose(a)
     let clipped = try XVCSignal.choose(a.map { max(-1,min(1,$0*8)) })
     precondition(clear!.score > clipped!.score)
+    // 8 ms of digital silence in otherwise active frames should lower the
+    // score without rejecting a short but usable five-second reference.
+    var broken = a
+    for frame in stride(from: 8, to: 230, by: 4) {
+        let start = frame*320+96
+        broken.replaceSubrange(start..<(start+128),with:repeatElement(Float.zero,count:128))
+    }
+    let faulty = try XVCSignal.choose(broken)
+    precondition(faulty != nil && clear!.score > faulty!.score)
+    let combined = broken + broken + a + a
+    let chosen = try XVCSignal.choose(combined)
+    precondition(chosen!.score > faulty!.score)
     for hop in XVCStream.hops {
         var tail = [Float]()
         let offset = 32000-hop

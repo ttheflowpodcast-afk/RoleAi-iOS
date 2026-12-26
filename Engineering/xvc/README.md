@@ -51,6 +51,6 @@ python ../../Scripts/models.py "$HOME/RoleAi-packs" --check
 python ../../Scripts/models.py "$HOME/RoleAi-packs"
 ```
 
-The script reads the expected layout from the Swift catalogs, hashes your exports, splits large weights into 64 MiB pieces, and updates only the copied project. An independent export can change package IDs and digests. Use the matching ZIP from the output folder's Downloads directory in Appwright. Import XVC1-1.zip through XVC1-5.zip inside RoleAi. Optional RoleAiH1 archives 1–3 provide Hybrid, 4 provides GTCRN and 5 provides ECAPA.
+The script reads the expected layout from the Swift catalogs, hashes your exports, splits large weights into 64 MiB pieces, and updates only the copied project. An independent export can change package IDs and digests. Build the matching Resona.xcodeproj in the output folder with Xcode. Import XVC1-1.zip through XVC1-5.zip inside RoleAi. Optional RoleAiH1 archives 1–3 provide Hybrid, 4 provides GTCRN and 5 provides ECAPA.
 
 A successful local hash check establishes file readability and layout. The app separately tests numerical agreement after compilation. If Hybrid fails, the app restores selected FP32 stages and validates again. The full waveform NRMSE thresholds are 0.01 for Hybrid and 0.001 for FP32. These metrics measure numerical drift, not speaker identity.

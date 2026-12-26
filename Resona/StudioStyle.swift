@@ -64,7 +64,7 @@ struct MatchPanel: View {
     let k: Int
     @State private var confirmDeletion = false
     @State private var showInfo = false
-    private func tr(_ ar: String,_ en: String) -> String { english ? en : ar }
+    private func tr(_ ar: String,_ en: String) -> String { english ? Language.chosen.text(en) : ar }
 
     var body: some View {
         VStack(alignment:.leading,spacing:12) {

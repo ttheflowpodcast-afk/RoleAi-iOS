@@ -14,12 +14,12 @@ xcrun simctl status_bar "$device" override --time '9:41' --batteryState charged 
 xcrun simctl io "$device" recordVideo --codec=h264 Resona-preview.mp4 &
 pid=$!
 sleep 1
-xcrun simctl launch "$device" org.resona.studio.ios -ResonaLanguage ar -RecordPreview
-sleep 5
+xcrun simctl launch "$device" org.resona.studio.ios -ResonaLanguage ar -AppleLanguages "(ar)" -RecordPreview
+sleep 4
 xcrun simctl io "$device" screenshot intro.png
-sleep 5
+sleep 4
 xcrun simctl io "$device" screenshot main.png
-sleep 12
+sleep 15
 kill -INT "$pid"
 wait "$pid" || true
 test -s Resona-preview.mp4

@@ -6,6 +6,9 @@ enum Language: String, CaseIterable {
         let code = Locale.preferredLanguages.first?.prefix(2) ?? "en"
         return Self(rawValue:String(code)) ?? .en
     }
+    static var chosen: Self {
+        Self(rawValue:UserDefaults.standard.string(forKey:"ResonaLanguage") ?? "") ?? .system
+    }
     var arabic: Bool { self == .ar }
     var name: String { ["English","العربية","Français","简体中文","Español","Português","Deutsch","日本語"][column] }
     var column: Int { Self.allCases.firstIndex(of:self) ?? 0 }
@@ -13,6 +16,23 @@ enum Language: String, CaseIterable {
 
     static let rows: [String:[String]] = {
         let table = """
+Share Dot|مشاركة Dot|Partager Dot|分享 Dot|Compartir Dot|Compartilhar Dot|Dot teilen|Dot を共有
+Export failed|تعذّر التصدير|Échec de l’export|导出失败|Error al exportar|Falha ao exportar|Export fehlgeschlagen|書き出しに失敗しました
+Characters|الشخصيات|Personnages|角色|Personajes|Personagens|Figuren|キャラクター
+Photo|صورة|Photo|照片|Foto|Foto|Foto|写真
+Samples|عينات الصوت|Échantillons|样本|Muestras|Amostras|Proben|サンプル
+Clear|إلغاء التحديد|Effacer|清除|Borrar|Limpar|Löschen|クリア
+Appearance and language|المظهر واللغة|Apparence et langue|外观和语言|Aspecto e idioma|Aparência e idioma|Darstellung und Sprache|外観と言語
+Call audio|الصوت في المكالمات|Audio des appels|通话音频|Audio en llamadas|Áudio em chamadas|Anrufton|通話音声
+Live output|مخرج البث المباشر|Sortie en direct|实时输出|Salida en directo|Saída ao vivo|Live-Ausgabe|ライブ出力
+Routing|التوجيه|Routage|音频路由|Salida|Rota|Ausgang|出力先
+Voice library|مكتبة الأصوات|Voix|声音库|Biblioteca de voces|Biblioteca de vozes|Stimmenbibliothek|声のライブラリ
+Local add-ons|إضافات محلية|Modules locaux|本地扩展|Complementos locales|Extras locais|Lokale Module|ローカル機能
+Import X-VC parts|استيراد أجزاء X-VC|Importer les parties X-VC|导入 X-VC 分卷|Importar partes X-VC|Importar partes X-VC|X-VC-Teile laden|X-VC を読み込む
+Cancel|إلغاء|Annuler|取消|Cancelar|Cancelar|Abbrechen|キャンセル
+Save|حفظ|Enregistrer|保存|Guardar|Salvar|Speichern|保存
+Delete|حذف|Supprimer|删除|Eliminar|Excluir|Löschen|削除
+Rename|إعادة التسمية|Renommer|重命名|Renombrar|Renomear|Umbenennen|名前を変更
 Home|الرئيسية|Accueil|主页|Inicio|Início|Start|ホーム
 What will you create today?|ماذا تريد أن تصنع اليوم؟|Que créer aujourd’hui ?|今天想创作什么？|¿Qué vas a crear hoy?|O que vai criar hoje?|Was möchtest du gestalten?|今日は何を作りますか？
 Your voice, new possibilities.|صوتك، بإمكانات جديدة.|Votre voix, de nouvelles possibilités.|你的声音，更多可能。|Tu voz, nuevas posibilidades.|Sua voz, novas possibilidades.|Deine Stimme, neue Möglichkeiten.|声に、新しい可能性を。

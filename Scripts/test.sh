@@ -18,3 +18,7 @@ run_test AudioReadPlanTests AudioReadPlan
 run_test StreamTests ConversionLayout ReferenceSpan StreamBuffer SpeechDSP
 run_test XVCTransferTests XVCTransfer
 run_test XVCTests AudioReadPlan ModelArchive ModelDigest ModelFiles PremiumModels AdditionalModels StudioModels LabFiles XVCFiles ZipInflate ConversionLayout SpeechDSP XVCSignal XVCStream XVCPrecision XVCProbes XVCFit
+echo "import Foundation" > "$tmp/catalog.swift"
+sed '/^import SwiftUI/d' Resona/Language.swift >> "$tmp/catalog.swift"
+cat Resona/Portrait.swift Tests/ResonaCatalogTests.swift >> "$tmp/catalog.swift"
+swift -swift-version 6 -strict-concurrency=complete -warnings-as-errors "$tmp/catalog.swift"

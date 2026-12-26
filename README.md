@@ -1,99 +1,46 @@
-# RoleAi for iOS
+<img src="Resources/Assets.xcassets/AppIcon.appiconset/Resona-Dark.png" alt="Resona" width="90">
 
-[![Swift checks](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/actions/workflows/checks.yml)
-[![License: GPL v3](https://img.shields.io/badge/code-GPL--3.0--only-315987)](LICENSE)
+# Resona · iPhone voice studio
 
-**On-device voice conversion for iPhone** · Swift 6 · SwiftUI · Core ML · GPL-3.0-only
+[Releases](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/releases) · [Model downloads](MODELS.md) · [Builds](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/actions/workflows/ios.yml?query=branch%3Aresona) · [Privacy](SECURITY.md)
 
-RoleAi lets you record a take, select an authorized voice reference, and listen to a converted version on your iPhone. The same engine can monitor microphone input through headphones. Audio processing stays on the device.
+Resona is a native Swift 6 app for recording speech, creating local voice profiles and converting a take on iPhone. The interface has a fluid side drawer, an audio-reactive character for each voice, a quiet recording screen and a separate conversion workspace. This branch shares model formats and signal processing code with RoleAi. It has its own Xcode target, app identifier and storage.
 
-[Download the Appwright project](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/raw/refs/heads/main/Downloads/RoleAi-Appwright.zip) · [Download models](MODELS.md) · [Rebuild X-VC](Engineering/xvc/README.md) · [Contribute](CONTRIBUTING.md) · [Privacy and security](SECURITY.md)
+## Try it
 
-> **Beta.** Recording and playback work independently of the model packs. Neural conversion needs separately prepared Core ML models. The app does not replace the system microphone in calls or other apps.
+1. Install **Resona-unsigned.ipa** from a Resona release with SideStore and your own signing identity. Requires iOS 26 or newer. The IPA cannot be installed directly from Safari.
+2. Pick a language on the intro screen. **Skip** and **Get started** both open a local session. No sign-in or account is required.
+3. Tap the microphone to start a recording and tap again to stop. Use **+** for an existing recording. Tap the fuzzy Dot or open **Voices** to manage references.
+4. Import at least five seconds of clear, authorized speech. Select the samples, name a profile, and pick a Dot, contour, character or local photo. Choose one speaker per profile.
+5. Open the menu → **Settings → Models and processing**. Import all five X-VC ZIPs, then optionally import Hybrid, GTCRN and ECAPA. Keep the ZIPs intact and wait for device validation. [Detailed instructions and Classic V5 alternative](MODELS.md).
+6. Open **Voice conversion**, choose the source and the reference, then convert. Listen in **Recordings** before trying live monitoring with headphones in **Studio**.
 
-## Choose your starting point
+### What runs locally
 
-| Goal | What to install |
-| --- | --- |
-| Record, play back or export a take | Appwright project only |
-| Convert speech using a reference | [Five glm-4 X-VC base parts](MODELS.md#1-glm-4-x-vc--base) or [Classic V5](MODELS.md#4-classic--wavlm-and-knn-vc) |
-| Try mixed precision with numerical checks | X-VC base plus [three Hybrid parts](MODELS.md#2-hybrid--optional-x-vc-upgrade) |
-| Clean noisy input or fit a voice profile | [GTCRN or ECAPA](MODELS.md#3-local-add-ons) with X-VC |
+- X-VC uses fixed Core ML programs and a contiguous 5.12-second reference. Rust checks 20 ms frames for digital dropouts inside active speech and near-clipping. Swift penalizes damaged windows and strong edge energy during selection. The model weights remain unchanged.
+- Optional ECAPA ranks reference segments and evaluates two passages when fitting a voice. GTCRN reduces noise. Hybrid keeps selected stages in FP32 and uses numerical checks to restore precision where needed. Core ML decides actual hardware placement.
+- The home composer and **Text to speech** use installed Apple speech voices. **Images** exports a rendered Dot as a PNG. A generative image model is not bundled.
+- **Settings → Call audio** shares a previously converted clip after confirmation on supported calls. Enable **Accessibility → Audio & Visual → Add Audio in Calls** in iOS first. Both parties may hear the sample alongside microphone input. Live monitoring stays local.
+- Main navigation supports English, Arabic, French, Simplified Chinese, Spanish, Portuguese, German and Japanese. Advanced controls and some errors use English or Arabic.
 
-The app uses native audio and Core ML. You can disconnect after installation. There is no account, hosted inference endpoint or recording upload in the app.
+Recordings, models and profiles from other app installations are not imported automatically. Keep previous apps installed until you have exported anything you need. Only share authorized, clearly disclosed synthetic speech.
 
-## Try the recorder
+## Build and review
 
-1. Install [Appwright](https://github.com/blackpaw-studio/appwright) with support for Swift 6 and the iOS 27.3 SDK specified by this project.
-2. Save **RoleAi-Appwright.zip** from the link above. Use **Import Zip** in Appwright, then build and run. The full repository archive includes additional developer tools and tests.
-3. In **Studio**, allow microphone access and record a short sentence. Open **Recordings** to listen, seek or share the take.
-4. In **Voices**, record or import at least five seconds of clear speech from a single consenting speaker. Use headphones for monitoring.
-
-The public build uses its own bundle identifier (`org.roleai.open.ios`) and does not migrate recordings from other installations. English is the default on a fresh install. Arabic and right-to-left navigation are available in Settings. Some low-level errors are still in Arabic.
-
-## Convert a take
-
-For X-VC, save the [five base archives](MODELS.md) to Files without extracting them. Each build pins the model files it will accept. Open RoleAi, choose **Import X-VC parts** in Settings, and keep the app open until validation completes. Select a reference in Voices, then convert a saved recording before trying Live.
-
-| Component | Purpose | Required for conversion |
-| --- | --- | --- |
-| X-VC base | Speech encoding, reference conditioning and waveform synthesis | Yes |
-| Hybrid | Mixed precision with per-stage FP32 recovery | No |
-| ECAPA-TDNN | Rank reference clips and evaluate candidate voice settings | Only for voice fitting |
-| GTCRN | Mix a denoised signal into the input and reference | No |
-
-### How voice fitting works
-
-**Fit voice from a take** renders two separate passages with different reference excerpts and speaker conditioning strengths. The app keeps a change only when both passages improve under ECAPA and pass energy and timing checks. It saves the excerpt selection and settings locally. The base neural network stays frozen. Similarity scores cannot establish who spoke or guarantee a convincing result.
-
-### Audio and inference
-
-```mermaid
-flowchart LR
-    A[Mic or file] --> B[16 kHz mono]
-    B --> C[Semantic encoder]
-    B --> D[Acoustic encoder]
-    C --> E[Feature fusion]
-    D --> E
-    F[Reference voice] --> G[Speaker and Mel features]
-    E --> H[Converter]
-    G --> H
-    H --> I[Waveform decoder]
-    I --> J[Overlap and output protection]
+```sh
+git clone --single-branch --branch resona https://github.com/ttheflowpodcast-afk/RoleAi-iOS.git Resona
+cd Resona
+open Resona.xcodeproj
 ```
 
-Live adapts the block size to processing time and queue pressure. Bluetooth routing, temperature and device capabilities affect the delay. Core ML chooses devices per operation. The compute plan reports preferred and supported devices, without measuring runtime utilization.
+Use Xcode 26 or later and select your signing team. A local build uses the Swift version of reference screening. The GitHub device workflow runs the Rust tests, cross-compiles the scoring function, links the static library, builds the Release target and checks the unsigned ARM64 payload. Both implementations use the same thresholds. The simulator demonstration is enabled only in simulator builds with the RecordPreview argument.
 
-### Streaming design
+Portable checks use Bash and Swift 6.1 or newer.
 
-The X-VC source graph sees 38,400 samples (2.4 seconds). A sliding window reuses past input, so the app can emit smaller blocks. At 16 kHz the live scheduler selects a hop between 160 and 1,600 ms, with 240 ms of lookahead and 40 ms of overlap. These are buffer settings. End-to-end delay also depends on inference, buffering and audio hardware. The project makes no sub-150 ms latency claim.
-
-### Where to read the code
-
-- [Live scheduling](RoleAi/XVCStream.swift) adjusts block size while preserving the sample timeline.
-- [Precision recovery](RoleAi/XVCPrecision.swift) chooses which Hybrid stages to restore to FP32 after a validation failure.
-- [Fit storage](RoleAi/XVCFit.swift) stores sample identifiers and settings without copying voice embeddings into the recipe.
-- [Classic matching](RoleAi/MatchNetwork.swift) learns weights for combining real reference frames.
-
-## Developer checks
-
-Clone only the app branch to avoid fetching several gigabytes of model history.
-
-```bash
-git clone --single-branch --branch main https://github.com/ttheflowpodcast-afk/RoleAi-iOS.git
-cd RoleAi-iOS
-```
-
-Use Bash, Swift 6.1 and Python 3.11 or newer for the portable checks.
-
-```bash
-swiftc -frontend -parse -swift-version 6 RoleAi/*.swift
+```sh
+swiftc -frontend -parse -swift-version 6 Resona/*.swift
 bash Scripts/test.sh
-python3 Scripts/package.py
+rustc --edition=2021 --test DSP/window.rs -o /tmp/resona-tests && /tmp/resona-tests
 ```
 
-The tests cover audio read limits, ring buffers, streaming boundaries, import cancellation, precision recovery and fit persistence. A device build is still needed to check SwiftUI, Bluetooth routing, Core ML compilation and thermal behavior.
-
-## License and attribution
-
-Original RoleAi code is licensed under [GPL-3.0-only](LICENSE). External projects and model parameters retain their own terms. See [third-party notices](NOTICE.md). **Built with glm-4.** Use only voices you own or have permission to use, and disclose synthetic audio when sharing it.
+The project welcomes [contributions](CONTRIBUTING.md). Original code is licensed under [GPL-3.0-only](LICENSE). Model parameters have [separate terms](NOTICE.md). **Built with glm-4.**

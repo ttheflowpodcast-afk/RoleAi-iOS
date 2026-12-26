@@ -1,6 +1,6 @@
 # Security and privacy
 
-The current main branch receives fixes. Report security defects through GitHub private vulnerability reporting if enabled. Otherwise open a minimal issue requesting a private contact channel. Do not publish exploit details or personal data in an issue.
+The resona branch receives fixes. Report security defects through GitHub private vulnerability reporting if enabled. Otherwise open a minimal issue requesting a private contact channel. Do not publish exploit details or personal data in an issue.
 
 Audio, profiles and fit settings remain local unless you export or share them. Deleting a voice profile can leave its original clips in the library. Remove those separately. Shared copies must be managed at their destination.
 

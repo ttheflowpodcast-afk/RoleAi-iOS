@@ -37,6 +37,7 @@ struct ContentView: View {
     @State private var picker: ImportKind?
     @State private var pendingPicker: ImportKind?
     @State private var settings = false
+    @State private var modelSheet = false
     @State private var deleting: URL?
     @State private var editing: URL?
     @State private var portraitDraft: PortraitDraft?
@@ -159,6 +160,10 @@ struct ContentView: View {
         .onChange(of:audio.recording) { _,recording in Touch.tap(recording ? 0.84 : 0.45) }
         .onChange(of:audio.live) { _,live in Touch.tap(live ? 0.84 : 0.45) }
         .onChange(of:audio.selection) { _,_ in Touch.tap(0.3) }
+        .onChange(of:language) { _,_ in Touch.tap(0.45) }
+        .onChange(of:audio.error) { _,message in
+            if haptics && message != nil { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+        }
         .onChange(of:audio.takes) { old,new in
             if new.count>old.count {
                 source = new.first
@@ -238,6 +243,7 @@ struct ContentView: View {
                 }.disabled(audio.busy).accessibilityLabel(say(audio.recording ? "Stop" : draft.isEmpty ? "Record" : "Text to speech"))
             }.padding(5).glassEffect(.regular,in:Capsule()).padding(.vertical,6)
         }.padding(.horizontal,16).contentShape(Rectangle())
+          .toolbar { ToolbarItemGroup(placement:.keyboard) { Spacer(); Button(say("Done")) { composing = false } } }
     }
 
     private var speech: some View {
@@ -286,12 +292,7 @@ struct ContentView: View {
         }
     }
     private var imageSpace: some View {
-        VStack(spacing:20) {
-            Image(systemName:"photo.on.rectangle.angled").font(.system(size:55))
-            Text(say("Local image generation")).font(.title.bold())
-            Text(say("Image model not included. Customize a Dot or use a photo in Voices.")).foregroundStyle(.secondary)
-            Button(say("Voices")) { go(1) }.buttonStyle(.glass)
-        }.padding(28).multilineTextAlignment(.center)
+        DotStudio(language:language) { go(1) }
     }
 
     private var selectedTake:URL? {
@@ -330,12 +331,12 @@ struct ContentView: View {
                 VStack(spacing:0) {
                     tool(audio.selection.isEmpty ? say("Choose a reference") : target,"waveform") { go(1) }
                     Divider().padding(.leading,62)
-                    tool(say("Models and processing"),"cpu",action:configure)
+                    tool(say("Models and processing"),"cpu") { modelSheet = true }
                 }.background(.primary.opacity(0.085),in:RoundedRectangle(cornerRadius:22)).disabled(blocked)
                 Text(say("Use only voices you have permission to use.")).font(.footnote).foregroundStyle(.secondary)
                 progress
                 Button {
-                    if !audio.installed { configure() }
+                    if !audio.installed { modelSheet = true }
                     else if let take = selectedTake {
                         Touch.tap(0.78)
                         page = 2
@@ -392,6 +393,14 @@ struct ContentView: View {
         .sheet(item:$portraitDraft) { draft in
             PortraitEditor(audio:audio,draft:draft,english:english)
                 .environment(\.layoutDirection,english ? .leftToRight : .rightToLeft)
+        }
+        .sheet(isPresented:$modelSheet,onDismiss:{
+            picker = pendingPicker
+            pendingPicker = nil
+        }) {
+            NavigationStack {
+                modelPreferences.toolbar { Button(say("Done")) { modelSheet = false } }
+            }
         }
         .sheet(isPresented: $settings, onDismiss: {
             picker = pendingPicker
@@ -518,36 +527,8 @@ struct ContentView: View {
         portraitDraft = PortraitDraft(name:key,portrait:key.map { audio.portrait($0) } ?? fallback)
     }
 
-    private var preferences: some View {
-        NavigationStack {
-            Form {
-                HStack(spacing:10) {
-                    Image(systemName:"waveform").foregroundStyle(.tint)
-                    Text(verbatim:"Powered by Zakarias ❤️").font(.headline)
-                }
-                .environment(\.layoutDirection,.leftToRight)
-                .frame(maxWidth:.infinity).listRowBackground(Color.clear)
-                Section(say("Appearance")) {
-                    Picker(tr("المظهر","Appearance"), selection:$appearance) {
-                        Text(tr("النظام","System")).tag("system")
-                        Text(tr("فاتح","Light")).tag("light")
-                        Text(tr("داكن","Dark")).tag("dark")
-                    }.pickerStyle(.segmented)
-                    languageMenu
-                    Toggle(say("Haptics"),isOn:$haptics)
-                    Button(say("Replay intro")) {
-                        audio.stop()
-                        settings = false
-                        welcomed = false
-                    }.disabled(blocked)
-                }
-                Section {
-                    NavigationLink {
-                        CallAudioView(audio: audio, english: english)
-                    } label: {
-                        Label(tr("الصوت في المكالمات","Call audio"), systemImage:"phone.fill")
-                    }.disabled(blocked)
-                }
+    private var outputPreferences: some View {
+        Form {
                 Section(tr("مخرج البث المباشر","Live output")) {
                     Picker(tr("التوجيه","Routing"), selection: $route) {
                         ForEach(MonitorRoute.allCases,id: \.self) { option in
@@ -569,11 +550,16 @@ struct ContentView: View {
                     }
                     Text(routeHint).foregroundStyle(.secondary).font(.footnote)
                 }.disabled(blocked)
+        }.navigationTitle(say("Live output")).navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var modelPreferences: some View {
+        Form {
                 XVCSettings(audio:audio,english:english,install:{
                     pendingPicker = .xvc
-                    settings = false
+                    modelSheet = false; settings = false
                     page = 0
-                },dismiss:{ settings = false; page = 0 })
+                },dismiss:{ modelSheet = false; settings = false; page = 0 })
                 if !audio.usingXVC {
                 if audio.version4 {
                     Section(tr("جودة الصوت","Voice quality")) {
@@ -615,9 +601,9 @@ struct ContentView: View {
                     Text(tr("اختيار ANE لا يضمن استخدامه. الفحص السريع يختبر المسار المحدد على CPU بنموذج واحد في كل مرة.","ANE is a request. Quick check tests the selected pipeline on CPU one model at a time.")).font(.footnote)
                     if audio.installed {
                         Button(tr("فحص سريع","Quick check") + " · " + currentLayout(testLive).rawValue) {
-                            settings = false; page = 0; audio.run(mode:mode,testLive:testLive)
+                            modelSheet = false; settings = false; page = 0; audio.run(mode:mode,testLive:testLive)
                         }
-                        Button(tr("إزالة الإصدار الحالي","Remove current version"), role: .destructive) { settings = false; audio.run(mode: mode, remove: true) }
+                        Button(tr("إزالة الإصدار الحالي","Remove current version"), role: .destructive) { modelSheet = false; settings = false; audio.run(mode: mode, remove: true) }
                     }
                     if audio.version4 {
                         Text("WavLM · HiFi-GAN · Silero").font(.footnote)
@@ -625,7 +611,7 @@ struct ContentView: View {
                     if !audio.version5 {
                         Button {
                             pendingPicker = .archive
-                            settings = false
+                            modelSheet = false; settings = false
                             page = 0
                         } label: {
                             Label(audio.installed ? tr("ترقية إلى V5 من ZIP","Upgrade to V5 from ZIP") : tr("استيراد النماذج من ZIP","Import models from ZIP"), systemImage: "doc.zipper")
@@ -633,7 +619,7 @@ struct ContentView: View {
                         Text(tr("اختر ملف نماذج GitHub مباشرة دون فك الضغط. احتفظ به على iPhone حتى ينتهي التثبيت.","Choose the downloaded GitHub model ZIP directly. Keep it on this iPhone until installation finishes.")).font(.footnote)
                         Button(tr("أو اختيار مجلد Models","Or choose Models folder")) {
                             pendingPicker = .folder
-                            settings = false
+                            modelSheet = false; settings = false
                             page = 0
                         }
                     }
@@ -641,7 +627,7 @@ struct ContentView: View {
                 } else if audio.classicInstalled {
                     Section("Classic") {
                         Button(tr("إزالة إصدار Classic الحالي","Remove current Classic version"),role:.destructive) {
-                            settings = false
+                            modelSheet = false; settings = false
                             audio.run(mode:mode,remove:true)
                         }
                     }.disabled(blocked)
@@ -649,28 +635,67 @@ struct ContentView: View {
                     Section("Classic") {
                         Button(tr("استيراد Classic من ZIP","Import Classic ZIP")) {
                             pendingPicker = .archive
-                            settings = false
+                            modelSheet = false; settings = false
                             page = 0
                         }
                     }.disabled(blocked)
                 }
                 LabPreferences(audio:audio,english:english,installExtras:{
                     pendingPicker = .xvc
-                    settings = false
+                    modelSheet = false; settings = false
                     page = 0
                 },removeExtra:{ index in
-                    settings = false
+                    modelSheet = false; settings = false
                     page = 0
                     audio.run(mode:xvcRequest,removeUpgrade:index)
                 },install:{
                     pendingPicker = .archive
-                    settings = false
+                    modelSheet = false; settings = false
                     page = 0
                 },perform:{ action in
-                    settings = false
+                    modelSheet = false; settings = false
                     page = 0
                     audio.lab(action,mode:requested(false))
                 }).disabled(blocked)
+        }.navigationTitle(say("Models and processing")).navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var preferences: some View {
+        NavigationStack {
+            Form {
+                HStack(spacing:10) {
+                    Image(systemName:"waveform").foregroundStyle(.tint)
+                    Text(verbatim:"Powered by Zakarias ❤️").font(.headline)
+                }
+                .environment(\.layoutDirection,.leftToRight)
+                .frame(maxWidth:.infinity).listRowBackground(Color.clear)
+                Section(say("Appearance")) {
+                    Picker(tr("المظهر","Appearance"), selection:$appearance) {
+                        Text(tr("النظام","System")).tag("system")
+                        Text(tr("فاتح","Light")).tag("light")
+                        Text(tr("داكن","Dark")).tag("dark")
+                    }.pickerStyle(.segmented)
+                    languageMenu
+                    Toggle(say("Haptics"),isOn:$haptics)
+                    Button(say("Replay intro")) {
+                        audio.stop()
+                        settings = false
+                        welcomed = false
+                    }.disabled(blocked)
+                }
+                Section {
+                    NavigationLink { modelPreferences } label: {
+                        Label(say("Models and processing"),systemImage:"cpu")
+                    }
+                    NavigationLink { outputPreferences } label: {
+                        Label(say("Live output"),systemImage:"headphones")
+                    }
+                    NavigationLink {
+                        CallAudioView(audio: audio, english: english)
+                    } label: {
+                        Label(tr("الصوت في المكالمات","Call audio"), systemImage:"phone.fill")
+                    }.disabled(blocked)
+                }
                 Section(tr("مشاركة الملفات","Sharing recordings")) {
                     Text(tr("من قائمة التسجيل اختر مشاركة M4A. البث مسموع على المخرج المختار فقط ولا يستبدل ميكروفون المكالمات.","Choose Share M4A from a recording’s menu. Live plays on your selected output only and cannot replace a call microphone."))
                 }
@@ -682,7 +707,7 @@ struct ContentView: View {
 
                     Text(tr("التسجيل بمعدل الجهاز. التحويل محلي إلى 16 kHz. لا تُرفع ملفاتك.","Capture uses the device rate. Offline output is 16 kHz. No uploads."))
                 }
-            }.navigationTitle(tr("الإعدادات","Settings"))
+            }.navigationTitle(tr("الإعدادات","Settings")).navigationBarTitleDisplayMode(.inline)
             .toolbar { Button(tr("تم","Done")) { settings = false } }
         }
         .preferredColorScheme(appearance == "system" ? nil : appearance == "dark" ? .dark : .light)
@@ -802,7 +827,12 @@ struct ContentView: View {
     private var studio: some View {
         ScrollView {
             VStack(spacing:audio.selectedProfile == nil ? 18 : 11) {
-                Text(say("Studio")).font(.largeTitle.bold()).frame(maxWidth:.infinity,alignment:.leading)
+                HStack {
+                    Text(say("Studio")).font(.largeTitle.bold())
+                    Spacer()
+                    Button(action:configure) { Image(systemName:"slider.horizontal.3").frame(width:34,height:33) }
+                        .buttonStyle(.glass).disabled(blocked).accessibilityLabel(say("Settings"))
+                }
                 if xvcPicker.waiting {
                     ProgressView(tr("بانتظار نسخة ZIP من «الملفات»…","Waiting for the ZIP copy from Files…"))
                     Text(tr("قد يستغرق نسخ الأجزاء الكبيرة بعض الوقت. إذا لم يصل الملف، ألغِ الانتظار واختر جزءًا واحدًا من «على الـ iPhone الخاص بي».",
@@ -875,7 +905,7 @@ struct ContentView: View {
         }.buttonStyle(CapturePress())
          .disabled(audio.busy && !streaming)
          .accessibilityLabel(actionName)
-         .sensoryFeedback(.selection, trigger: audio.live || audio.recording)
+
         Text(actionName).font(.title3.weight(.semibold))
         if audio.usingXVC {
             if liveMode {

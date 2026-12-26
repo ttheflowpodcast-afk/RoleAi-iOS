@@ -154,7 +154,7 @@ struct CallAudioView: View {
     @State private var confirmPermissionRetry = false
     private let timer = Timer.publish(every: 0.15, on: .main, in: .common).autoconnect()
 
-    private func tr(_ ar: String, _ en: String) -> String { english ? en : ar }
+    private func tr(_ ar: String, _ en: String) -> String { english ? Language.chosen.text(en) : ar }
     private func title(_ url: URL) -> String {
         audio.names[url.lastPathComponent] ?? url.deletingPathExtension().lastPathComponent
     }

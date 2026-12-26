@@ -1,11 +1,11 @@
-# Contributing to RoleAi
+# Contributing to Resona
 
 For a first contribution, try translating a remaining diagnostic, adding a regression test for an audio boundary, or improving the model build guide. Search existing issues before starting a larger change.
 
-1. Fork the repository and create a branch from main.
+1. Fork the repository and create a branch from resona.
 2. Keep audio callbacks free of file access, locks and inference. Preserve cancellation, thermal checks and model integrity checks.
-3. Add new app files to the fileOrder array in RoleAi/project.json. Keep user-facing strings in English and Arabic.
-4. Run the [developer checks](README.md#developer-checks). Regenerate the app ZIP after changing the project.
+3. Add Swift files to the synchronized Resona folder in Xcode. Keep user-facing strings in English and Arabic.
+4. Run the [developer checks](README.md#developer-checks). Build the device target after changing the project.
 5. Describe the behavior change, tests performed and remaining device checks in a pull request. For speed claims include device, OS, route, model precision and whether the run was cold or warm.
 
 Use generated test signals. Do not submit personal voice recordings, embeddings, trained profiles, model binaries, authentication data or private logs. Contributions to the original code use GPL-3.0-only.
@@ -26,6 +26,10 @@ python3 Scripts/verify_pack.py roleai-gtcrn-1 gtcrn.zip
 
 For lab downloads use `Speaker` or `MeanStep` in place of the branch name. A passing digest check establishes file integrity only. For a new conversion include the upstream revision, model terms, exact graph shapes, synthetic test vectors and numerical errors. Verify the microphone and audio route on a physical device before making latency claims.
 
-## Preparing a release
+## Preparing an iPhone release
 
-A maintainer creates a draft release targeting main, then runs **Verify and stage release archives** from main with its tag. The workflow checks the exact model commits, regenerates the app ZIP, verifies every pack and uploads files and SHA256SUMS to the draft. Review the resulting list before publishing. The workflow cannot publish a release on its own.
+Run **Xcode device build** from resona. Select a standard macOS runner and opt into publication for release builds only. The release job verifies the IPA digest and uploads it as an unsigned prerelease. Never commit Apple credentials or provisioning profiles.
+
+## Preparing a model release
+
+A maintainer creates a draft release targeting the release branch, then runs **Verify and stage release archives** from resona with its tag. The workflow checks the exact model commits, verifies every pack and uploads files and SHA256SUMS to the draft. Review the resulting list before publishing. The workflow cannot publish a release on its own.

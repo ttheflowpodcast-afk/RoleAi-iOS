@@ -61,7 +61,7 @@ jobs:
             SHA256SUMS
           if-no-files-found: error
   release:
-    if: inputs.publish && github.ref == 'refs/heads/resona'
+    if: github.ref == 'refs/heads/resona' && (inputs.publish || contains(github.event.head_commit.message, '[stage-ipa]'))
     runs-on: ubuntu-latest
     needs: device
     permissions:
@@ -80,7 +80,8 @@ jobs:
           sha256sum -c SHA256SUMS
           unzip -tq Resona-unsigned.ipa
           tag="resona-v$(awk '/^MARKETING_VERSION = /{print $3}' Resources/Resona.xcconfig)-beta.${GITHUB_RUN_NUMBER}"
-          gh release create "$tag" Resona-unsigned.ipa SHA256SUMS --prerelease \
+          git archive --format=zip --prefix=Resona/ -o Resona-Xcode.zip HEAD
+          gh release create "$tag" --draft Resona-Xcode.zip Resona-unsigned.ipa SHA256SUMS --prerelease \
             --target "$GITHUB_SHA" --title "Resona for iPhone · $tag" --notes-file .github/release-ios.md
   preview:
     if: github.event_name == 'push'
@@ -97,3 +98,20 @@ jobs:
             Resona-preview.mp4
             intro.png
             main.png
+  review:
+    if: github.ref == 'refs/heads/resona' && contains(github.event.head_commit.message, '[stage-ipa]')
+    runs-on: ubuntu-latest
+    needs: [release, preview]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Resona-preview
+      - name: Attach native preview to draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="resona-v1.0.0-beta.${GITHUB_RUN_NUMBER}"
+          test "$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft -q .isDraft)" = true
+          gh release upload "$tag" -R "$GITHUB_REPOSITORY" Resona-preview.mp4 intro.png main.png

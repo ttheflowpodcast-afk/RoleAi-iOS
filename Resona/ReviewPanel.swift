@@ -3,7 +3,7 @@ import SwiftUI
 struct ReviewPanel: View {
     @ObservedObject var audio: AudioStudio
     let english: Bool
-    private func tr(_ ar: String, _ en: String) -> String { english ? en : ar }
+    private func tr(_ ar: String, _ en: String) -> String { english ? Language.chosen.text(en) : ar }
 
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
@@ -68,7 +68,7 @@ struct LabPreferences: View {
     @State private var removal: Int?
     let install: () -> Void
     let perform: (LabAction) -> Void
-    private func tr(_ ar: String, _ en: String) -> String { english ? en : ar }
+    private func tr(_ ar: String, _ en: String) -> String { english ? Language.chosen.text(en) : ar }
 
     @ViewBuilder private var xvcExtras: some View {
         Button(action:installExtras) {

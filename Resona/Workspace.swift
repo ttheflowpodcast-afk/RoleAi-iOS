@@ -118,6 +118,7 @@ struct StudioDock: View {
 @MainActor
 final class SpeechPreview: ObservableObject {
     private let synth = AVSpeechSynthesizer()
+    private var cleanup: Task<Void,Never>?
     func say(_ text:String, language:Language) throws {
         stop()
         let session = AVAudioSession.sharedInstance()
@@ -126,10 +127,19 @@ final class SpeechPreview: ObservableObject {
         let phrase = AVSpeechUtterance(string:text)
         phrase.voice = AVSpeechSynthesisVoice(language:language.rawValue)
         synth.speak(phrase)
+        cleanup = Task { [weak self] in
+            do {
+                repeat { try await Task.sleep(for:.milliseconds(250)) }
+                while self?.synth.isSpeaking == true
+                self?.stop()
+            } catch {}
+        }
     }
     func stop() {
-        if synth.isSpeaking {
-            synth.stopSpeaking(at:.immediate)
+        if cleanup != nil {
+            cleanup?.cancel()
+            cleanup = nil
+            if synth.isSpeaking { synth.stopSpeaking(at:.immediate) }
             try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
         }
     }

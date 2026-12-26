@@ -1,6 +1,6 @@
 # Third-party notices
 
-The GPL-3.0-only license covers original RoleAi code. The Appwright source ZIP excludes model packs, personal recordings and voice profiles. Downloadable weights and their synthetic test vectors are distributed separately. Retain all notices in the relevant pack. The source license does not relicense model parameters.
+The GPL-3.0-only license covers original RoleAi code. The Xcode source tree excludes model packs, personal recordings and voice profiles. Downloadable weights and their synthetic test vectors are distributed separately. Retain all notices in the relevant pack. The source license does not relicense model parameters.
 
 | Project | Use | Terms |
 | --- | --- | --- |
@@ -14,4 +14,4 @@ The GPL-3.0-only license covers original RoleAi code. The Appwright source ZIP e
 | [WeSpeaker](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34) | Converted ResNet34 embedding network | Apache 2.0 and notice in Speaker ZIP |
 | [MeanVC2](https://huggingface.co/ASLP-lab/MeanVC2) | Static converter step for diagnostics | Apache 2.0 and notice in MeanStep ZIP |
 
-**Built with glm-4.** The [X-VC generator](https://huggingface.co/chenxie95/X-VC) was adapted to static Core ML programs for iOS. X-VC incorporates components derived from GLM-4 Voice Tokenizer, Whisper, ERes2Net and Descript Audio Codec. Check the upstream model terms, including commercial registration requirements, before deploying or distributing weights. Apple frameworks are supplied by the platform. Appwright is a separate build tool.
+**Built with glm-4.** The [X-VC generator](https://huggingface.co/chenxie95/X-VC) was adapted to static Core ML programs for iOS. X-VC incorporates components derived from GLM-4 Voice Tokenizer, Whisper, ERes2Net and Descript Audio Codec. Check the upstream model terms, including commercial registration requirements, before deploying or distributing weights. Apple frameworks are supplied by the platform.

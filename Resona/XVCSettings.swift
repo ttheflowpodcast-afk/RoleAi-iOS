@@ -12,7 +12,7 @@ struct XVCSettings: View {
     @AppStorage("InspectXVC") private var inspect = false
     @State private var confirm = false
 
-    private func tr(_ ar: String,_ en: String) -> String { english ? en : ar }
+    private func tr(_ ar: String,_ en: String) -> String { english ? Language.chosen.text(en) : ar }
     private var parts: String { audio.xvcParts.map { String($0) }.joined(separator:" · ") }
     private var hybridParts: [Int] { audio.upgrades.filter { $0 < 3 }.map { $0+1 } }
     private func resetPreview() {

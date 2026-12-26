@@ -1,6 +1,6 @@
 # Model downloads and setup
 
-[Appwright source ZIP](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/raw/refs/heads/main/Downloads/RoleAi-Appwright.zip) · [Installation](README.md#try-the-recorder) · [Licenses](NOTICE.md) · [Rebuild X-VC](Engineering/xvc/README.md)
+[iPhone builds](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/releases) · [Installation](README.md#try-it) · [Licenses](NOTICE.md) · [Rebuild X-VC](Engineering/xvc/README.md)
 
 **Choose one engine to start.** For X-VC download all five base ZIPs. For Classic download only V5. With both installed, use **Settings → Engine** to switch between X-VC and Classic. Recording and playback need neither. Download models to **On My iPhone** and keep them zipped. The app reads the files locally, so cloud-only placeholders must finish downloading first.
 
@@ -18,7 +18,7 @@
 
 Sizes above are decimal, before compression. The numbers indicate package order. The actual inference graph is shown in the [architecture diagram](README.md#audio-and-inference).
 
-1. In RoleAi open **Settings → Import X-VC parts**. Select the ZIPs. Repeat for any missing parts until the counter reaches 5/5. Keep the app open while Core ML compiles each model.
+1. In Resona open **Settings → Models and processing → Import X-VC parts**. Select the ZIPs. Repeat for any missing parts until the counter reaches 5/5. Keep the app open while Core ML compiles each model.
 2. Let validation finish. **Check accuracy and time** repeats the check. The app checks file digests and compares model outputs with synthetic reference vectors.
 3. In **Voices**, select clean recordings of one consenting speaker and create a profile. Use at least five seconds of speech. Prefer several clear takes over a longer recording with music, overlapping speakers or clipping.
 4. Record a different sentence in **Studio**. Open **Recordings**, convert that take and listen for missing words, changes in rhythm and noise. Test with an unfamiliar sentence as well.
@@ -32,7 +32,7 @@ If waveform validation fails, the app uses intermediate probes to retry sensitiv
 
 ## 3. Local add-ons
 
-Import each ZIP separately in **Settings → Local add-ons**. Enable only what you need.
+Import each ZIP separately in **Settings → Models and processing → Local add-ons**. Enable only what you need.
 
 | Download | Import action | Purpose and use |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ V1–V4 are historical alternatives for reproducing earlier configurations. They
 
 ## Troubleshooting and measurement
 
-- **Nothing imports** — choose a model ZIP inside RoleAi. Appwright accepts the app ZIP. GitHub's default source archive is a developer checkout.
+- **Nothing imports** — choose a model ZIP inside Resona. Use the IPA with your signing tool. GitHub's default source archive is a developer checkout.
 - **Missing part or SHA-256 failure** — download that part again. Do not extract, combine or recompress archives. Check free storage and use the matching app revision.
 - **Large NRMSE** — this measures numerical deviation on a fixed input. It cannot tell you how similar two voices sound. Check the selected precision and repeat with the FP32 base.
 - **Slow first run** — record model load time separately from warm inference. Pipeline time excludes the full acoustic path. Measure microphone-to-headphone delay separately. Include the device, OS, route, thermal state and precision when reporting performance.
