@@ -10,12 +10,14 @@ extension Portrait {
             Color(red:0.31,green:0.87,blue:0.78), Color(red:1,green:0.58,blue:0.23),
             Color(red:0.86,green:0.87,blue:1), Color(red:0.98,green:0.23,blue:0.57)
         ]
+        if style >= 16 { return [.mint, .cyan, .indigo, .pink, .orange, .green][style-16] }
         return style < Self.characterCount ? colors[style] : VoiceGlyph.accents[style - Self.characterCount]
     }
     func title(_ english: Bool) -> String {
         let ar = ["ضفدع","زهرة","بحّار","خوخة","نجمة","قطّة","برعم","شمسة","غيمة","قلب"]
         let en = ["Pip","Poppy","Skipper","Peach","Star","Kit","Sprout","Sunny","Nimbus","Heart"]
         if photo != nil { return english ? "Custom photo" : "صورة مخصّصة" }
+        if style >= 16 { return "Dot · "+String(style - 15) }
         if style >= Self.characterCount {
             return (english ? VoiceGlyph.names : VoiceGlyph.arabic)[style - Self.characterCount]
         }
@@ -66,7 +68,12 @@ struct VoiceDot: View {
         }
     }
 
-    private func face(_ pose: DotPose) -> some View {
+    @ViewBuilder private func face(_ pose: DotPose) -> some View {
+        if portrait.style >= 16 { Moss(variant:portrait.style-16,pose:pose) }
+        else { character(pose) }
+    }
+
+    private func character(_ pose: DotPose) -> some View {
         let index = portrait.style
         let tone = portrait.tint
         return Canvas { context, size in

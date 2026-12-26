@@ -82,3 +82,18 @@ jobs:
           tag="resona-v$(awk '/^MARKETING_VERSION = /{print $3}' Resources/Resona.xcconfig)-beta.${GITHUB_RUN_NUMBER}"
           gh release create "$tag" Resona-unsigned.ipa SHA256SUMS --prerelease \
             --target "$GITHUB_SHA" --title "Resona for iPhone · $tag" --notes-file .github/release-ios.md
+  preview:
+    if: github.event_name == 'push'
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Capture the iOS simulator
+        run: bash Scripts/preview.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Resona-preview
+          path: |
+            Resona-preview.mp4
+            intro.png
+            main.png

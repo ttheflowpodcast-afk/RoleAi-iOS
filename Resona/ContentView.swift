@@ -10,7 +10,8 @@ struct ContentView: View {
     @AppStorage("Appearance") private var appearance = "system"
     @AppStorage("CalibratedCompute") private var calibrated = false
     @Environment(\.colorScheme) private var scheme
-    @AppStorage("English") private var english = true
+    @AppStorage("ResonaLanguage") private var language = Language.system
+    private var english: Bool { !language.arabic }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("FocusLive") private var focusLive = false
     @AppStorage("LongStudio") private var longStudio = false
@@ -50,9 +51,9 @@ struct ContentView: View {
     @State private var end = 0.0
     @State private var shorten = true
     @State private var normalize = false
-    @State private var page = 0
+    @State private var page = 3
     private let pulse = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
-    private func tr(_ ar: String, _ en: String) -> String { english ? en : ar }
+    private func tr(_ ar: String, _ en: String) -> String { english ? language.text(en) : ar }
     private var blocked: Bool { audio.recording || audio.busy || xvcPicker.waiting }
     private var target: String {
         if audio.selection.isEmpty { return tr("اختر مرجعًا","Choose a reference") }
@@ -63,7 +64,7 @@ struct ContentView: View {
     }
 
     private var dark: Bool { appearance == "system" ? scheme == .dark : appearance == "dark" }
-    private var accent: Color { dark ? .cyan : .indigo }
+    private var accent: Color { dark ? .white : .black }
     private var statusColor: Color { dark ? .mint : Color(red:0.02,green:0.39,blue:0.32) }
     private func currentLayout(_ live: Bool) -> ConversionLayout {
         .select(v4:audio.version4,v3:audio.premium,v2:audio.extended,live:live,wide:wideLive,focus:focusLive,master:audio.version5 && longStudio)
@@ -80,14 +81,274 @@ struct ContentView: View {
         return mode
     }
 
-    private var tabContent: some View {
-        TabView(selection: $page) {
-            Tab(tr("الاستوديو","Studio"), systemImage: "waveform", value: 0) { studio }
-            Tab(tr("الأصوات","Voices"), systemImage: "person.wave.2.fill", value: 1) { library(true) }
-            Tab(tr("التسجيلات","Recordings"), systemImage: "rectangle.stack", value: 2) { library(false) }
+    @State private var drawer = false
+    @State private var drag:CGFloat = 0
+    @State private var draft = ""
+    @State private var source:URL?
+    @StateObject private var narrator = SpeechPreview()
+    @AppStorage("Haptics") private var haptics = true
+    @AppStorage("WelcomeComplete") private var welcomed = false
+    @FocusState private var composing: Bool
+    private func say(_ key:String) -> String { language.text(key) }
+
+    private func reveal(_ open:Bool) {
+        composing = false
+        if open != drawer { Touch.tap(open ? 0.67 : 0.38) }
+        withAnimation(reduceMotion ? nil : .spring(duration:0.37,bounce:0.08)) {
+            drawer = open
+            drag = 0
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
-        .sensoryFeedback(.selection,trigger:audio.selection)
+    }
+    private func go(_ destination:Int) {
+        guard !blocked else { return }
+        narrator.stop()
+        if audio.active != nil { audio.stop() }
+        if destination == 0 { liveMode = false }
+        if drawer { reveal(false) } else { Touch.tap() }
+        composing = false
+        page = destination
+    }
+    private func configure() {
+        narrator.stop()
+        if drawer { reveal(false) }
+        settings = true
+    }
+    private func readDraft() {
+        guard !draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { return }
+        composing = false
+        audio.stop()
+        Touch.tap()
+        do { try narrator.say(draft,language:language) }
+        catch { audio.error = error.localizedDescription }
+    }
+    private var tabContent: some View {
+        GeometryReader { geometry in
+            let width = min(384,geometry.size.width*0.82)
+            let fraction = min(1,max(0,(drawer ? 1 : 0) + drag/width))
+            let direction:CGFloat = english ? 1 : -1
+            ZStack(alignment:.leading) {
+                Color(uiColor:.systemBackground).ignoresSafeArea()
+                workspace
+                    .scaleEffect(reduceMotion ? 1 : 1-0.04*fraction)
+                    .blur(radius:reduceMotion ? 0 : 9*fraction)
+                    .allowsHitTesting(!drawer).accessibilityHidden(drawer)
+                if fraction > 0 {
+                    Color.black.opacity(0.46*fraction).ignoresSafeArea()
+                        .onTapGesture { reveal(false) }
+                    SidePanel(language:language,page:page,audio:audio,go:go,select:{ url in
+                        source = url
+                        go(5)
+                    },settings:configure)
+                    .frame(width:width)
+                    .background(Color(uiColor:.secondarySystemBackground).ignoresSafeArea())
+                    .offset(x:direction*width*(fraction-1))
+                    .accessibilityAction(.escape) { reveal(false) }
+                }
+            }
+            .simultaneousGesture(DragGesture(minimumDistance:14).onChanged { gesture in
+                let dx = direction*gesture.translation.width
+                let edge = english ? gesture.startLocation.x : geometry.size.width-gesture.startLocation.x
+                guard !blocked, abs(dx)>abs(gesture.translation.height),drawer || edge<24 else { return }
+                drag = dx
+            }.onEnded { gesture in
+                guard drag != 0 else { return }
+                let travel = direction*gesture.predictedEndTranslation.width
+                reveal((drawer ? width : 0)+travel > width*0.47)
+            })
+        }
+        .onChange(of:audio.recording) { _,recording in Touch.tap(recording ? 0.84 : 0.45) }
+        .onChange(of:audio.live) { _,live in Touch.tap(live ? 0.84 : 0.45) }
+        .onChange(of:audio.selection) { _,_ in Touch.tap(0.3) }
+        .onChange(of:audio.takes) { old,new in
+            if new.count>old.count {
+                source = new.first
+                Touch.tap(0.8)
+                if page == 3 { page = 5 }
+            }
+        }
+    }
+
+    private var workspace: some View {
+        VStack(spacing:0) {
+            HStack {
+                Button { reveal(true) } label: {
+                    Image(systemName:"line.3.horizontal.decrease").frame(width:32,height:36)
+                }.accessibilityLabel(say("Tools"))
+                Spacer()
+                if page != 3 { Text("Resona").font(.headline) }
+                Spacer()
+                Button { go(1) } label: {
+                    Image(systemName:"waveform").frame(width:32,height:36)
+                }.accessibilityLabel(say("Voices"))
+            }.buttonStyle(.glass).padding(.horizontal,18).padding(.vertical,6).disabled(blocked)
+            Group {
+                switch page {
+                case 0: studio
+                case 1: library(true)
+                case 2: library(false)
+                case 3: home
+                case 5: conversion
+                case 6: speech
+                case 7: imageSpace
+                default: tools
+                }
+            }.frame(maxWidth:.infinity,maxHeight:.infinity)
+            if !composing && !blocked {
+                StudioDock(page:page,language:language,go:go).padding(.vertical,4)
+            }
+        }
+    }
+
+    private var home: some View {
+        VStack(spacing:12) {
+            Spacer()
+            Button {
+                if let name = audio.selectedProfile { editPortrait(name) } else { go(1) }
+            } label: {
+                VoiceDot(portrait:audio.selectedProfile.map { audio.portrait($0) } ?? Portrait(style:16),
+                         animated:!drawer, level:audio.levels.last ?? 0)
+                    .frame(width:composing ? 76 : 138,height:composing ? 76 : 138)
+            }.buttonStyle(CapturePress()).accessibilityLabel(say("Voices")).disabled(blocked)
+            Text(say("What will you create today?")).font(.title2.bold()).multilineTextAlignment(.center)
+            Text(say("Your voice, new possibilities.")).foregroundStyle(.secondary)
+            Spacer()
+            if audio.busy { progress }
+            if audio.recording { LevelRibbon(levels:audio.levels,live:false).frame(height:42) }
+            HStack(spacing:10) {
+                Menu {
+                    Button(say("Import audio")) { picker = .recording }
+                    Button(say("Reference voice")) { page = 1; picker = .reference }
+                    Button(say("Images")) { go(7) }
+                } label: { Image(systemName:"plus").font(.title2).frame(width:42,height:46) }.disabled(blocked)
+                if audio.recording {
+                    Text(clock).monospacedDigit()
+                    Spacer()
+                } else {
+                    TextField(say("Text to speech"),text:$draft).focused($composing)
+                        .submitLabel(.go).onSubmit(readDraft).disabled(blocked)
+                }
+                Button {
+                    if draft.isEmpty || audio.recording {
+                        narrator.stop()
+                        Task { await audio.record(reference:false) }
+                    } else { go(6) }
+                } label: {
+                    Image(systemName:audio.recording ? "stop.fill" : draft.isEmpty ? "mic" : "arrow.forward.circle.fill")
+                        .font(.title2).frame(width:42,height:46)
+                }.disabled(audio.busy).accessibilityLabel(say(audio.recording ? "Stop" : draft.isEmpty ? "Record" : "Text to speech"))
+            }.padding(5).glassEffect(.regular,in:Capsule()).padding(.vertical,6)
+        }.padding(.horizontal,16).contentShape(Rectangle())
+    }
+
+    private var speech: some View {
+        VStack(alignment:.leading,spacing:20) {
+            Text(say("Text to speech")).font(.largeTitle.bold())
+            TextEditor(text:$draft).scrollContentBackground(.hidden).padding(14)
+                .background(.primary.opacity(0.07),in:RoundedRectangle(cornerRadius:22))
+            HStack {
+                Button(say("Play"),action:readDraft).buttonStyle(.glassProminent).disabled(draft.isEmpty)
+                Button(say("Stop")) { narrator.stop() }.buttonStyle(.glass)
+                Spacer()
+                languageMenu
+            }
+        }.padding(20).onDisappear { narrator.stop() }
+    }
+
+    private var languageMenu:some View {
+        Picker(say("Language"),selection:$language) {
+            ForEach(Language.allCases,id:\.self) { lang in Text(lang.name).tag(lang) }
+        }
+    }
+
+    private func tool(_ title:String,_ symbol:String, action:@escaping ()->Void) -> some View {
+        Button(action:action) {
+            HStack(spacing:14) {
+                Image(systemName:symbol).frame(width:36,height:36)
+                    .background(.primary.opacity(0.065),in:RoundedRectangle(cornerRadius:11))
+                Text(title).font(.body.weight(.semibold)).multilineTextAlignment(.leading)
+                Spacer()
+                Image(systemName:"chevron.forward").font(.footnote).foregroundStyle(.secondary)
+            }.padding(15).contentShape(Rectangle())
+        }.buttonStyle(CapturePress())
+    }
+    private var tools: some View {
+        ScrollView {
+            VStack(alignment:.leading,spacing:18) {
+                Text(say("Tools")).font(.largeTitle.bold())
+                VStack(spacing:0) {
+                    ForEach(ToolItem.all.dropFirst()) { item in
+                        tool(say(item.title),item.symbol) { go(item.id) }
+                        Divider().padding(.leading,62)
+                    }
+                    tool(say("Settings"),"gearshape",action:configure)
+                }.background(.primary.opacity(0.085),in:RoundedRectangle(cornerRadius:24))
+            }.padding(20)
+        }
+    }
+    private var imageSpace: some View {
+        VStack(spacing:20) {
+            Image(systemName:"photo.on.rectangle.angled").font(.system(size:55))
+            Text(say("Local image generation")).font(.title.bold())
+            Text(say("Image model not included. Customize a Dot or use a photo in Voices.")).foregroundStyle(.secondary)
+            Button(say("Voices")) { go(1) }.buttonStyle(.glass)
+        }.padding(28).multilineTextAlignment(.center)
+    }
+
+    private var selectedTake:URL? {
+        if let source, audio.takes.contains(source) { return source }
+        return audio.takes.first
+    }
+    private var conversion: some View {
+        ScrollView {
+            VStack(alignment:.leading,spacing:16) {
+                Text(say("Voice conversion")).font(.largeTitle.bold())
+                Text(say("Source audio")).font(.subheadline).foregroundStyle(.secondary)
+                VStack(alignment:.leading,spacing:8) {
+                    if let url = selectedTake {
+                        Menu {
+                            ForEach(audio.takes,id:\.self) { file in
+                                Button(audio.names[file.lastPathComponent] ?? file.lastPathComponent) { source = file }
+                            }
+                        } label: {
+                            Label(audio.names[url.lastPathComponent] ?? url.lastPathComponent, systemImage:"chevron.down")
+                                .lineLimit(1).font(.subheadline)
+                        }.padding(.horizontal,16).padding(.top,16)
+                        HStack {
+                            Button { audio.play(url) } label: {
+                                Image(systemName:audio.active == url && !audio.paused ? "pause.fill" : "play.fill")
+                                    .frame(width:40,height:44)
+                            }.accessibilityLabel(say("Play"))
+                            if let info = audio.info[url] {
+                                ClipWave(bars:info.bars,played:audio.position,active:audio.active == url,accent:accent).frame(height:44)
+                                Text(String(format:"%.1fs",info.duration)).font(.caption.monospacedDigit())
+                            }
+                        }.padding(.horizontal,12)
+                    }
+                    tool(say("Import audio"),"plus") { picker = .recording }
+                }.background(.primary.opacity(0.085),in:RoundedRectangle(cornerRadius:22)).disabled(blocked)
+                Text(say("Reference voice")).font(.subheadline).foregroundStyle(.secondary)
+                VStack(spacing:0) {
+                    tool(audio.selection.isEmpty ? say("Choose a reference") : target,"waveform") { go(1) }
+                    Divider().padding(.leading,62)
+                    tool(say("Models and processing"),"cpu",action:configure)
+                }.background(.primary.opacity(0.085),in:RoundedRectangle(cornerRadius:22)).disabled(blocked)
+                Text(say("Use only voices you have permission to use.")).font(.footnote).foregroundStyle(.secondary)
+                progress
+                Button {
+                    if !audio.installed { configure() }
+                    else if let take = selectedTake {
+                        Touch.tap(0.78)
+                        page = 2
+                        audio.run(mode:requested(false),take:take,k:k)
+                    }
+                } label: {
+                    Text(say(audio.installed ? "Convert" : "Install models")).font(.headline)
+                        .frame(maxWidth:.infinity,minHeight:52)
+                        .foregroundStyle(dark ? Color.black : Color.white)
+                        .background(dark ? Color.white : Color.black,in:Capsule())
+                }.buttonStyle(CapturePress()).disabled(blocked || (audio.installed && (audio.selection.isEmpty || selectedTake == nil)))
+            }.padding(20)
+        }
     }
 
     private var previewObservers: some View {
@@ -114,7 +375,7 @@ struct ContentView: View {
             audio.memoryPressure()
         }
         .onChange(of: phase) { _, state in
-            if state == .background { audio.stop(); audio.cancel(); audio.releaseCache() }
+            if state == .background { narrator.stop(); audio.stop(); audio.cancel(); audio.releaseCache() }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main)) { _ in audio.stop() }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: DispatchQueue.main)) { n in
@@ -218,9 +479,31 @@ struct ContentView: View {
 
     var body: some View {
         confirmationPresentations
+        #if targetEnvironment(simulator)
+        .task {
+            if CommandLine.arguments.contains("-RecordPreview") {
+                do {
+                    try await Task.sleep(for:.seconds(2))
+                    reveal(true)
+                    try await Task.sleep(for:.seconds(2))
+                    go(5)
+                    try await Task.sleep(for:.seconds(2))
+                    go(4)
+                    try await Task.sleep(for:.seconds(2))
+                    reveal(true)
+                    try await Task.sleep(for:.seconds(1))
+                    configure()
+                    try await Task.sleep(for:.seconds(2))
+                    settings = false
+                    go(3)
+                } catch {}
+            }
+        }
+        #endif
         .preferredColorScheme(appearance == "system" ? nil : appearance == "dark" ? .dark : .light)
         .environment(\.layoutDirection, english ? .leftToRight : .rightToLeft)
         .tint(accent)
+        .environment(\.locale,Locale(identifier:language.rawValue))
     }
 
     private func saveName() {
@@ -231,7 +514,7 @@ struct ContentView: View {
 
     private func editPortrait(_ key: String?) {
         if let key { audio.choose(key) }
-        let fallback = Portrait(style:Portrait.characterCount + audio.profiles.count % VoiceGlyph.names.count)
+        let fallback = Portrait(style:16 + audio.profiles.count % 6)
         portraitDraft = PortraitDraft(name:key,portrait:key.map { audio.portrait($0) } ?? fallback)
     }
 
@@ -244,13 +527,19 @@ struct ContentView: View {
                 }
                 .environment(\.layoutDirection,.leftToRight)
                 .frame(maxWidth:.infinity).listRowBackground(Color.clear)
-                Section(tr("المظهر واللغة","Appearance and language")) {
+                Section(say("Appearance")) {
                     Picker(tr("المظهر","Appearance"), selection:$appearance) {
                         Text(tr("النظام","System")).tag("system")
                         Text(tr("فاتح","Light")).tag("light")
                         Text(tr("داكن","Dark")).tag("dark")
                     }.pickerStyle(.segmented)
-                    Toggle("English",isOn:$english)
+                    languageMenu
+                    Toggle(say("Haptics"),isOn:$haptics)
+                    Button(say("Replay intro")) {
+                        audio.stop()
+                        settings = false
+                        welcomed = false
+                    }.disabled(blocked)
                 }
                 Section {
                     NavigationLink {
@@ -407,7 +696,7 @@ struct ContentView: View {
             }
         }
     }
-    private var backdrop: some View { StudioBackdrop(live:liveMode && page == 0) }
+    private var backdrop: some View { Color(uiColor:.systemBackground) }
 
     private var liveQuality: some View {
         Picker(tr("جودة البث","Live quality"),selection:Binding<Int>(
@@ -513,7 +802,7 @@ struct ContentView: View {
     private var studio: some View {
         ScrollView {
             VStack(spacing:audio.selectedProfile == nil ? 18 : 11) {
-                StudioHeader(title:"Resona",symbol:"waveform",english:english,blocked:blocked) { settings = true }
+                Text(say("Studio")).font(.largeTitle.bold()).frame(maxWidth:.infinity,alignment:.leading)
                 if xvcPicker.waiting {
                     ProgressView(tr("بانتظار نسخة ZIP من «الملفات»…","Waiting for the ZIP copy from Files…"))
                     Text(tr("قد يستغرق نسخ الأجزاء الكبيرة بعض الوقت. إذا لم يصل الملف، ألغِ الانتظار واختر جزءًا واحدًا من «على الـ iPhone الخاص بي».",
@@ -792,8 +1081,7 @@ struct ContentView: View {
         let files = reference ? audio.references : audio.takes
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
-                StudioHeader(title:reference ? tr("الأصوات","Voices") : tr("التسجيلات","Recordings"),
-                             symbol:reference ? "person.wave.2" : "waveform",english:english,blocked:blocked) { settings = true }
+                Text(say(reference ? "Voices" : "Recordings")).font(.largeTitle.bold())
                 HStack {
                     if reference {
                         Button { Task { await audio.record(reference: true) } } label: {

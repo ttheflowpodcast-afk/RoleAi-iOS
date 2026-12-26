@@ -1,0 +1,66 @@
+import SwiftUI
+
+enum Language: String, CaseIterable {
+    case en, ar, fr, zh, es, pt, de, ja
+    static var system: Self {
+        let code = Locale.preferredLanguages.first?.prefix(2) ?? "en"
+        return Self(rawValue:String(code)) ?? .en
+    }
+    var arabic: Bool { self == .ar }
+    var name: String { ["English","العربية","Français","简体中文","Español","Português","Deutsch","日本語"][column] }
+    var column: Int { Self.allCases.firstIndex(of:self) ?? 0 }
+    func text(_ key:String) -> String { Self.rows[key]?[column] ?? key }
+
+    static let rows: [String:[String]] = {
+        let table = """
+Home|الرئيسية|Accueil|主页|Inicio|Início|Start|ホーム
+What will you create today?|ماذا تريد أن تصنع اليوم؟|Que créer aujourd’hui ?|今天想创作什么？|¿Qué vas a crear hoy?|O que vai criar hoje?|Was möchtest du gestalten?|今日は何を作りますか？
+Your voice, new possibilities.|صوتك، بإمكانات جديدة.|Votre voix, de nouvelles possibilités.|你的声音，更多可能。|Tu voz, nuevas posibilidades.|Sua voz, novas possibilidades.|Deine Stimme, neue Möglichkeiten.|声に、新しい可能性を。
+Skip|تخطّي|Passer|跳过|Omitir|Pular|Überspringen|スキップ
+Get started|ابدأ الآن|Commencer|开始|Empezar|Começar|Los geht’s|はじめる
+Voice conversion|تحويل الصوت|Conversion vocale|声音转换|Conversión de voz|Conversão de voz|Stimme umwandeln|声の変換
+Convert|تحويل الصوت|Convertir|转换|Convertir|Converter|Umwandeln|変換
+Source audio|الصوت الأصلي|Audio source|原始音频|Audio original|Áudio original|Quellaudio|元の音声
+Reference voice|الصوت المرجعي|Voix de référence|参考声音|Voz de referencia|Voz de referência|Referenzstimme|参照音声
+Choose a reference|اختر صوتًا مرجعيًا|Choisir une voix|选择参考声音|Elegir voz|Escolher voz|Stimme wählen|声を選択
+Use only voices you have permission to use.|استخدم فقط الأصوات التي تملك إذن استخدامها.|Utilisez uniquement des voix autorisées.|请仅使用已获授权的声音。|Usa solo voces autorizadas.|Use somente vozes autorizadas.|Nur autorisierte Stimmen verwenden.|許可された声のみ使用してください。
+Voices|الأصوات|Voix|声音|Voces|Vozes|Stimmen|声
+Recordings|التسجيلات|Enregistrements|录音|Grabaciones|Gravações|Aufnahmen|録音
+Tools|الأدوات|Outils|工具|Herramientas|Ferramentas|Werkzeuge|ツール
+Studio|الاستوديو|Studio|工作室|Estudio|Estúdio|Studio|スタジオ
+Record|تسجيل|Enregistrer|录制|Grabar|Gravar|Aufnehmen|録音
+Live|مباشر|Direct|实时|En vivo|Ao vivo|Live|ライブ
+Import audio|استيراد ملف صوتي|Importer un son|导入音频|Importar audio|Importar áudio|Audio importieren|音声を読み込む
+Import|استيراد|Importer|导入|Importar|Importar|Importieren|読み込む
+Recent projects|المشاريع الأخيرة|Projets récents|最近项目|Proyectos recientes|Projetos recentes|Letzte Projekte|最近のプロジェクト
+Settings|الإعدادات|Réglages|设置|Ajustes|Configurações|Einstellungen|設定
+Language|اللغة|Langue|语言|Idioma|Idioma|Sprache|言語
+Appearance|المظهر|Apparence|外观|Aspecto|Aparência|Darstellung|外観
+Dark|داكن|Sombre|深色|Oscuro|Escuro|Dunkel|ダーク
+Light|فاتح|Clair|浅色|Claro|Claro|Hell|ライト
+System|النظام|Système|系统|Sistema|Sistema|System|システム
+New|جديد|Nouveau|新建|Nuevo|Novo|Neu|新規
+Done|تم|Terminé|完成|Listo|Pronto|Fertig|完了
+Search|بحث|Rechercher|搜索|Buscar|Buscar|Suche|検索
+Models and processing|النماذج والمعالجة|Modèles et traitement|模型和处理|Modelos y procesamiento|Modelos e processamento|Modelle und Verarbeitung|モデルと処理
+Haptics|الاستجابة اللمسية|Retour haptique|触感反馈|Respuesta háptica|Resposta tátil|Haptik|触覚
+Images|الصور|Images|图像|Imágenes|Imagens|Bilder|画像
+Local image generation|توليد الصور محليًا|Création locale d’images|本地图像生成|Imágenes locales|Imagens locais|Lokale Bilderstellung|端末内画像生成
+Image model not included. Customize a Dot or use a photo in Voices.|نموذج الصور غير مضمّن حاليًا. خصّص Dot أو اختر صورة من الأصوات.|Modèle absent. Personnalisez un Dot ou ajoutez une photo dans Voix.|未包含图像模型。请在声音中自定义 Dot 或添加照片。|Sin modelo. Personaliza un Dot o añade una foto en Voces.|Sem modelo. Edite um Dot ou adicione uma foto em Vozes.|Kein Bildmodell. Unter Stimmen kannst du einen Dot oder ein Foto wählen.|画像モデルは未搭載です。声の画面で Dot や写真を選べます。
+Text to speech|النص إلى صوت|Synthèse vocale|文本转语音|Texto a voz|Texto para fala|Sprachausgabe|読み上げ
+Play|تشغيل|Lire|播放|Reproducir|Reproduzir|Abspielen|再生
+Stop|إيقاف|Arrêter|停止|Detener|Parar|Stopp|停止
+Voice icons|أيقونات الصوت|Icônes vocales|声音图标|Iconos de voz|Ícones de voz|Sprachsymbole|声のアイコン
+Voice name|اسم الشخصية|Nom de la voix|声音名称|Nombre de voz|Nome da voz|Stimmname|声の名前
+Install models|تثبيت النماذج|Installer les modèles|安装模型|Instalar modelos|Instalar modelos|Modelle installieren|モデルをインストール
+Create voice|إنشاء صوت|Créer une voix|创建声音|Crear voz|Criar voz|Stimme erstellen|声を作成
+Replay intro|إعادة المقدمة|Revoir l’intro|重新播放开场|Repetir intro|Rever introdução|Intro wiederholen|イントロを再生
+"""
+        var result = [String:[String]]()
+        for line in table.split(separator:"\n") {
+            let parts = line.split(separator:"|").map(String.init)
+            if parts.count == allCases.count { result[parts[0]] = parts }
+        }
+        return result
+    }()
+}

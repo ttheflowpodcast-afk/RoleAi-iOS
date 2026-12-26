@@ -5,7 +5,7 @@ struct Portrait: Codable, Equatable, Sendable {
     var style: Int
     var photo: UUID?
     static let characterCount = 10
-    static let count = characterCount + 6
+    static let count = characterCount + 12
 
     static func preset(_ key: String) -> Self {
         let index = key.utf8.reduce(0) { ($0 * 31 + Int($1)) % characterCount }
