@@ -28,6 +28,9 @@ jobs:
             sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
           fi
           xcodebuild -version
+          if ! xcrun -sdk iphoneos metal -v; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
           xcodebuild -list -project Resona.xcodeproj
       - name: Test and cross-compile Rust reference scoring
         run: bash Scripts/rust.sh
@@ -46,6 +49,7 @@ jobs:
           test -x "$app/Resona"
           lipo "$app/Resona" -verify_arch arm64
           test -s "$app/Assets.car"
+          test -s "$app/default.metallib"
           test -s "$app/Jade.png"
           test -s "$app/Specimens.png"
           plutil -lint "$app/Info.plist"

@@ -1,11 +1,10 @@
-## Resona · Adaptive appearance
+## Resona · Fluid navigation
 
-Install **Resona-unsigned.ipa** with SideStore using your current signing identity. Requires iOS 26 or later. No model downloads or configuration changes are required for this update.
+Install **Resona-unsigned.ipa** with SideStore using your current signing identity. Requires iOS 26 or later. Your existing model packs and account settings are unchanged.
 
-- The intro follows your device, including the animated lens, typography and buttons. Existing sessions stay signed in.
-- Choose **Settings → Customize Resona → System** to follow iOS throughout the studio. The open sheet and the screen behind it now share the same appearance.
-- Tap a tab or slide the Liquid Glass selector. Release over a tab to open it. Arabic navigation follows the right-to-left layout. Reduce Motion and Reduce Transparency are supported.
-- Transitions fade between workspaces. The tools grid and the side drawer no longer include search. Long-press actions remain available.
-- Google sign-in uses the official light and dark iOS artwork. [Account privacy](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/GOOGLE.md)
+- Tap or slide between Home, your pinned tool and Tools. Reverse a swipe or catch a moving selection without waiting for it to finish.
+- A quiet capsule marks the active tab. Touch lifts the glass, with a small optical shift along its moving edge. Icons stay sharp and still at rest.
+- Drag outside the bar to cancel. Only releasing a selection changes the workspace. Haptics follow the app preference.
+- Includes right-to-left positioning, accessible tab actions, Reduce Motion and Reduce Transparency support.
 
 [Source](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/tree/resona) · [Optional model packs](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/MODELS.md)

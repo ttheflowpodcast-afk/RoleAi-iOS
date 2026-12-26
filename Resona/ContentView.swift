@@ -262,7 +262,7 @@ struct ContentView: View {
             }
             .animation(reduceMotion ? nil : .easeInOut(duration:0.18),value:page)
             if !composing && !blocked {
-                StudioDock(page:page,language:language,go:go).padding(.vertical,4)
+                StudioDock(page:page,language:language,go:go).padding(.vertical,2)
             }
         }
     }

@@ -36,7 +36,7 @@ cd Resona
 open Resona.xcodeproj
 ```
 
-Use Xcode 26 or later and select your signing team. A local build uses the Swift version of reference screening. The GitHub device workflow runs the Rust tests, cross-compiles the scoring function, links the static library, builds the Release target and checks the unsigned ARM64 payload. Both implementations use the same thresholds. The simulator demonstration is enabled only in simulator builds with the RecordPreview argument.
+Use Xcode 26 or later with the Metal Toolchain component and select your signing team. A local build uses the Swift version of reference screening. The GitHub device workflow runs the Rust tests, cross-compiles the scoring function, links the static library, builds the Release target and checks the unsigned ARM64 payload. Both implementations use the same thresholds. The simulator demonstration is enabled only in simulator builds with the RecordPreview argument.
 
 Portable checks use Bash and Swift 6.1 or newer.
 
