@@ -1,8 +1,8 @@
 import Foundation
 
 enum ModelSafety {
-    static let stage = URL.applicationSupportDirectory.appendingPathComponent("RoleAiModelStaging",isDirectory:true)
-    private static let checkpoint = URL.applicationSupportDirectory.appendingPathComponent("RoleAiLastStep.txt")
+    static let stage = URL.applicationSupportDirectory.appendingPathComponent("ResonaModelStaging",isDirectory:true)
+    private static let checkpoint = URL.applicationSupportDirectory.appendingPathComponent("ResonaLastStep.txt")
 
     // A process termination cannot be caught in Swift. Persist only the
     // operation name, never file names, voice data or prediction inputs.

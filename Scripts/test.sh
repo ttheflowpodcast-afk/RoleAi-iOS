@@ -6,10 +6,10 @@ trap 'rm -rf "$tmp"' EXIT
 run_test() {
     local test="$1"
     shift
-    for part in "$@"; do cat "RoleAi/$part.swift"; echo; done > "$tmp/$test.swift"
+    for part in "$@"; do cat "Resona/$part.swift"; echo; done > "$tmp/$test.swift"
     if [[ "$test" == XVCTests ]]; then
-        sed '/^extension XVCUpgrade/,$d' RoleAi/XVCUpgrade.swift >> "$tmp/$test.swift"
-        sed -n '/^enum XVCReferenceRank/,$p' RoleAi/XVCAddon.swift >> "$tmp/$test.swift"
+        sed '/^extension XVCUpgrade/,$d' Resona/XVCUpgrade.swift >> "$tmp/$test.swift"
+        sed -n '/^enum XVCReferenceRank/,$p' Resona/XVCAddon.swift >> "$tmp/$test.swift"
     fi
     cat "Tests/$test.swift" >> "$tmp/$test.swift"
     swift -swift-version 6 -strict-concurrency=complete -warnings-as-errors "$tmp/$test.swift"

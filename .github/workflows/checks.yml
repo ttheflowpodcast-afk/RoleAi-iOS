@@ -8,5 +8,5 @@ jobs:
     container: swift:6.1
     steps:
       - uses: actions/checkout@v4
-      - run: swiftc -frontend -parse -swift-version 6 RoleAi/*.swift
+      - run: swiftc -frontend -parse -swift-version 6 Resona/*.swift
       - run: bash Scripts/test.sh

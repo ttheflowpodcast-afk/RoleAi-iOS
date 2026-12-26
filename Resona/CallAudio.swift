@@ -24,15 +24,24 @@ enum CallClips {
 final class CallPlayback: ObservableObject {
     private let session = AVAudioSession.sharedInstance()
     private var player: AVAudioPlayer?
+    private let permissionJournal = CallPermissionJournal.installed()
+    @Published private(set) var interruptedRequest = CallPermissionJournal.installed().hasUnfinishedRequest
     @Published private(set) var permission = AVAudioApplication.shared.microphoneInjectionPermission
     @Published private(set) var available = AVAudioSession.sharedInstance().isMicrophoneInjectionAvailable
+    @Published private(set) var requesting = false
     @Published private(set) var playing = false
     @Published private(set) var progress = 0.0
     @Published var failure: String?
 
     func refresh() {
+        // Do not query the permission subsystem again while its UI is pending.
+        guard !requesting, UIApplication.shared.applicationState == .active else { return }
         permission = AVAudioApplication.shared.microphoneInjectionPermission
         available = session.isMicrophoneInjectionAvailable
+        if interruptedRequest && (permission == .granted || permission == .denied) {
+            permissionJournal.finish()
+            interruptedRequest = false
+        }
         guard let player else { return }
         guard available, permission == .granted, player.isPlaying else {
             stop()
@@ -41,14 +50,63 @@ final class CallPlayback: ObservableObject {
         progress = player.currentTime / max(0.001, player.duration)
     }
 
-    func request() async {
-        if permission == .undetermined {
-            _ = await AVAudioApplication.requestMicrophoneInjectionPermission()
-        } else {
-            do { try await AccessibilitySettings.openSettings(for: .allowAppsToAddAudioToCalls) }
-            catch { failure = error.localizedDescription }
-        }
+    func request(english: Bool, explicitRetry: Bool = false) async {
         refresh()
+        let decision = CallPermissionPreflight.decide(
+            isActive: UIApplication.shared.applicationState == .active,
+            isRequesting: requesting,
+            isGranted: permission == .granted,
+            isUndetermined: permission == .undetermined,
+            purpose: Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneInjectionUsageDescription") as? String,
+            previousRequestInterrupted: interruptedRequest,
+            explicitRetry: explicitRetry
+        )
+        switch decision {
+        case .ignore:
+            return
+        case .inactive:
+            failure = english ? "Return to Resona and try again." : "ارجع إلى Resona ثم أعد المحاولة."
+        case .missingPurpose:
+            // TCC terminates the process if this description is missing. A
+            // sideloading tool may change the actual installed Info.plist.
+            failure = english
+                ? "This installed build is missing the call audio permission description. Reinstall an intact IPA; do not request access until then."
+                : "تفتقد هذه النسخة المثبتة وصف إذن الصوت في المكالمات. أعد تثبيت IPA سليمًا قبل طلب الإذن."
+        case .openSettings:
+            await openSettings(english: english)
+        case .interrupted:
+            await openSettings(english: english)
+        case .request:
+            // Record an unfinished request before calling iOS. If it terminates
+            // the process, the next launch offers the system settings instead
+            // of repeating the same call automatically.
+            do { try permissionJournal.begin() }
+            catch {
+                failure = english ? "Unable to prepare a safe permission request. Use system settings instead." : "تعذّر تجهيز طلب إذن آمن. استخدم إعدادات النظام بدلًا منه."
+                return
+            }
+            requesting = true
+            failure = nil
+            defer { requesting = false; refresh() }
+            // Use the native async API shown in Apple's sample rather than a
+            // custom continuation/callback across queues.
+            permission = await AVAudioApplication.requestMicrophoneInjectionPermission()
+            permissionJournal.finish()
+            interruptedRequest = false
+        }
+    }
+
+    func openSettings(english: Bool) async {
+        guard !requesting, UIApplication.shared.applicationState == .active else { return }
+        requesting = true
+        failure = nil
+        defer { requesting = false; refresh() }
+        do { try await AccessibilitySettings.openSettings(for: .allowAppsToAddAudioToCalls) }
+        catch {
+            failure = english
+                ? "Open Settings → Accessibility → Audio & Visual → Add Audio in Calls manually."
+                : "افتح الإعدادات ← تسهيلات الاستخدام ← الصوت والمرئيات ← إضافة الصوت في المكالمات يدويًا."
+        }
     }
 
     func play(_ url: URL, english: Bool) {
@@ -93,6 +151,7 @@ struct CallAudioView: View {
     @State private var selection: URL?
     @State private var confirm = false
     @State private var consent = false
+    @State private var confirmPermissionRetry = false
     private let timer = Timer.publish(every: 0.15, on: .main, in: .common).autoconnect()
 
     private func tr(_ ar: String, _ en: String) -> String { english ? en : ar }
@@ -110,7 +169,8 @@ struct CallAudioView: View {
         case .granted: return tr("مسموح", "Allowed")
         case .denied: return tr("الإذن مرفوض", "Access denied")
         case .serviceDisabled: return tr("الخدمة متوقفة", "Service off")
-        default: return tr("يتطلب إذنًا", "Permission needed")
+        case .undetermined: return tr("يتطلب إذنًا", "Permission needed")
+        @unknown default: return tr("غير متاح", "Unavailable")
         }
     }
 
@@ -119,9 +179,26 @@ struct CallAudioView: View {
             Section {
                 LabeledContent(tr("إذن النظام", "System permission"), value: access)
                 if call.permission != .granted {
-                    Button(call.permission == .undetermined ? tr("طلب الإذن", "Request access") :
-                           tr("فتح إعدادات المكالمات", "Open call audio settings")) {
-                        Task { await call.request() }
+                    // Settings is the safe first choice for a device whose
+                    // permission prompt may have been interrupted or crashed.
+                    Button(tr("فتح إعدادات إذن المكالمات", "Open call permission settings")) {
+                        Task { await call.openSettings(english: english) }
+                    }.disabled(call.requesting)
+                    if call.permission == .undetermined {
+                        if call.interruptedRequest {
+                            Text(tr("لم يكتمل طلب الإذن السابق. تحقق من إعدادات النظام أولًا.", "The previous permission request did not complete. Check system settings first."))
+                                .font(.footnote).foregroundStyle(.secondary)
+                            Button(tr("إعادة محاولة طلب الإذن", "Retry permission request")) {
+                                confirmPermissionRetry = true
+                            }.disabled(call.requesting)
+                        } else {
+                            Button(tr("طلب الإذن من iOS", "Request iOS permission")) {
+                                Task { await call.request(english: english) }
+                            }.disabled(call.requesting)
+                        }
+                    }
+                    if call.requesting {
+                        ProgressView(tr("جارٍ التحقق من الإذن", "Checking permission"))
                     }
                 }
                 Label(call.available ? tr("مكالمة مدعومة", "Compatible call") :
@@ -179,6 +256,14 @@ struct CallAudioView: View {
                     call.play(selection, english: english)
                 }
             }
+        }
+        .alert(tr("إعادة محاولة الإذن؟", "Retry permission?"), isPresented: $confirmPermissionRetry) {
+            Button(tr("إعادة المحاولة", "Retry")) {
+                Task { await call.request(english: english, explicitRetry: true) }
+            }
+            Button(tr("إلغاء", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(tr("قد ينهي iOS التطبيق مرة أخرى إذا كانت المشكلة في النظام أو التوقيع. يمكنك استخدام إعدادات النظام بدلًا من ذلك.", "iOS may close the app again if the issue is in the system or signing. You can use system settings instead."))
         }
         .onAppear { audio.stop(); call.refresh() }
         .onReceive(timer) { _ in if call.playing { call.refresh() } }

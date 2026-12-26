@@ -5,7 +5,7 @@ import re
 import zipfile
 from pathlib import Path
 
-SOURCE = Path(__file__).resolve().parents[1] / "RoleAi"
+SOURCE = Path(__file__).resolve().parents[1] / "Resona"
 
 
 def read(name):

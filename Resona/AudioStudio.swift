@@ -145,7 +145,7 @@ final class AudioStudio: ObservableObject {
     private var player: AVAudioPlayer?
     private let session = AVAudioSession.sharedInstance()
     private let fm = FileManager.default
-    private var folder: URL { fm.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("RoleAiAudio") }
+    private var folder: URL { fm.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("ResonaAudio") }
 
     init() {
         if let previous = ModelSafety.recover() {

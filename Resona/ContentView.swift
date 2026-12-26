@@ -513,7 +513,7 @@ struct ContentView: View {
     private var studio: some View {
         ScrollView {
             VStack(spacing:audio.selectedProfile == nil ? 18 : 11) {
-                StudioHeader(title:"RoleAi",symbol:"waveform",english:english,blocked:blocked) { settings = true }
+                StudioHeader(title:"Resona",symbol:"waveform",english:english,blocked:blocked) { settings = true }
                 if xvcPicker.waiting {
                     ProgressView(tr("بانتظار نسخة ZIP من «الملفات»…","Waiting for the ZIP copy from Files…"))
                     Text(tr("قد يستغرق نسخ الأجزاء الكبيرة بعض الوقت. إذا لم يصل الملف، ألغِ الانتظار واختر جزءًا واحدًا من «على الـ iPhone الخاص بي».",

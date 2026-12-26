@@ -32,7 +32,7 @@
         };
         CCB410000000000000000004 = {
             isa = PBXFileSystemSynchronizedRootGroup;
-            path = RoleAi;
+            path = Resona;
             sourceTree = "<group>";
         };
         CCB410000000000000000005 = {
@@ -42,13 +42,13 @@
             buildRules = ();
             dependencies = ();
             fileSystemSynchronizedGroups = (CCB410000000000000000004,);
-            name = RoleAi;
+            name = Resona;
             packageProductDependencies = ();
-            productName = RoleAi;
+            productName = Resona;
             productReference = CCB410000000000000000006;
             productType = "com.apple.product-type.application";
         };
-        CCB410000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RoleAi.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        CCB410000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Resona.app; sourceTree = BUILT_PRODUCTS_DIR; };
         CCB410000000000000000007 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Assets.xcassets; sourceTree = "<group>"; };
         CCB410000000000000000008 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Resources/Info.plist; sourceTree = "<group>"; };
         CCB410000000000000000009 = {isa = PBXBuildFile; fileRef = CCB410000000000000000007; };
@@ -88,7 +88,7 @@
         };
         CCB410000000000000000014 = {isa = XCBuildConfiguration; baseConfigurationReference = CCB410000000000000000016; buildSettings = {}; name = Debug; };
         CCB410000000000000000015 = {isa = XCBuildConfiguration; baseConfigurationReference = CCB410000000000000000016; buildSettings = {}; name = Release; };
-        CCB410000000000000000016 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Resources/RoleAi.xcconfig; sourceTree = SOURCE_ROOT; };
+        CCB410000000000000000016 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Resources/Resona.xcconfig; sourceTree = SOURCE_ROOT; };
     };
     rootObject = CCB410000000000000000001;
 }

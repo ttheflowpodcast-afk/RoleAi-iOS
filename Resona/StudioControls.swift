@@ -129,7 +129,7 @@ struct OperationPanel: View {
             Text(message).font(.callout.monospacedDigit()).multilineTextAlignment(.center)
                 .textSelection(.enabled)
             if installing {
-                Text(english ? "Keep RoleAi open. Compilation can take time. No audio runs during installation." : "أبقِ التطبيق مفتوحًا. قد يستغرق تجهيز كل نموذج بعض الوقت. لا يُشغَّل الصوت أثناء التثبيت.")
+                Text(english ? "Keep Resona open. Compilation can take time. No audio runs during installation." : "أبقِ التطبيق مفتوحًا. قد يستغرق تجهيز كل نموذج بعض الوقت. لا يُشغَّل الصوت أثناء التثبيت.")
                     .multilineTextAlignment(.center).font(.footnote).foregroundStyle(.secondary)
             }
             if cancellable {

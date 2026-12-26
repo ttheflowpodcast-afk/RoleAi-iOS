@@ -12,8 +12,8 @@ on:
         default: false
         description: Publish a verified unsigned IPA as a prerelease
   push:
-    branches: [main, 'fix/roleai-ipa']
-    paths: ['RoleAi/**', 'Resources/**', 'RoleAi.xcodeproj/**', '.github/workflows/ios.yml']
+    branches: [resona]
+    paths: ['Resona/**', 'Resources/**', 'Resona.xcodeproj/**', '.github/workflows/ios.yml']
 permissions:
   contents: read
 jobs:
@@ -21,61 +21,64 @@ jobs:
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Select Xcode 26
         run: |
           if test -d /Applications/Xcode_26.3.app; then
             sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
           fi
           xcodebuild -version
-          xcodebuild -list -project RoleAi.xcodeproj
+          xcodebuild -list -project Resona.xcodeproj
+      - name: Test and cross-compile Rust reference scoring
+        run: bash Scripts/rust.sh
       - name: Compile Swift and link the iPhone executable
         run: |
           set -o pipefail
-          xcodebuild -project RoleAi.xcodeproj -scheme RoleAi -configuration Release \
+          xcodebuild -project Resona.xcodeproj -scheme Resona -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee "$RUNNER_TEMP/build.log"
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS=RESONA_RUST SWIFT_OBJC_BRIDGING_HEADER=DSP/Window.h \
+            OTHER_LDFLAGS="$RUNNER_TEMP/libresona.a" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee "$RUNNER_TEMP/build.log"
       - name: Package and verify the unsigned IPA
         run: |
           mkdir Payload
-          ditto build/Build/Products/Release-iphoneos/RoleAi.app Payload/RoleAi.app
-          app=Payload/RoleAi.app
-          test -x "$app/RoleAi"
-          lipo "$app/RoleAi" -verify_arch arm64
+          ditto build/Build/Products/Release-iphoneos/Resona.app Payload/Resona.app
+          app=Payload/Resona.app
+          test -x "$app/Resona"
+          lipo "$app/Resona" -verify_arch arm64
           test -s "$app/Assets.car"
           plutil -lint "$app/Info.plist"
           for key in NSMicrophoneUsageDescription NSMicrophoneInjectionUsageDescription CFBundleIcons; do
             plutil -extract "$key" xml1 -o - "$app/Info.plist"
           done
-          ditto -c -k --keepParent --norsrc Payload RoleAi-unsigned.ipa
-          unzip -tq RoleAi-unsigned.ipa
-          shasum -a 256 RoleAi-unsigned.ipa > SHA256SUMS
+          ditto -c -k --keepParent --norsrc Payload Resona-unsigned.ipa
+          unzip -tq Resona-unsigned.ipa
+          shasum -a 256 Resona-unsigned.ipa > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: RoleAi-iPhone
+          name: Resona-iPhone
           path: |
-            RoleAi-unsigned.ipa
+            Resona-unsigned.ipa
             SHA256SUMS
           if-no-files-found: error
   release:
-    if: inputs.publish && github.ref == 'refs/heads/main'
+    if: inputs.publish && github.ref == 'refs/heads/resona'
     runs-on: ubuntu-latest
     needs: device
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: RoleAi-iPhone
+          name: Resona-iPhone
       - name: Publish the verified device build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS
-          unzip -tq RoleAi-unsigned.ipa
-          tag="v$(awk '/^MARKETING_VERSION = /{print $3}' Resources/RoleAi.xcconfig)-beta.${GITHUB_RUN_NUMBER}"
-          gh release create "$tag" RoleAi-unsigned.ipa SHA256SUMS --prerelease \
-            --target "$GITHUB_SHA" --title "RoleAi for iPhone · $tag" --notes-file .github/release-ios.md
+          unzip -tq Resona-unsigned.ipa
+          tag="resona-v$(awk '/^MARKETING_VERSION = /{print $3}' Resources/Resona.xcconfig)-beta.${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" Resona-unsigned.ipa SHA256SUMS --prerelease \
+            --target "$GITHUB_SHA" --title "Resona for iPhone · $tag" --notes-file .github/release-ios.md

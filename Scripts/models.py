@@ -21,12 +21,12 @@ if out.is_relative_to(ROOT) or out.exists():
     parser.error("choose a new directory outside the checkout")
 if not args.check:
     out.mkdir(parents=True)
-    shutil.copytree(ROOT / "RoleAi", out / "RoleAi")
+    shutil.copytree(ROOT / "Resona", out / "Resona")
     shutil.copytree(ROOT / "Resources", out / "Resources")
-    shutil.copytree(ROOT / "RoleAi.xcodeproj", out / "RoleAi.xcodeproj", ignore=shutil.ignore_patterns("xcuserdata"))
+    shutil.copytree(ROOT / "Resona.xcodeproj", out / "Resona.xcodeproj", ignore=shutil.ignore_patterns("xcuserdata"))
 
 def process(source, base):
-    text = (ROOT / "RoleAi" / source).read_text()
+    text = (ROOT / "Resona" / source).read_text()
     groups = text.split("\n        [\n")
     assert len(groups) == 6
     for i, block in enumerate(groups[1:], start=1):
@@ -63,9 +63,9 @@ def process(source, base):
             if archive:
                 archive.close()
     if not args.check:
-        (out / "RoleAi" / source).write_text("\n        [\n".join(groups))
+        (out / "Resona" / source).write_text("\n        [\n".join(groups))
 
 process("XVCFiles.swift", True)
 process("XVCUpgrade.swift", False)
 if not args.check:
-    print("Open RoleAi.xcodeproj in", out)
+    print("Open Resona.xcodeproj in", out)

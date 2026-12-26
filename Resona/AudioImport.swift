@@ -7,7 +7,7 @@ import CoreMedia
 // the asset's first audio track, independently of AVAudioFile's input path.
 struct AudioImport: Sendable {
     func exportForSharing(_ source: URL) async throws -> URL {
-        let name = "RoleAi-" + UUID().uuidString + ".m4a"
+        let name = "Resona-" + UUID().uuidString + ".m4a"
         let output = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         let asset = AVURLAsset(url: source)
         guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A)

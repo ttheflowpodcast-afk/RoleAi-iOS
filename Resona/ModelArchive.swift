@@ -10,7 +10,7 @@ final class ModelArchive {
 
     private let file: FileHandle
     private var entries = [String: Entry]()
-    private static let invalid = Issue("ملف ZIP غير صالح. اختر أرشيف نماذج RoleAi كاملًا من تطبيق الملفات.")
+    private static let invalid = Issue("ملف ZIP غير صالح. اختر أرشيف نماذج Resona كاملًا من تطبيق الملفات.")
     private static let chunk = 1024 * 1024
 
     init(_ url: URL) throws {

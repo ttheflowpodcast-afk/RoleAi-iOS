@@ -49,6 +49,25 @@ enum XVCSignal {
         var x = samples
         if x.count < reference { x += Array(repeating:0,count:reference-x.count) }
         var levels = [Float](), damage = [Float]()
+        var faults = [Float](repeating:0,count:x.count/320)
+        #if RESONA_RUST
+        x.withUnsafeBufferPointer { src in
+            faults.withUnsafeMutableBufferPointer { dst in
+                resona_damage(src.baseAddress!, src.count, dst.baseAddress!)
+            }
+        }
+        #else
+        for i in faults.indices {
+            var run = 0, longest = 0, active = 0, bad = 0
+            for sample in x[i*320..<(i+1)*320] {
+                run = abs(sample) < 0.000001 ? run+1 : 0
+                longest = max(longest,run)
+                if abs(sample) > 0.03 { active += 1 }
+                if abs(sample) > 0.995 { bad += 1 }
+            }
+            faults[i] = (active >= 24 && longest >= 80 ? 0.8 : 0) + (bad >= 3 ? 1 : 0)
+        }
+        #endif
         for r in 0..<(x.count/320) {
             if r%256 == 0 { try Task.checkCancellation() }
             var energy: Float = 0, dc: Float = 0, difference: Float = 0
@@ -65,7 +84,7 @@ enum XVCSignal {
             let penalty = penalties.indices.contains(r) ? penalties[r] : 0
             let harshness = max(0,min(1,difference/max(0.000001,energy)-1))
             levels.append(variance.squareRoot())
-            damage.append(16*penalty+min(4,Float(clipped)*0.12)+0.38*harshness)
+            damage.append(faults[r]+16*penalty+min(4,Float(clipped)*0.12)+0.38*harshness)
         }
         // Compare coverage relative to speech level, rather than rewarding
         // the loudest reference. Quiet pauses are not scored as speech.
@@ -88,7 +107,10 @@ enum XVCSignal {
             if r%256 == 0 { try Task.checkCancellation() }
             guard active[r+256]-active[r] >= 48 else { continue }
             let score = Float((sums[r+256]-sums[r])/256) - 0.45*steadyFloor
-            if score > best { best=score; index=r*320 }
+            // Prefer complete phonemes at boundaries when coverage is similar.
+            let edge = min(1, (levels[r] + levels[r+255]) / (2 * upper))
+            let adjusted = score - 0.025 * edge
+            if adjusted > best { best=adjusted; index=r*320 }
         }
         guard best.isFinite else { return nil }
         return (best,Array(x[index..<(index+reference)]))

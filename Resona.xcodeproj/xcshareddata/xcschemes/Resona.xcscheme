@@ -3,19 +3,19 @@
   <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
     <BuildActionEntries>
       <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">
-        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="CCB410000000000000000005" BuildableName="RoleAi.app" BlueprintName="RoleAi" ReferencedContainer="container:RoleAi.xcodeproj"/>
+        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="CCB410000000000000000005" BuildableName="Resona.app" BlueprintName="Resona" ReferencedContainer="container:Resona.xcodeproj"/>
       </BuildActionEntry>
     </BuildActionEntries>
   </BuildAction>
   <TestAction buildConfiguration="Debug"/>
   <LaunchAction buildConfiguration="Debug" launchStyle="0" useCustomWorkingDirectory="NO">
     <BuildableProductRunnable runnableDebuggingMode="0">
-      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="CCB410000000000000000005" BuildableName="RoleAi.app" BlueprintName="RoleAi" ReferencedContainer="container:RoleAi.xcodeproj"/>
+      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="CCB410000000000000000005" BuildableName="Resona.app" BlueprintName="Resona" ReferencedContainer="container:Resona.xcodeproj"/>
     </BuildableProductRunnable>
   </LaunchAction>
   <ProfileAction buildConfiguration="Release" shouldUseLaunchSchemeArgsEnv="YES">
     <BuildableProductRunnable runnableDebuggingMode="0">
-      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="CCB410000000000000000005" BuildableName="RoleAi.app" BlueprintName="RoleAi" ReferencedContainer="container:RoleAi.xcodeproj"/>
+      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="CCB410000000000000000005" BuildableName="Resona.app" BlueprintName="Resona" ReferencedContainer="container:Resona.xcodeproj"/>
     </BuildableProductRunnable>
   </ProfileAction>
   <AnalyzeAction buildConfiguration="Debug"/>
