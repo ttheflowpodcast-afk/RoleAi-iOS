@@ -6,6 +6,10 @@
 
 Resona is a native Swift 6 app for recording speech, creating local voice profiles and converting a take on iPhone. The interface has a fluid side drawer, an audio-reactive character for each voice, a quiet recording screen and a separate conversion workspace. This branch shares model formats and signal processing code with RoleAi. It has its own Xcode target, app identifier and storage.
 
+[![Resona motion study](Media/Motion.jpg)](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/raw/refs/heads/resona/Media/Resona-Motion.mp4)
+
+[Watch the motion study](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/raw/refs/heads/resona/Media/Resona-Motion.mp4) · A 13.7-second design animation of the introduction, Dot and right-to-left drawer. This is a concept rendering.
+
 ## Try it
 
 1. Install **Resona-unsigned.ipa** from a Resona release with SideStore and your own signing identity. Requires iOS 26 or newer. The IPA cannot be installed directly from Safari.
