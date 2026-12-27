@@ -1,0 +1,325 @@
+import SwiftUI
+import Observation
+
+enum MusicPanel:Identifiable,Equatable {
+    case inspect(UUID), library, files, jobs, templates, list
+    var id:String { String(describing:self) }
+}
+struct MusicPort:Equatable {
+    let id:UUID
+    var slot:Int?
+}
+
+@Observable @MainActor
+final class MusicProject {
+    var graph = StudioTemplate.instrumental.graph()
+    var advanced = false
+    var panel:MusicPanel?
+    var selected = Set<UUID>()
+    var multi = false
+    var pending:MusicPort?
+    var cursor:CGPoint?
+    var size = CGSize(width:380,height:600)
+    var history = [WorkflowGraph]()
+    var future = [WorkflowGraph]()
+    var clipboard:WorkflowGraph?
+    var results = [UUID:URL]()
+    var states = [UUID:String]()
+    var wave = [Float]()
+    var preview:URL?
+    var error:String?
+    var detail = ""
+    var log = [String]()
+    var started:Date?
+    var jobs = [(WorkflowGraph,UUID?)]()
+    var current:Task<Void,Never>?
+    var installing = false
+    var ready = ACEPackage.installed
+    var favorites = UserDefaults.standard.stringArray(forKey:"NodeFavorites") ?? []
+    var recent = UserDefaults.standard.stringArray(forKey:"NodeRecent") ?? []
+    var saved = [WorkflowGraph]()
+    var importing = false
+    var fitOnOpen = true
+    let audio:AudioStudio
+    let language:Language
+    @ObservationIgnored let worker = WorkflowExecutor()
+    @ObservationIgnored var autosave:Task<Void,Never>?
+    @ObservationIgnored private var editStart:WorkflowGraph?
+    @ObservationIgnored private var lastField = ""
+    @ObservationIgnored private var lastChange = Date.distantPast
+    var busy:Bool { current != nil }
+
+    init(audio:AudioStudio,language:Language) {
+        self.audio = audio
+        self.language = language
+        do {
+            var folder = Self.folder
+            try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+            var flags = URLResourceValues()
+            flags.isExcludedFromBackup = true
+            try folder.setResourceValues(flags)
+            refresh()
+            if let last = saved.first { graph = last; fitOnOpen = false }
+        } catch { self.error = error.localizedDescription }
+    }
+
+    func t(_ key:String) -> String {
+        language.arabic ? MusicCopy.ar[key] ?? language.text(key) : MusicCopy.en[key] ?? language.text(key)
+    }
+    static var folder:URL { URL.applicationSupportDirectory.appendingPathComponent("MusicWorkflows") }
+    func file(_ g:WorkflowGraph) -> URL { Self.folder.appendingPathComponent(g.id.uuidString+".resonaworkflow") }
+    func save() {
+        autosave?.cancel()
+        do {
+            let data = try JSONEncoder().encode(graph)
+            _ = try WorkflowGraph.read(data)
+            try data.write(to:file(graph),options:.atomic)
+        } catch { self.error = error.localizedDescription }
+    }
+    func scheduleSave() {
+        autosave?.cancel()
+        autosave = Task { [weak self] in
+            try? await Task.sleep(for:.milliseconds(500))
+            if !Task.isCancelled { self?.save() }
+        }
+    }
+    func refresh() {
+        let urls = (try? FileManager.default.contentsOfDirectory(at:Self.folder,includingPropertiesForKeys:[.contentModificationDateKey])) ?? []
+        func date(_ url:URL) -> Date { (try? url.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
+        saved = urls.filter { $0.pathExtension == "resonaworkflow" }.sorted { date($0)>date($1) }
+            .compactMap { try? WorkflowGraph.read(Data(contentsOf:$0)) }
+    }
+    func open(_ new:WorkflowGraph,fit:Bool = false) {
+        guard !busy else { return }
+        save()
+        graph = new
+        history = []; future = []; selected = []; pending = nil
+        results = [:]; states = [:]; preview = nil; wave = []
+        panel = nil
+        fitOnOpen = fit
+        if advanced && fit { focus() }
+        save()
+    }
+    func load(_ url:URL) {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        do {
+            guard let bytes = try url.resourceValues(forKeys:[.fileSizeKey]).fileSize,bytes <= 4_000_000 else { throw Issue(t("Invalid workflow")) }
+            var new = try WorkflowGraph.read(Data(contentsOf:url))
+            new.id = UUID()
+            // Imported workflows never bind local recordings or profiles without selection.
+            for i in new.nodes.indices {
+                switch new.nodes[i].kind {
+                case .voice:new.nodes[i].values["Profile"] = ""
+                case .audio:new.nodes[i].values["Recording"] = ""
+                default:break
+                }
+            }
+            open(new)
+        } catch { self.error = t("Invalid workflow")+" · "+error.localizedDescription }
+    }
+
+    func snapshot(_ field:String = "") {
+        if field.isEmpty || field != lastField || Date().timeIntervalSince(lastChange)>0.8 {
+            history.append(graph)
+            if history.count > 48 { history.removeFirst() }
+        }
+        lastField = field; lastChange = Date()
+        future.removeAll()
+        scheduleSave()
+    }
+    func undo(_ redo:Bool = false) {
+        if redo, let g = future.popLast() { history.append(graph); graph = g }
+        else if !redo,let g = history.popLast() { future.append(graph); graph = g }
+        lastField = ""; selected = []; pending = nil
+        scheduleSave()
+    }
+
+    func bind(_ id:UUID,_ key:String) -> Binding<String> {
+        Binding(get:{ self.graph.node(id)?.text(key) ?? "" },set:{ text in
+            guard let i = self.graph.nodes.firstIndex(where:{ $0.id == id }) else { return }
+            self.snapshot(id.uuidString+key)
+            self.graph.nodes[i].values[key] = text
+        })
+    }
+    func update(_ id:UUID,_ change:(inout WorkflowNode)->Void) {
+        guard let i = graph.nodes.firstIndex(where:{ $0.id == id }) else { return }
+        snapshot()
+        change(&graph.nodes[i])
+    }
+    func focus(_ selection:Set<UUID> = []) {
+        let rect = graph.bounds(selection)
+        guard !rect.isNull else { return }
+        graph.camera = StudioCamera(center:CGPoint(x:rect.midX,y:rect.midY),zoom:max(0.025,min(1.3,(size.width-42)/rect.width,(size.height-55)/rect.height)))
+        fitOnOpen = false
+        scheduleSave()
+    }
+    func select(_ node:WorkflowNode) {
+        let group = Set(graph.nodes.filter { $0.id == node.id || (node.group != nil && $0.group == node.group) }.map(\.id))
+        if multi { selected.formSymmetricDifference(group) } else { selected = group }
+    }
+    func beginMove(_ node:WorkflowNode) {
+        if !selected.contains(node.id) { select(node) }
+        editStart = graph
+    }
+    func drag(_ delta:CGSize) {
+        guard let editStart else { return }
+        for i in graph.nodes.indices where selected.contains(graph.nodes[i].id) {
+            let p = editStart.nodes[i].position
+            graph.nodes[i].position = CGPoint(x:p.x+delta.width,y:p.y+delta.height)
+        }
+    }
+    func endMove(_ cancelled:Bool) {
+        if let old = editStart {
+            if cancelled { graph = old }
+            else if old != graph { let changed = graph; graph = old; snapshot(); graph = changed }
+        }
+        editStart = nil
+    }
+    func copy() {
+        var g = WorkflowGraph()
+        g.nodes = graph.nodes.filter { selected.contains($0.id) }
+        g.links = graph.links.filter { selected.contains($0.from) && selected.contains($0.to) }
+        clipboard = g
+    }
+    func paste() {
+        guard let g = clipboard,!g.nodes.isEmpty,graph.nodes.count+g.nodes.count <= 512 else { return }
+        snapshot()
+        var ids = [UUID:UUID]()
+        let box = g.bounds()
+        for var n in g.nodes {
+            let new = UUID()
+            ids[n.id] = new; n.id = new; n.group = nil
+            n.position.x += graph.camera.center.x-box.midX+30
+            n.position.y += graph.camera.center.y-box.midY+30
+            graph.nodes.append(n)
+        }
+        for edge in g.links {
+            if let a = ids[edge.from], let b = ids[edge.to] { graph.links.append(NodeConnection(from:a,to:b,slot:edge.slot)) }
+        }
+        selected = Set(ids.values)
+    }
+    func remove() {
+        snapshot()
+        graph.nodes.removeAll { selected.contains($0.id) }
+        graph.links.removeAll { selected.contains($0.from) || selected.contains($0.to) }
+        selected = []; pending = nil
+    }
+    func group(_ group:UUID?) {
+        snapshot()
+        for i in graph.nodes.indices where selected.contains(graph.nodes[i].id) { graph.nodes[i].group = group }
+    }
+    func compatible(_ kind:StepKind) -> Bool {
+        guard let pending,let n = graph.node(pending.id) else { return true }
+        if let slot = pending.slot { return kind.output == n.kind.inputs[slot].type }
+        return kind.inputs.contains { $0.type == n.kind.output }
+    }
+    func add(_ kind:StepKind) {
+        guard graph.nodes.count < 512 else { error = "512"; return }
+        snapshot()
+        var n = WorkflowNode(kind)
+        n.position = CGPoint(x:graph.camera.center.x-112,y:graph.camera.center.y-n.height/2)
+        while graph.nodes.contains(where:{ hypot($0.position.x-n.position.x,$0.position.y-n.position.y)<45 }) {
+            n.position.y += 70
+        }
+        graph.nodes.append(n)
+        if let pending,let source = graph.node(pending.id) {
+            if let slot = pending.slot {
+                if let previous = graph.upstream(source.id,slot),let old = graph.node(previous),
+                   let index = kind.inputs.firstIndex(where:{$0.type == old.kind.output}) {
+                    try? graph.connect(previous,n.id,index)
+                }
+                port(MusicPort(id:n.id))
+            } else if let i = kind.inputs.firstIndex(where:{$0.type == source.kind.output}) {
+                port(MusicPort(id:n.id,slot:i))
+            }
+        }
+        recent = Array(([kind.rawValue]+recent.filter { $0 != kind.rawValue }).prefix(6))
+        UserDefaults.standard.set(recent,forKey:"NodeRecent")
+        selected = [n.id]; panel = nil; self.pending = nil
+        Touch.tap()
+    }
+    func port(_ end:MusicPort) {
+        guard let start = pending else { pending = end; Touch.tap(); return }
+        pending = nil; cursor = nil
+        if start == end { return }
+        let a = start.slot == nil ? start : end
+        let b = start.slot == nil ? end : start
+        guard a.slot == nil,let slot = b.slot else { error = t("Choose an input and output");return }
+        do {
+            var g = graph
+            try g.connect(a.id,b.id,slot)
+            snapshot()
+            graph = g
+            Touch.tap(0.75)
+        } catch { self.error = error.localizedDescription; Touch.tap(0.85) }
+    }
+
+    func install() {
+        guard !busy else { return }
+        installing = true; started = Date(); detail = "ACE-Step"
+        current = Task {
+            defer { current = nil; installing = false; started = nil; detail = "";ready = ACEPackage.installed }
+            do {
+                try await ACEPackage.install { [weak self] message in
+                    Task { @MainActor in self?.detail = message }
+                }
+                Touch.tap(0.8)
+            } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+        }
+    }
+    func enqueue(_ target:UUID? = nil) {
+        guard !installing,!audio.recording,!audio.busy else { return }
+        jobs.append((graph,target))
+        next()
+    }
+    func cancel() { jobs = []; current?.cancel() }
+    private func next() {
+        guard !busy,!jobs.isEmpty else { return }
+        let (request,target) = jobs.removeFirst()
+        let assets = audio.workflowAssets()
+        started = Date(); detail = ""; states = [:]
+        current = Task {
+            defer {
+                started = nil; current = nil; detail = ""
+                audio.reloadMusic()
+                next()
+            }
+            do {
+                let stream = AsyncStream<RunEvent>.makeStream()
+                let events = Task {
+                    for await event in stream.stream { receive(event,graph:request,target:target) }
+                }
+                do {
+                    try await worker.execute(request,target:target,assets:assets) { stream.continuation.yield($0) }
+                } catch {
+                    stream.continuation.finish()
+                    await events.value
+                    throw error
+                }
+                stream.continuation.finish()
+                await events.value
+                Touch.tap(0.8)
+            } catch {
+                for (id,value) in states where ["Processing","Loading model","Waiting"].contains(value) { states[id] = "Cancelled" }
+                if !Task.isCancelled { self.error = error.localizedDescription;Touch.tap(0.9) }
+            }
+        }
+    }
+
+    private func receive(_ event:RunEvent,graph request:WorkflowGraph,target:UUID?) {
+        states[event.id] = event.state
+        guard let node = request.node(event.id) else { return }
+        detail = t(node.kind.title)+" · "+(event.detail.isEmpty ? t(event.state) : event.detail)
+        log.append(detail)
+        if log.count > 250 { log.removeFirst() }
+        if let url = event.url {
+            results[event.id] = url
+            if target == event.id || node.kind.category == "Outputs" {
+                if url != preview { wave = [] }
+                preview = url
+                if !event.peaks.isEmpty { wave = event.peaks }
+            }
+        }
+    }
+}

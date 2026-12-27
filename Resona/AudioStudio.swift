@@ -705,6 +705,18 @@ final class AudioStudio: ObservableObject {
         Task { await inference.reset() }
     }
 
+    func workflowAssets() -> WorkflowAssets {
+        let voices = profiles.mapValues { keys in
+            keys.compactMap { key in references.first { $0.lastPathComponent == key } }
+        }
+        let engine = usingXVC ? "X-VC " + XVCUpgrade.compute : classicInstalled ? "Classic" : ""
+        return WorkflowAssets(takes:takes,profiles:voices,inference:inference,engine:engine)
+    }
+
+    func reloadMusic() {
+        do { try reload() } catch { self.error = error.localizedDescription }
+    }
+
     func releaseCache() {
         previewData = nil
         scan?.cancel()

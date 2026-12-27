@@ -104,6 +104,7 @@ struct ContentView: View {
         drawer = open
         motion.settle(open,velocity:velocity,reduced:reduceMotion)
     }
+    @State private var musicStudio = false
     private func go(_ destination:Int) {
         guard !blocked else { return }
         narrator.stop()
@@ -113,6 +114,7 @@ struct ContentView: View {
         returnToConversion = false
         if drawer { reveal(false) } else { Touch.tap() }
         composing = false
+        if destination == 10 { musicStudio = true; return }
         page = destination
     }
     private func configure() {
@@ -496,6 +498,10 @@ struct ContentView: View {
         audioObservers
         .confirmationDialog(tr("اخفض مستوى صوت الهاتف لتجنّب الصدى. السماعات أفضل للبث.", "Lower phone volume to prevent feedback. Headphones are recommended."), isPresented: $confirmSpeaker, titleVisibility: .visible) {
             Button(tr("بدء البث عبر المكبّر","Start on speaker")) { beginLive() }
+        }
+        .fullScreenCover(isPresented:$musicStudio) {
+            MusicStudioView(audio:audio,language:language)
+                .environment(\.layoutDirection,english ? .leftToRight : .rightToLeft)
         }
         .sheet(item:$portraitDraft) { draft in
             PortraitEditor(audio:audio,draft:draft,english:english)

@@ -1,0 +1,46 @@
+enum MusicCopy {
+    static let ar:[String:String] = [
+        "Text prompt":"وصف الموسيقى","Description":"صِف الموسيقى التي تتخيّلها","Lyrics":"كلمات الأغنية",
+        "Music settings":"الإعدادات الموسيقية","Audio input":"إدخال صوتي","Personal voice":"صوت شخصي",
+        "Flow scheduler":"جدولة التدفق","Conditioning":"التهيئة","ACE-Step sampler":"أخذ العينات · ACE-Step",
+        "VAE decode":"فك الترميز · VAE","VAE encode":"ترميز الصوت · VAE","Low-pass filter":"مرشح الترددات المنخفضة",
+        "Stereo width":"اتساع الستيريو","Merge":"دمج متتابع","Mixer":"مزج","Audio selector":"اختيار الصوت",
+        "Gain":"الكسب","Trim":"قص","Delay":"تأخير","Reverb":"صدى","Compressor":"ضغط ديناميكي",
+        "Limiter":"محدّد الذروة","Normalize":"ضبط الذروة","Reroute":"إعادة توجيه","Crossfade":"تداخل تدريجي",
+        "Preview":"معاينة","Save to library":"حفظ في المكتبة","Export WAV":"تصدير WAV","Export AAC":"تصدير AAC",
+        "Export ALAC":"تصدير ALAC","Inputs":"المدخلات","Models":"النماذج","Voice":"الصوت الشخصي","Music":"موسيقى",
+        "Audio effects":"المؤثرات الصوتية","Utilities":"أدوات مساعدة","Outputs":"المخرجات","Model":"النموذج",
+        "Prompt":"الوصف","Schedule":"الجدولة","Latent":"التمثيل الكامن","Reference":"المرجع","Source":"المصدر",
+        "Compute":"وحدات المعالجة","Genre":"النوع الموسيقي","Mood":"المزاج","Instruments":"الآلات","Key":"المقام والسلم",
+        "BPM":"الإيقاع بالدقيقة","Duration":"المدة بالثواني","Seed":"البذرة","Steps":"خطوات التوليد","Guidance":"التوجيه",
+        "Shift":"انزياح الجدولة","Strength":"قوة التغيير","Start":"البداية بالثواني","End":"النهاية بالثواني","Mix":"المزج",
+        "Seconds":"الثواني","Width":"الاتساع","Gain (dB)":"الكسب (dB)","Threshold (dB)":"العتبة (dB)","Profile":"الملف الصوتي",
+        "Random seed":"بذرة عشوائية","Input":"المدخل","Text to instrumental":"موسيقى من وصف","Lyrics to song":"أغنية من كلمات",
+        "Arabic song":"أغنية عربية","Moroccan Darija":"أغنية بالدارجة المغربية","Extend music":"تمديد الموسيقى",
+        "Remix recording":"إعادة مزج تسجيل","Change style":"تغيير الأسلوب","Repaint region":"إعادة توليد مقطع",
+        "Song with voice reference":"أغنية بمرجع صوتي","Audio mastering":"إتقان الصوت","Reference arrangement":"توزيع بمرجع صوتي",
+        "Vocal and instrumental mix":"مزج الغناء والآلات","Simple":"بسيط","Node Studio":"استوديو العقد","Close":"إغلاق",
+        "Templates":"القوالب","Workflows":"المشاريع","Import workflow":"استيراد مخطط","Execution log":"سجل التنفيذ",
+        "Nodes":"العقد","Layout":"ترتيب تلقائي","Grid":"الشبكة","Minimap":"الخريطة المصغرة","Select multiple":"تحديد متعدّد",
+        "Paste":"لصق","Copy":"نسخ","Duplicate":"تكرار","Delete":"حذف","Group":"تجميع","Ungroup":"فك التجميع",
+        "Bookmark":"حفظ موضع العرض","Region":"منطقة","Download":"تنزيل","Download required":"يتطلب التنزيل",
+        "Download ACE-Step?":"تنزيل ACE-Step؟","Model details":"حزمة ACE-Step 1.5 SFT التجريبية من ewchampion على Hugging Face. حجم التنزيل 7.47 غيغابايت، ويلزم توفير مساحة إضافية لتجميع النماذج. أبقِ التطبيق مفتوحًا.",
+        "Add node":"إضافة عقدة","Undo":"تراجع","Redo":"إعادة","Fit":"ملاءمة العرض","Run":"تشغيل","Generate":"توليد",
+        "Queue":"قائمة الانتظار","Stop":"إيقاف","Advanced settings":"إعدادات متقدّمة","All workflow nodes":"كل عقد المشروع",
+        "Add reference":"إضافة مرجع","Reference audio":"صوت مرجعي","Choose":"اختيار","Create a voice in Voices":"أنشئ ملفًا في «الأصوات»",
+        "Language hint":"رمز لغة الغناء مثل ar أو en أو fr. للموسيقى فقط استخدم [Instrumental].",
+        "Favorites":"المفضلة","Recent":"المستخدمة مؤخرًا","History":"المشاريع الأخيرة","Name":"الاسم","Save":"حفظ",
+        "Share workflow":"مشاركة المخطط","Bypass":"تجاوز","Note":"ملاحظة","Reset":"إعادة الضبط","Connections":"الوصلات",
+        "Insert node":"إدراج عقدة","Optional":"اختياري","Required":"مطلوب","Disconnect":"فصل","Connect output":"توصيل المخرج",
+        "Run branch":"تشغيل الفرع","Compatible nodes":"العقد المتوافقة","Choose an input and output":"اختر مدخلًا ومخرجًا",
+        "Invalid workflow":"تعذر قراءة مخطط Resona","Idle":"خامل","Waiting":"انتظار","Loading model":"تحميل النموذج",
+        "Processing":"معالجة","Completed":"اكتمل","Cached":"محفوظ مؤقتًا","Cancelled":"أُلغي","Failed":"فشل","Bypassed":"تم تجاوزه",
+        "Installed":"مثبّت","string":"نص","audio":"صوت","voice":"ملف صوتي","seed":"بذرة","metadata":"معلومات موسيقية",
+        "model":"نموذج","lyrics":"كلمات","scheduler":"جدولة","latent":"تمثيل كامن","conditioning":"تهيئة"
+    ]
+    static let en = [
+        "Model details":"Experimental ACE-Step 1.5 SFT conversion by ewchampion on Hugging Face. Download 7.47 GB plus additional space for Core ML compilation. Keep Resona open.",
+        "Language hint":"Use a vocal language code such as ar, en or fr. Enter [Instrumental] for music without lyrics.",
+        "Invalid workflow":"Could not read this Resona workflow"
+    ]
+}

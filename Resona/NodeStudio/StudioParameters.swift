@@ -1,0 +1,315 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct SimpleMusicView:View {
+    @Bindable var p:MusicProject
+    let space:Namespace.ID
+    private var simple:[WorkflowNode] { p.graph.nodes.filter { !$0.kind.defaults.isEmpty } }
+
+    var body:some View {
+        ScrollView {
+            VStack(alignment:.leading,spacing:18) {
+                Text(p.t(p.graph.name)).font(.largeTitle.weight(.semibold))
+                    .fixedSize(horizontal:false,vertical:true)
+                ForEach(simple.filter { [.prompt,.lyrics,.details,.audio,.voice].contains($0.kind) }) { node in
+                    section(node)
+                }
+                if let encoder = p.graph.nodes.first(where:{$0.kind == .encode}),
+                    p.graph.upstream(encoder.id,4) == nil && p.graph.upstream(encoder.id,5) == nil {
+                    Menu {
+                        Button(p.t("Reference audio")) { reference(.audio,encoder.id,4) }
+                        Button(p.t("Personal voice")) { reference(.voice,encoder.id,5) }
+                    } label: { Label(p.t("Add reference"),systemImage:"plus.circle").frame(minHeight:44) }
+                }
+                DisclosureGroup(p.t("Advanced settings")) {
+                    ForEach(simple.filter { ![.prompt,.lyrics,.details,.audio,.voice].contains($0.kind) }) { node in
+                        section(node)
+                    }
+                    Button(p.t("All workflow nodes")+" · \(p.graph.nodes.count)") { p.panel = .list }
+                        .frame(minHeight:44)
+                }.font(.headline)
+                if p.graph.nodes.contains(where:{ $0.kind == .model }) {
+                    Text(p.ready ? "ACE-Step 1.5 SFT · Core ML" : p.t("Model details"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }.padding(20)
+        }.scrollDismissesKeyboard(.interactively).tint(.teal)
+    }
+
+    private func reference(_ kind:StepKind,_ id:UUID,_ slot:Int) {
+        p.pending = MusicPort(id:id,slot:slot)
+        p.add(kind)
+        p.graph.layout()
+        p.fitOnOpen = true
+        if let node = p.selected.first { p.panel = .inspect(node) }
+    }
+    private func section(_ node:WorkflowNode) -> some View {
+        VStack(alignment:.leading,spacing:10) {
+            Label(p.t(node.kind.title),systemImage:node.kind.symbol).font(.headline).foregroundStyle(.primary)
+            StudioParameters(p:p,node:node,audio:p.audio)
+        }
+        .padding(16).background(Color(uiColor:.secondarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:20))
+        .matchedGeometryEffect(id:node.id,in:space,properties:.frame)
+    }
+}
+
+struct StudioParameters:View {
+    let p:MusicProject
+    let node:WorkflowNode
+    @ObservedObject var audio:AudioStudio
+    @State private var importing = false
+    @State private var before = Set<URL>()
+    @State private var awaiting = false
+
+    var body:some View {
+        VStack(alignment:.leading,spacing:10) {
+            ForEach(node.kind.defaults.keys.sorted(),id:\.self) { key in
+                let binding = p.bind(node.id,key)
+                if key == "Compute" { picker(key,StepKind.compute,binding) }
+                else if key == "Input" { picker(key,["A","B"],binding) }
+                else if key == "Profile" {
+                    picker(key,[""]+audio.profiles.keys.sorted(),binding)
+                    if audio.profiles.isEmpty { Text(p.t("Create a voice in Voices")).font(.footnote) }
+                } else if key == "Recording" {
+                    Picker(p.t(key),selection:binding) {
+                        Text(p.t("Choose audio")).tag("")
+                        ForEach(audio.takes,id:\.self) { url in
+                            Text(audio.names[url.lastPathComponent] ?? url.lastPathComponent).tag(url.lastPathComponent)
+                        }
+                    }
+                    HStack {
+                        Button(p.t("Browse files"),systemImage:"folder") { importing = true }.disabled(audio.recording)
+                        Spacer()
+                        Button(p.t(audio.recording ? "Stop":"Record now"),systemImage:audio.recording ? "stop.fill":"mic") {
+                            if audio.recording { audio.stop() }
+                            else { before = Set(audio.takes); awaiting = true; Task { await audio.record(reference:false) } }
+                        }
+                    }.frame(minHeight:44).disabled(p.busy || audio.busy)
+                    .fileImporter(isPresented:$importing,allowedContentTypes:[.audio]) { result in
+                        do {
+                            let url = try result.get()
+                            before = Set(audio.takes); awaiting = true
+                            audio.add([url],reference:false)
+                        } catch { p.error = error.localizedDescription }
+                    }
+                    .onChange(of:audio.takes) { _,takes in
+                        if awaiting,let new = takes.first(where:{ !before.contains($0) }) {
+                            binding.wrappedValue = new.lastPathComponent; awaiting = false
+                        }
+                    }
+                } else if let range = StepKind.ranges[key] {
+                    numeric(key,range,binding)
+                } else {
+                    TextField(p.t(key),text:binding,axis:.vertical)
+                        .lineLimit(key == "Lyrics" || key == "Description" ? 3...12 : 1...3)
+                        .accessibilityLabel(p.t(key)).frame(minHeight:44)
+                    if key == "Language" { Text(p.t("Language hint")).font(.footnote).foregroundStyle(.secondary) }
+                }
+            }
+        }.font(.body).buttonStyle(.borderless)
+    }
+
+    private func picker(_ title:String,_ values:[String],_ binding:Binding<String>) -> some View {
+        Picker(p.t(title),selection:binding) {
+            ForEach(values,id:\.self) { value in Text(value.isEmpty ? p.t("Choose") : value).tag(value) }
+        }.frame(minHeight:44)
+    }
+    private func numeric(_ key:String,_ range:ClosedRange<Double>,_ field:Binding<String>) -> some View {
+        let whole = ["Seed","Steps","Duration","BPM","Hz"].contains(key)
+        let amount = Binding<Double>(get:{ min(range.upperBound,max(range.lowerBound,Double(field.wrappedValue) ?? range.lowerBound)) },
+                                      set:{ field.wrappedValue = String(format:whole ? "%.0f":"%.2f",$0) })
+        return VStack(alignment:.leading,spacing:0) {
+            HStack {
+                Text(p.t(key))
+                Spacer()
+                TextField(p.t(key),text:field).keyboardType(whole ? .numberPad:.numbersAndPunctuation)
+                    .multilineTextAlignment(.trailing).monospacedDigit().frame(width:key == "Seed" ? 135:78,height:44)
+                if key == "Seed" {
+                    Button { field.wrappedValue = String(Int.random(in:0...2147483647)) } label: {
+                        Image(systemName:"dice").frame(width:44,height:44)
+                    }.accessibilityLabel(p.t("Random seed"))
+                }
+            }
+            if key != "Seed" {
+                Slider(value:amount,in:range,step:whole ? 1:0.05).accessibilityLabel(p.t(key))
+            }
+        }
+    }
+}
+
+struct StudioPanel:View {
+    @Bindable var p:MusicProject
+    let panel:MusicPanel
+    @State private var query = ""
+    @State private var confirm = false
+    private var matches:[StepKind] {
+        StepKind.allCases.filter { kind in
+            p.compatible(kind) && (query.isEmpty || p.t(kind.title).localizedCaseInsensitiveContains(query) || kind.title.localizedCaseInsensitiveContains(query))
+        }
+    }
+    var body:some View {
+        NavigationStack {
+            Group {
+                switch panel {
+                case .library:library
+                case .inspect(let id): inspector(id)
+                case .templates:templates
+                case .files:files
+                case .jobs:jobs
+                case .list:nodeList
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement:.confirmationAction) { Button(p.t("Done")) { p.panel = nil } } }
+            .alert(p.t("Music Studio"),isPresented:Binding(get:{p.error != nil},set:{ if !$0 {p.error = nil} })) {
+                Button(p.t("Done")) { p.error = nil }
+            } message: { Text(p.error ?? "") }
+        }.tint(.teal)
+    }
+
+    private var nodeList:some View {
+        List(p.graph.nodes.filter { query.isEmpty || p.t($0.kind.title).localizedCaseInsensitiveContains(query) }) { node in
+            Button {
+                p.selected = [node.id]
+                p.focus(p.selected)
+                p.panel = .inspect(node.id)
+            } label: {
+                VStack(alignment:.leading) {
+                    Label(p.t(node.kind.title),systemImage:node.kind.symbol)
+                    Text(node.note.isEmpty ? p.t(p.states[node.id] ?? "Idle"):node.note).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }.searchable(text:$query).navigationTitle(p.t("Nodes"))
+    }
+    private var library:some View {
+        List {
+            if query.isEmpty {
+                section("Favorites",p.favorites.compactMap(StepKind.init(rawValue:)).filter { p.compatible($0) })
+                section("Recent",p.recent.compactMap(StepKind.init(rawValue:)).filter { p.compatible($0) })
+            }
+            ForEach(["Inputs","Models","Music","Voice","Conditioning","Audio effects","Utilities","Outputs"],id:\.self) { category in
+                section(category,matches.filter { $0.category == category })
+            }
+        }.searchable(text:$query).navigationTitle(p.t("Add node"))
+    }
+    @ViewBuilder private func section(_ title:String,_ kinds:[StepKind]) -> some View {
+        if !kinds.isEmpty {
+            Section(p.t(title)) {
+                ForEach(kinds) { kind in
+                    let favorite = p.favorites.contains(kind.rawValue)
+                    HStack {
+                        Button {
+                            withAnimation(.snappy(duration:0.24)) { p.add(kind) }
+                        } label: {
+                            VStack(alignment:.leading,spacing:5) {
+                                Label(p.t(kind.title),systemImage:kind.symbol).foregroundStyle(.primary)
+                                Text(description(kind)).font(.caption).foregroundStyle(.secondary)
+                            }.frame(maxWidth:.infinity,alignment:.leading)
+                        }
+                        Button {
+                            if favorite { p.favorites.removeAll { $0 == kind.rawValue } }
+                            else { p.favorites.append(kind.rawValue) }
+                            UserDefaults.standard.set(p.favorites,forKey:"NodeFavorites")
+                        } label: { Image(systemName:favorite ? "star.fill":"star").frame(width:44,height:44) }
+                            .accessibilityLabel(p.t("Favorites"))
+                    }.buttonStyle(.borderless)
+                }
+            }
+        }
+    }
+    private func description(_ kind:StepKind) -> String {
+        if [.model,.encode,.sample,.vaeEncode,.decode].contains(kind) {
+            return "ACE-Step · "+p.t(p.ready ? "Installed":"Download required")
+        }
+        if kind == .conversion { return p.audio.installed ? (p.audio.usingXVC ? "X-VC":"Classic") : p.t("Download required")+" · X-VC" }
+        return (kind.inputs.map { p.t($0.name) }+[p.t(kind.output.rawValue)]).joined(separator:" → ")
+    }
+    private var templates:some View {
+        List(StudioTemplate.allCases) { entry in
+            Button { p.open(entry.graph(),fit:true) } label: {
+                VStack(alignment:.leading,spacing:5) {
+                    Text(p.t(entry.rawValue)).font(.headline).foregroundStyle(.primary)
+                    Text(entry.summary).font(.caption).foregroundStyle(.secondary)
+                    if entry.needsACE && !p.ready { Text(p.t("Download required")+" · 7.47 GB").font(.caption) }
+                }
+            }
+        }.navigationTitle(p.t("Templates"))
+    }
+    private var files:some View {
+        List {
+            Section {
+                TextField(p.t("Name"),text:$p.graph.name).onChange(of:p.graph.name) { p.save() }
+                Button(p.t("Save")) { p.save();p.refresh() }
+                Button(p.t("Duplicate")) { var copy = p.graph;copy.id = UUID();copy.name += " 2";p.open(copy) }
+                ShareLink(item:p.file(p.graph)) { Label(p.t("Share workflow"),systemImage:"square.and.arrow.up") }
+            }
+            Section(p.t("History")) {
+                ForEach(p.saved) { g in
+                    Button { p.open(g) } label: { Text(p.t(g.name)) }
+                }
+            }
+        }.navigationTitle(p.t("Workflows"))
+    }
+    private var jobs:some View {
+        List {
+            if p.busy {
+                Text(p.detail)
+                Button(p.t("Stop"),role:.destructive) { p.cancel() }
+            }
+            ForEach(p.jobs.indices,id:\.self) { index in
+                HStack {
+                    Text(p.t(p.jobs[index].0.name))
+                    Spacer()
+                    Button(p.t("Cancel")) { p.jobs.remove(at:index) }
+                }
+            }
+            Section(p.t("Execution log")) {
+                ForEach(Array(p.log.enumerated().reversed()),id:\.offset) { item in
+                    Text(item.element).font(.caption.monospacedDigit())
+                }
+            }
+        }.navigationTitle(p.t("Queue"))
+    }
+    @ViewBuilder private func inspector(_ id:UUID) -> some View {
+        if let node = p.graph.node(id) {
+            List {
+                Section {
+                    StudioParameters(p:p,node:node,audio:p.audio)
+                    if node.kind.bypassable {
+                        Toggle(p.t("Bypass"),isOn:Binding(get:{node.bypass},set:{ value in p.update(id){ $0.bypass = value } }))
+                    }
+                    TextField(p.t("Note"),text:Binding(get:{node.note},set:{ value in p.update(id){ $0.note = value } }))
+                    Button(p.t("Reset")) { p.update(id) { $0.values = node.kind.defaults } }
+                } footer: { Text(description(node.kind)) }
+                Section(p.t("Connections")) {
+                    ForEach(node.kind.inputs.indices,id:\.self) { slot in
+                        let port = node.kind.inputs[slot]
+                        Menu {
+                            ForEach(p.graph.nodes.filter { $0.kind.output == port.type && $0.id != id }) { src in
+                                Button(p.t(src.kind.title)+" · "+String(src.id.uuidString.prefix(4))) {
+                                    p.pending = MusicPort(id:src.id)
+                                    p.port(MusicPort(id:id,slot:slot))
+                                }
+                            }
+                            Button(p.t("Insert node")) { p.pending = MusicPort(id:id,slot:slot);p.panel = .library }
+                            Button(p.t("Disconnect"),role:.destructive) {
+                                p.snapshot();p.graph.links.removeAll { $0.to == id && $0.slot == slot }
+                            }
+                        } label: {
+                            let src = p.graph.upstream(id,slot).flatMap(p.graph.node)
+                            LabeledContent(p.t(port.name),value:src.map { p.t($0.kind.title) } ?? p.t(port.optional ? "Optional":"Required"))
+                        }
+                    }
+                    Button(p.t("Connect output")) { p.pending = MusicPort(id:id);p.panel = .library }
+                }
+                if let url = p.results[id] { StudioPlayer(audio:p.audio,url:url,wave:[],language:p.language) }
+                Button(p.t("Run branch"),systemImage:"play") { p.panel = nil;p.enqueue(id) }.disabled(p.installing)
+                Button(p.t("Duplicate")) { p.selected = [id];p.copy();p.paste();p.panel = nil }
+                Button(p.t("Delete"),role:.destructive) { confirm = true }
+                    .confirmationDialog(p.t("Delete"),isPresented:$confirm) {
+                        Button(p.t("Delete"),role:.destructive) { p.selected = [id];p.remove();p.panel = nil }
+                    }
+            }.navigationTitle(p.t(node.kind.title))
+        }
+    }
+}

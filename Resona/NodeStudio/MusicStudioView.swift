@@ -1,0 +1,207 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import UIKit
+
+struct MusicStudioView:View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.scenePhase) private var phase
+    @Namespace private var space
+    @State private var project:MusicProject
+    @State private var confirmDownload = false
+
+    init(audio:AudioStudio,language:Language) {
+        _project = State(initialValue:MusicProject(audio:audio,language:language))
+    }
+
+    var body:some View {
+        @Bindable var p = project
+        VStack(spacing:0) {
+            HStack(spacing:8) {
+                Button { dismiss() } label: { Image(systemName:"xmark").frame(width:44,height:44) }
+                    .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel(p.t("Close"))
+                    .disabled(p.busy || p.audio.recording)
+                Spacer(minLength:0)
+                GlassEffectContainer {
+                    HStack(spacing:0) {
+                        modeButton(false,"Simple","music.note")
+                        modeButton(true,"Node Studio","point.3.connected.trianglepath.dotted")
+                    }.padding(4).glassEffect(.regular,in:Capsule())
+                }
+                Spacer(minLength:0)
+                workflowMenu
+            }.padding(.horizontal,12).padding(.vertical,6)
+            if p.advanced {
+                NodeCanvasView(p:p,space:space)
+                    .transition(reduced ? .opacity : .opacity.combined(with:.scale(scale:0.98)))
+            } else {
+                SimpleMusicView(p:p,space:space)
+            }
+            if p.busy {
+                Button { p.panel = .jobs } label: {
+                    HStack {
+                        ProgressView().controlSize(.small)
+                        Text(p.detail).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        if let date = p.started { Text(date,style:.timer).monospacedDigit().fixedSize() }
+                        if !p.jobs.isEmpty { Text("+\(p.jobs.count)") }
+                    }.font(.footnote).padding(.horizontal).frame(minHeight:44)
+                }.tint(.primary)
+            }
+            if let url = p.preview {
+                StudioPlayer(audio:p.audio,url:url,wave:p.wave,language:p.language)
+            }
+            controls.padding(.horizontal,12).padding(.vertical,6)
+        }
+        .background(Color(uiColor:.systemGroupedBackground))
+        .onAppear { p.audio.releaseCache() }
+        .onChange(of:phase) { _,value in if value != .active { p.save() } }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            p.cancel()
+            Task { await p.worker.clear() }
+        }
+        .onDisappear {
+            p.save()
+            p.cancel()
+            if p.audio.active != nil { p.audio.stop() }
+            Task { await p.worker.clear() }
+        }
+        .sheet(item:$p.panel) { panel in
+            StudioPanel(p:p,panel:panel)
+                .presentationDetents([.medium,.large])
+                .presentationDragIndicator(.visible)
+        }
+        .fileImporter(isPresented:$p.importing,allowedContentTypes:[.data]) { result in
+            do { p.load(try result.get()) } catch { p.error = error.localizedDescription }
+        }
+        .confirmationDialog(p.t("Download ACE-Step?"),isPresented:$confirmDownload,titleVisibility:.visible) {
+            Button(p.t("Download")+" · 7.47 GB") { p.install() }
+        } message: { Text(p.t("Model details")) }
+        .alert(p.t("Music Studio"),isPresented:Binding(get:{p.error != nil && p.panel == nil},set:{ if !$0 { p.error = nil } })) {
+            Button(p.t("Done")) { p.error = nil }
+        } message: { Text(p.error ?? "") }
+    }
+
+    private func modeButton(_ advanced:Bool,_ name:String,_ symbol:String) -> some View {
+        let chosen = project.advanced == advanced
+        return Button {
+            guard !chosen else { return }
+            Touch.tap()
+            withAnimation(reduced ? nil : .snappy(duration:0.28)) {
+                project.pending = nil
+                project.advanced = advanced
+            }
+        } label: {
+            HStack(spacing:5) {
+                Image(systemName:symbol)
+                if chosen { Text(project.t(name)).lineLimit(1).minimumScaleFactor(0.7) }
+            }.font(.subheadline.weight(.semibold)).frame(minWidth:44,minHeight:44)
+                .padding(.horizontal,chosen ? 9 : 0)
+                .background {
+                    if chosen {
+                        Capsule().fill(Color.primary.opacity(0.09))
+                            .matchedGeometryEffect(id:"mode",in:space)
+                    }
+                }.contentShape(Capsule())
+        }.buttonStyle(.plain).accessibilityLabel(project.t(name)).accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+
+    private var workflowMenu:some View {
+        let p = project
+        return Menu {
+            Button(p.t("Templates"),systemImage:"square.grid.2x2") { p.panel = .templates }.disabled(p.busy)
+            Button(p.t("Workflows"),systemImage:"folder") { p.save();p.refresh();p.panel = .files }.disabled(p.busy)
+            Button(p.t("Import workflow"),systemImage:"square.and.arrow.down") { p.importing = true }.disabled(p.busy)
+            Button(p.t("Execution log"),systemImage:"list.bullet.rectangle") { p.panel = .jobs }
+            Button(p.t("Nodes"),systemImage:"point.3.connected.trianglepath.dotted") { p.panel = .list }
+            if p.advanced {
+                Section {
+                    Button(p.t("Layout"),systemImage:"rectangle.3.group") { p.snapshot();p.graph.layout();p.focus() }
+                    Button(p.t("Grid"),systemImage:p.graph.grid ? "checkmark":"grid") { p.graph.grid.toggle();p.scheduleSave() }
+                    Button(p.t("Minimap"),systemImage:p.graph.map ? "checkmark":"map") { p.graph.map.toggle();p.scheduleSave() }
+                    Button(p.t("Select multiple"),systemImage:p.multi ? "checkmark":"checkmark.circle") { p.multi.toggle() }
+                    Button(p.t("Paste"),systemImage:"doc.on.clipboard") { p.paste() }.disabled(p.clipboard == nil)
+                    Button(p.t("Bookmark"),systemImage:"bookmark") { p.snapshot();p.graph.bookmarks.append(p.graph.camera) }
+                        .disabled(p.graph.bookmarks.count>=128)
+                    ForEach(p.graph.bookmarks.indices,id:\.self) { i in
+                        Button(p.t("Region")+" \(i+1)") { p.graph.camera = p.graph.bookmarks[i];p.scheduleSave() }
+                    }
+                }
+            }
+            if !p.ready {
+                Button(p.t("Download")+" ACE-Step",systemImage:"arrow.down.circle") { confirmDownload = true }.disabled(p.busy)
+            }
+        } label: { Image(systemName:"ellipsis").frame(width:44,height:44) }
+            .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel(p.t("Workflows"))
+    }
+
+    private var controls:some View {
+        let p = project
+        let needs = !p.ready && p.graph.nodes.contains { $0.kind == .model }
+        return GlassEffectContainer(spacing:8) {
+            HStack(spacing:8) {
+                if p.advanced {
+                    HStack(spacing:0) {
+                        control("plus","Add node") { p.panel = .library }
+                        control("arrow.uturn.backward","Undo") { p.undo() }.disabled(p.history.isEmpty)
+                        control("arrow.uturn.forward","Redo") { p.undo(true) }.disabled(p.future.isEmpty)
+                        control("viewfinder","Fit") { withAnimation(reduced ? nil : .snappy(duration:0.28)) { p.focus(p.selected) } }
+                    }.glassEffect()
+                } else {
+                    Button { p.panel = .templates } label: {
+                        Image(systemName:"square.grid.2x2").frame(width:44,height:44)
+                    }.buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel(p.t("Templates"))
+                }
+                if p.busy {
+                    Button(role:.destructive) { p.cancel() } label: { Image(systemName:"stop.fill").frame(width:44,height:44) }
+                        .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel(p.t("Stop"))
+                }
+                Button {
+                    if needs { confirmDownload = true } else { p.enqueue() }
+                } label: {
+                    let title = needs ? p.t("Download")+" ACE-Step" : p.t(p.busy ? "Queue" : p.advanced ? "Run" : "Generate")
+                    ViewThatFits(in:.horizontal) {
+                        Label(title,systemImage:needs ? "arrow.down.circle" : "play.fill").fixedSize()
+                        Image(systemName:needs ? "arrow.down.circle" : "play.fill").accessibilityLabel(title)
+                    }.frame(minWidth:36,maxWidth:.infinity,minHeight:44)
+                }.buttonStyle(.glassProminent).tint(.teal).disabled(p.installing || p.audio.recording || p.audio.busy)
+                    .glassEffectID("run",in:space)
+            }
+        }
+    }
+    private func control(_ icon:String,_ title:String,_ action:@escaping ()->Void) -> some View {
+        Button(action:action) { Image(systemName:icon).frame(width:44,height:44) }
+            .buttonStyle(.plain).accessibilityLabel(project.t(title))
+    }
+}
+
+struct StudioPlayer:View {
+    @ObservedObject var audio:AudioStudio
+    let url:URL
+    let wave:[Float]
+    let language:Language
+    var body:some View {
+        let playing = audio.active == url && !audio.paused
+        HStack {
+            Button { audio.play(url) } label: {
+                Image(systemName:playing ? "pause.fill":"play.fill").frame(width:44,height:44)
+            }.accessibilityLabel(language.text(playing ? "Pause":"Play"))
+            if wave.isEmpty { Text(url.pathExtension.uppercased()).font(.caption); Spacer() }
+            else {
+                Canvas { ctx,size in
+                    let step = size.width/CGFloat(wave.count)
+                    for (i,x) in wave.enumerated() {
+                        let h = max(2,CGFloat(x)*size.height)
+                        let rect = CGRect(x:CGFloat(i)*step,y:(size.height-h)/2,width:max(1,step*0.67),height:h)
+                        let played = audio.active == url && Double(i)/Double(wave.count)<audio.position
+                        ctx.fill(Path(roundedRect:rect,cornerRadius:1),with:.color(played ? .teal:.secondary))
+                    }
+                }.frame(height:38).contentShape(Rectangle())
+                    .onTapGesture { point in
+                        if audio.active != url { audio.play(url) }
+                    }
+            }
+            ShareLink(item:url) { Image(systemName:"square.and.arrow.up").frame(width:44,height:44) }
+        }.tint(.primary).padding(.horizontal,10).glassEffect().padding(.horizontal,12)
+    }
+}
