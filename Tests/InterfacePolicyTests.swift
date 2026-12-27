@@ -37,7 +37,7 @@ for hz: CGFloat in [60,90,120] {
         let tools = DockPosition.center(slot:2,rtl:rtl)
         let direction: CGFloat = rtl ? -1 : 1
         var lens = DockMotion(at:home)
-        precondition(lens.size == CGSize(width:64,height:40))
+        precondition(lens.size.width == 64 && lens.size.height == 40)
         lens.press(at:home+6)
         for i in 0...172 {
             let dx = CGFloat(i)*direction
