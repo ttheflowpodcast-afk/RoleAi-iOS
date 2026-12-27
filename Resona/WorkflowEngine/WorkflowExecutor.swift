@@ -226,7 +226,8 @@ actor WorkflowExecutor {
         case .wav,.aac,.alac:try StudioPCM.read(audio(0)).save(url,kind:kind)
         default:
             var pcm = try StudioPCM.read(audio(0))
-            try pcm.apply(resolved,second:try input[1]?.url.map(StudioPCM.read))
+            let second = try input[1]?.url.map { try StudioPCM.read($0) }
+            try pcm.apply(resolved,second:second)
             try pcm.save(url)
         }
         keep = true
