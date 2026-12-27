@@ -27,3 +27,5 @@ run_test ClipTimelineTests ClipTimeline
 run_test GoogleRequestTests GoogleRequest
 run_test InkGeometryTests InkGeometry
 run_test InterfacePolicyTests InterfacePolicy
+
+run_test WorkflowTests AudioReadPlan WorkflowEngine/WorkflowGraph WorkflowEngine/WorkflowTemplates

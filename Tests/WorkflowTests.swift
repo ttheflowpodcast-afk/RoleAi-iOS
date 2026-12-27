@@ -1,0 +1,53 @@
+for template in StudioTemplate.allCases {
+    let graph = template.graph()
+    let bytes = try JSONEncoder().encode(graph)
+    let restored = try WorkflowGraph.read(bytes)
+    precondition(restored == graph)
+    let output = graph.nodes.filter { $0.kind == .preview }.map(\.id)
+    let order = try restored.ordered(outputs:output)
+    precondition(order.count == graph.nodes.count)
+    for link in graph.links {
+        let a = order.firstIndex { $0.id == link.from }!
+        let b = order.firstIndex { $0.id == link.to }!
+        precondition(a < b)
+    }
+}
+var original = StudioTemplate.mastering.graph()
+let first = original.nodes[1].id
+let final = original.nodes.last!.id
+let valid = original
+do { try original.connect(final,first,0); fatalError("Accepted cycle") } catch {}
+precondition(original == valid)
+do { try original.connect(original.nodes[0].id,first,0); fatalError("Accepted duplicate") } catch {}
+var music = StudioTemplate.song.graph()
+do { try music.connect(music.nodes[0].id,music.nodes.last!.id,0); fatalError("Accepted wrong type") } catch {}
+music.links.removeLast()
+do { _ = try music.ordered(outputs:[music.nodes.last!.id]); fatalError("Missing input") } catch {}
+var invalid = valid
+invalid.nodes.append(invalid.nodes[0])
+do { _ = try invalid.ordered(); fatalError("Duplicate ID") } catch {}
+for count in [10,25,50,100,200] {
+    var graph = WorkflowGraph()
+    graph.nodes.append(WorkflowNode(.audio))
+    for _ in 1..<count {
+        let node = WorkflowNode(.gain)
+        graph.links.append(NodeConnection(from:graph.nodes.last!.id,to:node.id,slot:0))
+        graph.nodes.append(node)
+    }
+    let elapsed = ContinuousClock().measure {
+        graph.layout()
+        for frame in 0..<60 {
+            let size = CGSize(width:390,height:690)
+            graph.camera.center.x = CGFloat(frame)*30
+            graph.camera.zoom = 0.15+CGFloat(frame)*0.025
+            let p = graph.nodes[frame%count].port(nil)
+            let world = graph.camera.world(graph.camera.screen(p,size),size)
+            precondition(abs(p.x-world.x) < 0.001 && abs(p.y-world.y) < 0.001)
+            _ = graph.bounds()
+        }
+    }
+    let sorted = try graph.ordered(outputs:[graph.nodes.last!.id])
+    precondition(sorted.count == count)
+    print("Graph math only · \(count) nodes, layout and 60 camera/bounds iterations: \(elapsed)")
+}
+print("Workflow templates, round trips, dependency order and invalid edges passed")

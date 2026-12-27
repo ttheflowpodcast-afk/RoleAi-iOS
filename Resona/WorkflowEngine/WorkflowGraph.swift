@@ -1,0 +1,263 @@
+import Foundation
+
+enum WireType: String, Codable, Sendable {
+    case string, integer, float, boolean, audio, asset, segment, waveform, latent, conditioning, embedding, lyrics, model, voice, seed, scheduler, metadata
+    var symbol: String {
+        switch self {
+        case .model: "cpu"
+        case .audio,.asset,.segment: "waveform"
+        case .string,.lyrics: "text.alignleft"
+        case .latent: "square.stack.3d.up"
+        case .conditioning,.embedding: "circle.hexagongrid"
+        case .voice: "person.wave.2"
+        default: "number"
+        }
+    }
+}
+
+struct NodePort: Sendable {
+    let name:String
+    let type:WireType
+    let optional:Bool
+    init(_ name:String,_ type:WireType,_ optional:Bool = false) {
+        self.name = name
+        self.type = type
+        self.optional = optional
+    }
+}
+
+enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
+    case prompt, lyrics, details, seed, audio, voice, model, schedule, encode, sample, decode, vaeEncode, conversion
+    case gain, trim, delay, reverb, lowPass, compressor, limiter, normalize, width, mix, join, crossfade, reroute, choose
+    case preview, wav, aac, alac, library
+    var id:Self { self }
+    var category:String {
+        switch self {
+        case .prompt,.lyrics,.details,.seed,.audio: "Inputs"
+        case .voice,.conversion: "Voice"
+        case .model: "Models"
+        case .encode,.vaeEncode: "Conditioning"
+        case .sample,.schedule,.decode: "Music"
+        case .preview,.wav,.aac,.alac,.library: "Outputs"
+        case .choose,.reroute: "Utilities"
+        default: "Audio effects"
+        }
+    }
+    var title:String {
+        switch self {
+        case .prompt:"Text prompt"
+        case .lyrics:"Lyrics"
+        case .details:"Music settings"
+        case .seed:"Seed"
+        case .audio:"Audio input"
+        case .voice:"Personal voice"
+        case .model:"ACE-Step 1.5 SFT"
+        case .schedule:"Flow scheduler"
+        case .encode:"Conditioning"
+        case .sample:"ACE-Step sampler"
+        case .decode:"VAE decode"
+        case .vaeEncode:"VAE encode"
+        case .conversion:"Voice conversion"
+        case .lowPass:"Low-pass filter"
+        case .width:"Stereo width"
+        case .join:"Merge"
+        case .mix:"Mixer"
+        case .choose:"Audio selector"
+        case .wav,.aac,.alac:"Export "+rawValue.uppercased()
+        case .library:"Save to library"
+        default:rawValue.capitalized
+        }
+    }
+    var inputs:[NodePort] {
+        let source = NodePort("Audio",.audio)
+        let model = NodePort("Model",.model)
+        switch self {
+        case .prompt,.lyrics,.details,.seed,.audio,.voice,.model,.schedule:return []
+        case .encode:return [model,NodePort("Prompt",.string),NodePort("Lyrics",.lyrics),NodePort("Music settings",.metadata),NodePort("Reference",.audio,true),NodePort("Voice",.voice,true)]
+        case .sample:return [model,NodePort("Conditioning",.conditioning),NodePort("Seed",.seed),NodePort("Schedule",.scheduler),NodePort("Source",.latent,true)]
+        case .decode:return [model,NodePort("Latent",.latent)]
+        case .vaeEncode:return [model,source]
+        case .conversion:return [source,NodePort("Voice",.voice)]
+        case .mix,.join,.crossfade,.choose:return [source,NodePort("B",.audio)]
+        default:return [source]
+        }
+    }
+    var output: WireType {
+        switch self {
+        case .prompt:.string
+        case .lyrics:.lyrics
+        case .details:.metadata
+        case .seed:.seed
+        case .model:.model
+        case .schedule:.scheduler
+        case .encode:.conditioning
+        case .sample,.vaeEncode:.latent
+        case .voice:.voice
+        default:.audio
+        }
+    }
+    var symbol:String {
+        switch self {
+        case .sample:"music.note"
+        case .preview:"play.circle"
+        case .details:"slider.horizontal.3"
+        case .schedule:"clock"
+        case .library,.wav,.aac,.alac:"square.and.arrow.down"
+        default:output.symbol
+        }
+    }
+    var bypassable: Bool { inputs.first?.type == output && category != "Outputs" }
+    var defaults:[String:String] {
+        switch self {
+        case .model:["Compute":"CPU + ANE"]
+        case .prompt:["Description":""]
+        case .lyrics:["Lyrics":"","Language":"en"]
+        case .details:["Genre":"","Mood":"","Instruments":"","Key":"","BPM":"108","Duration":"20"]
+        case .seed:["Seed":"42"]
+        case .schedule:["Steps":"32","Shift":"3","Guidance":"4"]
+        case .sample:["Start":"0","End":"0","Strength":"1"]
+        case .audio:["Recording":""]
+        case .voice:["Profile":""]
+        case .gain:["Gain (dB)":"0"]
+        case .width:["Width":"1"]
+        case .mix,.delay,.reverb:["Mix":"0.3"]
+        case .lowPass:["Hz":"6000"]
+        case .compressor,.limiter,.normalize:["Threshold (dB)":self == .compressor ? "-12" : "-1"]
+        case .trim:["Start":"0","End":"0"]
+        case .crossfade:["Seconds":"1"]
+        case .choose:["Input":"A"]
+        default:[:]
+        }
+    }
+    static let ranges:[String:ClosedRange<Double>] = [
+        "Duration":6...60,"Steps":8...100,"Seed":0...2147483647,"BPM":30...240,"Guidance":1...12,
+        "Shift":1...6,"Threshold (dB)":(-36)...0,"Gain (dB)":(-48)...18,"Width":0...2,
+        "Hz":60...20000,"Mix":0...1,"Start":0...300,"End":0...300,"Seconds":0...20,"Strength":0.05...1
+    ]
+    static let compute = ["CPU + ANE","All","CPU + GPU","CPU"]
+}
+
+struct WorkflowNode: Codable, Identifiable, Equatable, Sendable {
+    var id = UUID()
+    var kind:StepKind
+    var values:[String:String]
+    var position = CGPoint.zero
+    var collapsed = false
+    var bypass = false
+    var group:UUID?
+    var note = ""
+    init(_ kind:StepKind) { self.kind = kind; values = kind.defaults }
+    func text(_ key:String) -> String { values[key] ?? kind.defaults[key] ?? "" }
+    func number(_ key:String) -> Double { Double(text(key)) ?? 0 }
+    var height:CGFloat { collapsed ? 64 : max(118,64+CGFloat(kind.inputs.count)*48) }
+    static let width:CGFloat = 224
+    func port(_ input:Int?) -> CGPoint {
+        CGPoint(x:position.x+(input == nil ? Self.width : 0), y:position.y+(collapsed ? 32 : 66+CGFloat(input ?? 0)*48))
+    }
+}
+
+struct NodeConnection: Codable, Hashable, Sendable {
+    let from:UUID
+    let to:UUID
+    let slot:Int
+}
+
+struct StudioCamera: Codable, Equatable, Sendable {
+    var center = CGPoint.zero
+    var zoom:CGFloat = 1
+    func screen(_ p:CGPoint,_ size:CGSize) -> CGPoint {
+        CGPoint(x:(p.x-center.x)*zoom+size.width/2,y:(p.y-center.y)*zoom+size.height/2)
+    }
+    func world(_ p:CGPoint,_ size:CGSize) -> CGPoint {
+        CGPoint(x:(p.x-size.width/2)/zoom+center.x,y:(p.y-size.height/2)/zoom+center.y)
+    }
+}
+
+struct WorkflowGraph: Codable, Equatable, Identifiable, Sendable {
+    var version = 1
+    var id = UUID()
+    var name = "Music"
+    var nodes = [WorkflowNode]()
+    var links = [NodeConnection]()
+    var camera = StudioCamera()
+    var bookmarks = [StudioCamera]()
+    var grid = true
+    var map = false
+    func node(_ id:UUID) -> WorkflowNode? { nodes.first { $0.id == id } }
+    func upstream(_ id:UUID,_ slot:Int) -> UUID? { links.first { $0.to == id && $0.slot == slot }?.from }
+    mutating func connect(_ from:UUID,_ to:UUID,_ slot:Int) throws {
+        guard upstream(to,slot) != from else { throw Issue("Already connected · متصل بالفعل") }
+        let previous = links
+        links.removeAll { $0.to == to && $0.slot == slot }
+        links.append(NodeConnection(from:from,to:to,slot:slot))
+        do { _ = try ordered() } catch { links = previous; throw error }
+    }
+
+    // Validate every edge, then optionally select just the dependency closure of the requested outputs.
+    func ordered(outputs:[UUID]? = nil) throws -> [WorkflowNode] {
+        guard version == 1, nodes.count <= 512, Set(nodes.map(\.id)).count == nodes.count,
+              links.count <= 3072, bookmarks.count <= 128, ([camera]+bookmarks).allSatisfy({
+                (0.025...4).contains($0.zoom) && abs($0.center.x)<1e8 && abs($0.center.y)<1e8
+              }) else { throw Issue("Invalid workflow · مخطط غير صالح") }
+        let index = Dictionary(uniqueKeysWithValues:nodes.map { ($0.id,$0) })
+        var parents = [UUID:[Int:UUID]]()
+        for edge in links {
+            guard let a = index[edge.from],let b = index[edge.to],b.kind.inputs.indices.contains(edge.slot),
+                  a.kind.output == b.kind.inputs[edge.slot].type,parents[b.id]?[edge.slot] == nil else {
+                throw Issue("Incompatible ports · منافذ غير متوافقة")
+            }
+            parents[b.id,default:[:]][edge.slot] = a.id
+        }
+        var visiting = Set<UUID>(), done = Set<UUID>()
+        var result = [WorkflowNode]()
+        func visit(_ id:UUID,required:Bool) throws {
+            if done.contains(id) { return }
+            guard visiting.insert(id).inserted,let node = index[id] else { throw Issue("Cycle or missing node · حلقة أو عقدة مفقودة") }
+            guard abs(node.position.x)<1e8,abs(node.position.y)<1e8, !node.bypass || node.kind.bypassable else { throw Issue(node.kind.title) }
+            for (key,range) in StepKind.ranges where node.kind.defaults[key] != nil {
+                guard let v = Double(node.text(key)),range.contains(v) else { throw Issue("Invalid value · قيمة غير صالحة · "+key) }
+            }
+            if node.kind == .model && !StepKind.compute.contains(node.text("Compute")) { throw Issue("Compute") }
+            for (i,port) in node.kind.inputs.enumerated() {
+                if required && node.bypass && i != 0 { continue }
+                if let src = parents[id]?[i] { try visit(src,required:required) }
+                else if required && !port.optional { throw Issue("Connect · صِل "+node.kind.title+" ← "+port.name) }
+            }
+            result.append(node)
+            done.insert(id)
+            visiting.remove(id)
+        }
+        if let outputs {
+            guard !outputs.isEmpty else { throw Issue("Add an output · أضف مخرجًا") }
+            for id in outputs { try visit(id,required:true) }
+        } else {
+            for node in nodes { try visit(node.id,required:false) }
+        }
+        return result
+    }
+
+    mutating func layout() {
+        guard let order = try? ordered() else { return }
+        var columns = [UUID:Int](), rows = [Int:CGFloat]()
+        for n in order {
+            let col = (links.filter { $0.to == n.id }.compactMap { columns[$0.from] }.max() ?? -1)+1
+            columns[n.id] = col
+            guard let i = nodes.firstIndex(where:{ $0.id == n.id }) else { continue }
+            nodes[i].position = CGPoint(x:CGFloat(col)*310,y:rows[col,default:0])
+            rows[col,default:0] += n.height+38
+        }
+    }
+
+    func bounds(_ ids:Set<UUID> = []) -> CGRect {
+        nodes.filter { ids.isEmpty || ids.contains($0.id) }.reduce(CGRect.null) {
+            $0.union(CGRect(origin:$1.position,size:CGSize(width:WorkflowNode.width,height:$1.height)))
+        }
+    }
+
+    static func read(_ data:Data) throws -> Self {
+        guard data.count <= 4_000_000 else { throw Issue("Workflow too large · الملف كبير جدًا") }
+        let graph = try JSONDecoder().decode(Self.self,from:data)
+        _ = try graph.ordered()
+        return graph
+    }
+}
