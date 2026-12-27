@@ -424,7 +424,8 @@ final class AudioStudio: ObservableObject {
         StudioActivity(.audio,title:Language.chosen.text(title)) { [weak self] in self?.cancel() }
     }
 
-    func add(_ urls: [URL], reference: Bool) {
+    func add(_ urls: [URL], reference: Bool,
+             onImported: (@MainActor (URL) -> Void)? = nil) {
         guard !busy && !recording && !urls.isEmpty else { return }
         stop()
         busy = true
@@ -453,6 +454,7 @@ final class AudioStudio: ObservableObject {
                     if result.converted { converted += 1 }
                     if result.info == nil || (reference && (result.info?.duration ?? 0) > 300) { longFiles += 1 }
                     saved += 1
+                    onImported?(result.url)
                 } catch is CancellationError { break }
                 catch { failures.append(source.lastPathComponent + " · " + error.localizedDescription) }
             }

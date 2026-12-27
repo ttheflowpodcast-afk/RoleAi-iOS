@@ -1,11 +1,7 @@
-## Resona · Build 107
+## Resona · Build 108
 
-- Download ACE-Step with a background URL session. Completed files can be reused after size and SHA-256 verification.
-- Music workflows and audio processing request continued execution with system progress on iOS 26. The Lock Screen and supported Dynamic Island devices can show progress. Quiet notifications provide a fallback when scheduling is unavailable and notification delivery is allowed.
-- Active recording, playback and monitoring can continue when leaving the app. Stop recording explicitly when finished.
-- The dock now trails the direction of motion with a softer return and single-pass symbols. Scrolling content fades beneath the top bar.
-- Choose System, Light or Dark above Language in Customize Resona. The haptic toggle remains. Home no longer displays a Dot. Voice profiles retain their characters.
+- Music Studio streams Qwen3 layer by layer on the CPU in CPU and CPU + Neural Engine modes, using the same full ACE-Step SFT weights. Core ML keeps the selected preference for the sampler and VAE.
+- Memory warnings now release cached intermediates without cancelling the music queue or deleting previews. The log reports completed Qwen layers and distinguishes user and system stops.
+- Choose Music reference in Simple mode to import or preview an authorized track. Its first 30 seconds guide timbre through the native VAE and conditioning graph. Disconnecting the reference retains the local recording.
 
-Install the unsigned IPA with SideStore. Existing model paths and weights are unchanged. ACE-Step still requires a separate 7.47 GB download for first use. iOS may suspend or cancel background work, particularly under memory pressure or when force-quitting. Reopen Music Studio and retry an interrupted install. Keep GPU workflows in the foreground. Physical device verification is pending.
-
-[Music Studio setup](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/MUSIC.md)
+Install the unsigned IPA using SideStore. Existing verified model files are reused. First-time generation requires the separate ACE-Step download. Background execution remains subject to iOS limits. Device memory, latency and sound quality still need physical iPhone validation.

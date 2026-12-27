@@ -1,5 +1,11 @@
 enum MusicCopy {
     static let ar:[String:String] = [
+        "Music reference":"موسيقى مرجعية",
+        "Reference hint":"يستخدم النموذج أول ٣٠ ثانية كحد أقصى لتوجيه الطابع الصوتي. يبقى الملف على جهازك.",
+        "Memory warning · releasing cache":"تحذير ذاكرة · جارٍ تحرير الذاكرة المؤقتة",
+        "System stopped background processing":"أوقف النظام المعالجة في الخلفية",
+        "Processing interrupted. Please retry.":"انقطعت المعالجة. أعد المحاولة.",
+        "Studio closed":"أُغلق الاستوديو","Stopped by user":"أوقفتَ العملية",
         "Text prompt":"وصف الموسيقى","Description":"صِف الموسيقى التي تتخيّلها","Lyrics":"كلمات الأغنية",
         "Music settings":"الإعدادات الموسيقية","Audio input":"إدخال صوتي","Personal voice":"صوت شخصي",
         "Flow scheduler":"جدولة التدفق","Conditioning":"التهيئة","ACE-Step sampler":"أخذ العينات · ACE-Step",
@@ -43,6 +49,7 @@ enum MusicCopy {
         "model":"نموذج","lyrics":"كلمات","scheduler":"جدولة","latent":"تمثيل كامن","conditioning":"تهيئة"
     ]
     static let en = [
+        "Reference hint":"Use up to the first 30 seconds to guide the timbre. The file stays on this device.",
         "Model details":"Experimental ACE-Step 1.5 SFT conversion by ewchampion on Hugging Face. Download 7.47 GB plus additional space for Core ML compilation. Downloads support background transfer. Retry an interrupted install to reuse completed files.",
         "Language hint":"Use a vocal language code such as ar, en or fr. Enter [Instrumental] for music without lyrics.",
         "Invalid workflow":"Could not read this Resona workflow"

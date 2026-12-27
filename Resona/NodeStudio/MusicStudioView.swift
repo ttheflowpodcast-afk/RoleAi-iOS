@@ -95,13 +95,12 @@ struct MusicStudioView:View {
         .onReceive(p.audio.$takes) { p.acceptTake($0) }
         .onChange(of:phase) { _,value in if value != .active { p.save() } }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in
-            p.cancel()
-            Task { await p.worker.clear() }
+            p.memoryWarning()
         }
         .onDisappear {
             StudioOrientation.music(false)
             p.save()
-            p.cancel()
+            if p.busy { p.cancel("Studio closed") }
             if p.audio.active != nil { p.audio.stop() }
             Task { await p.worker.clear() }
         }

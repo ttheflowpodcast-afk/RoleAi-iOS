@@ -224,6 +224,25 @@ struct WorkflowGraph: Codable, Equatable, Identifiable, Sendable {
     var map = false
     func node(_ id:UUID) -> WorkflowNode? { nodes.first { $0.id == id } }
     func upstream(_ id:UUID,_ slot:Int) -> UUID? { links.first { $0.to == id && $0.slot == slot }?.from }
+    // Commit the new input and edge together. Never replace an existing
+    // custom branch or a personal voice when a file picker returns late.
+    mutating func attachMusic(_ recording:String, to encoder:UUID) throws {
+        guard node(encoder)?.kind == .encode, upstream(encoder,4) == nil,
+              upstream(encoder,5) == nil, !recording.isEmpty, nodes.count < 512,
+              let target = node(encoder) else { throw Issue("Reference unavailable · تعذّرت إضافة المرجع") }
+        var source = WorkflowNode(.audio)
+        source.values["Recording"] = recording
+        source.position = CGPoint(x:target.position.x-300,y:target.position.y)
+        while nodes.contains(where:{ abs($0.position.x-source.position.x) < WorkflowNode.width &&
+            $0.position.y < source.position.y+source.height && source.position.y < $0.position.y+$0.height }) {
+            source.position.y += source.height + 24
+        }
+        var copy = self
+        copy.nodes.append(source)
+        try copy.connect(source.id,encoder,4)
+        self = copy
+    }
+
     mutating func connect(_ from:UUID,_ to:UUID,_ slot:Int) throws {
         guard upstream(to,slot) != from else { throw Issue("Already connected · متصل بالفعل") }
         let previous = links

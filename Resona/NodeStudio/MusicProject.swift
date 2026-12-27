@@ -38,6 +38,7 @@ final class MusicProject {
     var started:Date?
     var jobs = [(WorkflowGraph,UUID?)]()
     var current:Task<Void,Never>?
+    private var stopReason: String?
     var installing = false
     var ready = ACEPackage.installed
     var favorites = UserDefaults.standard.stringArray(forKey:"NodeFavorites") ?? []
@@ -82,6 +83,28 @@ final class MusicProject {
             try data.write(to:file(graph),options:.atomic)
         } catch { self.error = error.localizedDescription }
     }
+    func attachMusic(_ url:URL, to encoder:UUID) {
+        do {
+            var next = graph
+            try next.attachMusic(url.lastPathComponent,to:encoder)
+            snapshot()
+            graph = next
+            fitOnOpen = true
+            Touch.tap()
+        } catch { self.error = error.localizedDescription }
+    }
+
+    func importMusic(_ source:URL, to target:UUID) {
+        guard !busy,!audio.recording,!audio.busy else { return }
+        let project = graph.id
+        captureTarget = nil
+        audio.add([source],reference:false) { [weak self] url in
+            guard let self, self.graph.id == project else { return }
+            if self.graph.node(target)?.kind == .encode { self.attachMusic(url,to:target) }
+            else { self.bind(target,"Recording").wrappedValue = url.lastPathComponent }
+        }
+    }
+
     func capture(_ node:UUID) {
         if audio.recording { audio.stop();return }
         previousTakes = Set(audio.takes)
@@ -283,7 +306,7 @@ final class MusicProject {
     func install() {
         guard !busy else { return }
         installing = true; started = Date(); detail = "ACE-Step"
-        let transfer = StudioActivity(.music,title:"ACE-Step") { [weak self] in self?.cancel() }
+        let transfer = StudioActivity(.music,title:"ACE-Step") { [weak self] in self?.cancel("System stopped background processing") }
         current = Task {
             var success = false
             defer {
@@ -310,14 +333,25 @@ final class MusicProject {
         jobs.append((graph,target))
         next()
     }
-    func cancel() { jobs = []; current?.cancel() }
+    func memoryWarning() {
+        if busy && !installing { log.append(t("Memory warning · releasing cache")) }
+        Task { await worker.trimCache() }
+    }
+
+    func cancel(_ reason:String = "Stopped by user") {
+        guard let current, !current.isCancelled else { return }
+        stopReason = t(reason)
+        jobs = []
+        current.cancel()
+        if installing { log.append(t(reason)) }
+    }
     private func next() {
         guard !busy,!jobs.isEmpty else { return }
         let (request,target) = jobs.removeFirst()
         let assets = audio.workflowAssets()
-        started = Date(); detail = ""; states = [:]
+        started = Date(); detail = ""; states = [:]; stopReason = nil
         if activity == nil {
-            activity = StudioActivity(.music,title:t("Music Studio")) { [weak self] in self?.cancel() }
+            activity = StudioActivity(.music,title:t("Music Studio")) { [weak self] in self?.cancel("System stopped background processing") }
         }
         current = Task {
             var success = false
@@ -348,7 +382,14 @@ final class MusicProject {
                 Touch.tap(0.8)
             } catch {
                 for (id,value) in states where ["Processing","Loading model","Waiting"].contains(value) { states[id] = "Cancelled" }
-                if !Task.isCancelled { self.error = error.localizedDescription;Touch.tap(0.9) }
+                if Task.isCancelled || error is CancellationError {
+                    let reason = stopReason ?? t("Processing interrupted. Please retry.")
+                    log.append(reason)
+                    if stopReason == nil { self.error = reason }
+                } else {
+                    self.error = error.localizedDescription
+                    Touch.tap(0.9)
+                }
             }
         }
     }

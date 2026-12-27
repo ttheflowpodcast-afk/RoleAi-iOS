@@ -60,3 +60,25 @@ do {
     fatalError("Imported unsupported script")
 } catch {}
 print("ComfyUI audio mapping and unsupported-class rejection passed")
+
+for template in [StudioTemplate.song,.instrumental,.remix,.arabic,.darija] {
+    var g = template.graph()
+    let encoder = g.nodes.first { $0.kind == .encode }!.id
+    let originalLinks = g.links
+    try g.attachMusic("reference.wav",to:encoder)
+    let input = g.upstream(encoder,4)!
+    precondition(g.node(input)?.text("Recording") == "reference.wav")
+    precondition(g.links.dropLast().elementsEqual(originalLinks))
+    let restored = try WorkflowGraph.read(JSONEncoder().encode(g))
+    precondition(restored == g)
+    let plan = try g.ordered(outputs:[encoder]).map(\.id)
+    precondition(plan.contains(input) && plan.last == encoder)
+    do { try g.attachMusic("other.wav",to:encoder); fatalError("Replaced reference") } catch {}
+    precondition(restored == g)
+}
+var personal = StudioTemplate.personal.graph()
+let originalVoice = personal
+let conditioning = personal.nodes.first { $0.kind == .encode }!.id
+do { try personal.attachMusic("other.wav",to:conditioning); fatalError("Replaced personal voice") } catch {}
+precondition(personal == originalVoice)
+print("Music reference binding, branch preservation and persistence passed")

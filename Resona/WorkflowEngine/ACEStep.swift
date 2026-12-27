@@ -27,7 +27,6 @@ struct SongNoise {
 final class ACEStep {
     private var active:MLModel?
     private var key = ""
-    private var tokenizer:ACETokenizer?
     private var silentTimbre:[Float]?
     func unload() { active = nil; key = "" }
 
@@ -117,28 +116,47 @@ final class ACEStep {
         let keyName = details.text("Key").isEmpty ? "N/A" : details.text("Key")
         let text = "# Instruction\n\(instruction)\n\n# Caption\n\(caption)\n\n# Metas\n- bpm: \(Int(details.number("BPM")))\n- timesignature: 4\n- keyscale: \(keyName)\n- duration: \(seconds) seconds\n"
         let words = "# Languages\n\(lyrics.text("Language"))\n\n# Lyric\n\(lyrics.text("Lyrics"))"
-        if tokenizer == nil { tokenizer = try ACETokenizer(ACEPackage.root.appendingPathComponent("text_encoder/tokenizer.json")) }
-        guard let tokenizer else { throw Issue("Tokenizer") }
-        // The SFT prompts include an explicit EOS. Qwen's post-processor appends a second one.
-        let textIDs = try tokenizer.encode(text,limit:254)+[198,151643]
-        let lyricIDs = try tokenizer.encode(words,limit:767)+[151643]
-        let count = textIDs.count
-        report("Qwen3 · "+mode)
-        let model = try load("text_encoder",mode)
-        let states = try predict(model,["input_ids":ids(textIDs,[1,count]),"attention_mask":ids(Array(repeating:1,count:count),[1,count])],"hidden_states",[1,count,1024])
         unload()
+        let (textIDs,lyricIDs) = try autoreleasepool {
+            let tokenizer = try ACETokenizer(ACEPackage.root.appendingPathComponent("text_encoder/tokenizer.json"))
+            return try (tokenizer.encode(text,limit:254)+[198,151643],tokenizer.encode(words,limit:767)+[151643])
+        }
+        let count = textIDs.count
+        let states: [Float]
+        // Stream the same sparse FP32 model on CPU for CPU/ANE jobs. Do not
+        // expand the full Qwen table alongside the other networks on iPhone.
+        if mode == "CPU + ANE" || mode == "CPU" {
+            report("Qwen3 · CPU · 0/28")
+            let url = ACEPackage.root.appendingPathComponent("text_encoder.mlpackage/Data/com.apple.CoreML/weights/weight.bin")
+            let encoder = try ACEText(url:url)
+            states = try encoder.encode(textIDs) { layer in
+                report("Qwen3 · CPU · \(layer)/28")
+            }
+        } else {
+            report("Qwen3 · "+mode)
+            states = try autoreleasepool {
+                defer { unload() }
+                let model = try load("text_encoder",mode)
+                return try predict(model,["input_ids":ids(textIDs,[1,count]),"attention_mask":ids(Array(repeating:1,count:count),[1,count])],"hidden_states",[1,count,1024])
+            }
+        }
+        try Self.check()
         let weights = try ACETensors("dit/encoder")
         let projected = try weights.project(states,"encoder.text_projector",1024,2048)
         let tokenVectors = try ACETensors("text_encoder/embed_tokens").lookup(lyricIDs)
         report("Lyrics · كلمات")
         var packed = try weights.encode(tokenVectors,lyrics:true)
-        report("Timbre · خامة الصوت")
         if let reference {
-            let clip = try StudioPCM.read(reference)
-            let latent = try encodeAudio(clip,mode:mode,seconds:30)
-            unload()
+            report("Reference · VAE · "+mode)
+            let latent = try autoreleasepool {
+                defer { unload() }
+                let clip = try StudioPCM.read(reference,referenceWindow:true)
+                return try encodeAudio(clip,mode:mode,seconds:30)
+            }
+            report("Timbre · خامة الصوت")
             packed += try weights.encode(latent.samples,lyrics:false)
         } else {
+            report("Timbre · خامة الصوت")
             if silentTimbre == nil { silentTimbre = try weights.encode(silence(750),lyrics:false) }
             packed += silentTimbre ?? []
         }

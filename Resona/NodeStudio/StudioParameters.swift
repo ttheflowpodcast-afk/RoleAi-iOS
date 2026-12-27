@@ -16,10 +16,9 @@ struct SimpleMusicView:View {
                 }
                 if let encoder = p.graph.nodes.first(where:{$0.kind == .encode}),
                     p.graph.upstream(encoder.id,4) == nil && p.graph.upstream(encoder.id,5) == nil {
-                    Menu {
-                        Button(p.t("Reference audio")) { reference(.audio,encoder.id,4) }
-                        Button(p.t("Personal voice")) { reference(.voice,encoder.id,5) }
-                    } label: { Label(p.t("Add reference"),systemImage:"plus.circle").frame(minHeight:44) }
+                    MusicReferencePicker(p:p,audio:p.audio,encoder:encoder.id)
+                    Button(p.t("Personal voice"),systemImage:"person.wave.2") { reference(.voice,encoder.id,5) }
+                        .frame(minHeight:44)
                 }
                 DisclosureGroup(p.t("Advanced settings")) {
                     ForEach(simple.filter { ![.prompt,.lyrics,.details,.audio,.voice].contains($0.kind) }) { node in
@@ -44,12 +43,58 @@ struct SimpleMusicView:View {
         if let node = p.selected.first { p.panel = .inspect(node) }
     }
     private func section(_ node:WorkflowNode) -> some View {
-        VStack(alignment:.leading,spacing:10) {
-            Label(p.t(node.kind.title),systemImage:node.kind.symbol).font(.headline).foregroundStyle(.primary)
+        let links = p.graph.links.filter { $0.from == node.id && $0.slot == 4 && p.graph.node($0.to)?.kind == .encode }
+        let reference = node.kind == .audio && !links.isEmpty
+        return VStack(alignment:.leading,spacing:10) {
+            Label(p.t(reference ? "Music reference" : node.kind.title),systemImage:reference ? "music.note" : node.kind.symbol)
+                .font(.headline).foregroundStyle(.primary)
             StudioParameters(p:p,node:node,audio:p.audio)
+            if reference {
+                Text(p.t("Reference hint")).font(.footnote).foregroundStyle(.secondary)
+                if let link = links.first,links.count == 1 {
+                    Button(p.t("Disconnect"),systemImage:"link.badge.minus") {
+                        p.snapshot()
+                        p.graph.links.removeAll { $0 == link }
+                        if !p.graph.links.contains(where:{ $0.from == node.id }) {
+                            p.graph.nodes.removeAll { $0.id == node.id }
+                        }
+                        Touch.tap()
+                    }.frame(minHeight:44).disabled(p.busy || p.importingAudio)
+                }
+            }
         }
         .padding(16).background(Color(uiColor:.secondarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:20))
         .matchedGeometryEffect(id:node.id,in:space,properties:.frame)
+    }
+}
+
+private struct MusicReferencePicker: View {
+    let p:MusicProject
+    @ObservedObject var audio:AudioStudio
+    let encoder:UUID
+    @State private var importing = false
+
+    var body:some View {
+        VStack(alignment:.leading,spacing:8) {
+            Label(p.t("Music reference"),systemImage:"music.note").font(.headline)
+            Text(p.t("Reference hint")).font(.footnote).foregroundStyle(.secondary)
+            HStack {
+                Button(p.t("Browse files"),systemImage:"folder") { importing = true }
+                Spacer()
+                if !audio.takes.isEmpty {
+                    Menu {
+                        ForEach(audio.takes,id:\.self) { url in
+                            Button(audio.displayName(url,language:p.language)) { p.attachMusic(url,to:encoder) }
+                        }
+                    } label: { Label(p.t("Recordings"),systemImage:"waveform") }
+                }
+            }.frame(minHeight:44)
+            .disabled(p.busy || audio.busy || audio.recording)
+            .fileImporter(isPresented:$importing,allowedContentTypes:[.audio]) { result in
+                do { p.importMusic(try result.get(),to:encoder) }
+                catch { p.error = error.localizedDescription }
+            }
+        }.padding(16).background(Color(uiColor:.secondarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:20))
     }
 }
 
@@ -79,6 +124,12 @@ struct StudioParameters:View {
                             Text(audio.names[url.lastPathComponent] ?? url.lastPathComponent).tag(url.lastPathComponent)
                         }
                     }
+                    if let url = audio.takes.first(where:{ $0.lastPathComponent == binding.wrappedValue }) {
+                        let playing = audio.active == url && !audio.paused
+                        Button(p.t(playing ? "Pause" : "Preview"),systemImage:playing ? "pause.fill" : "play.fill") {
+                            audio.play(url)
+                        }.frame(minHeight:44).disabled(audio.recording || audio.busy || p.busy)
+                    }
                     HStack {
                         Button(p.t("Browse files"),systemImage:"folder") { importing = true }.disabled(audio.recording)
                         Spacer()
@@ -88,9 +139,7 @@ struct StudioParameters:View {
                     }.frame(minHeight:44).disabled(p.busy || audio.busy)
                     .fileImporter(isPresented:$importing,allowedContentTypes:[.audio]) { result in
                         do {
-                            let url = try result.get()
-                            p.previousTakes = Set(audio.takes); p.captureTarget = node.id
-                            audio.add([url],reference:false)
+                            p.importMusic(try result.get(),to:node.id)
                         } catch { p.error = error.localizedDescription }
                     }
 

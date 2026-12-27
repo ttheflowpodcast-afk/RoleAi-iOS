@@ -4,10 +4,11 @@ import Foundation
 struct StudioPCM {
     var channels:[[Float]] = [[],[]]
     var count:Int { channels[0].count }
-    static func read(_ url:URL) throws -> Self {
+    static func read(_ url:URL,referenceWindow:Bool = false) throws -> Self {
         let file = try AVAudioFile(forReading:url)
         let format = file.processingFormat
-        let plan = try AudioReadPlan(frames:file.length,rate:format.sampleRate,reference:false)
+        let frames = referenceWindow ? min(file.length,Int64(30*format.sampleRate)) : file.length
+        let plan = try AudioReadPlan(frames:frames,rate:format.sampleRate,reference:false)
         guard let stereo = AVAudioFormat(standardFormatWithSampleRate:48000,channels:2),
               let input = AVAudioPCMBuffer(pcmFormat:format,frameCapacity:8192),
               let output = AVAudioPCMBuffer(pcmFormat:stereo,frameCapacity:8192),

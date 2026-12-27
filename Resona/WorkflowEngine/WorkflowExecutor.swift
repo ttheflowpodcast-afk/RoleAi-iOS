@@ -57,6 +57,13 @@ actor WorkflowExecutor {
     private var active = false
     private var previousVoice = false
     func resetModels() { ace.unload(); cache.removeAll() }
+    // Serialized on the executor: never tear down a model in a prediction,
+    // invalidate user previews or cancel a graph on a memory warning.
+    func trimCache() {
+        cache = cache.filter { $0.value.value.cost <= 1024 }
+        if !active { ace.unload() }
+    }
+
     func clear() {
         ace.unload()
         cache.removeAll()
@@ -124,7 +131,11 @@ actor WorkflowExecutor {
                     throw Issue("Run a smaller branch · شغّل فرعًا أصغر")
                 }
             } catch {
-                report(RunEvent(id:id,state:Task.isCancelled ? "Cancelled" : "Failed",detail:error.localizedDescription))
+                if Task.isCancelled || error is CancellationError {
+                    report(RunEvent(id:id,state:"Cancelled"))
+                    throw CancellationError()
+                }
+                report(RunEvent(id:id,state:"Failed",detail:error.localizedDescription))
                 throw error
             }
         }
@@ -181,17 +192,21 @@ actor WorkflowExecutor {
             return .condition(try ace.condition(setting(1).text("Description"),setting(2),setting(3),reference,
                                                mode:setting(0).text("Compute"),edit:node.text("Edit") == "1",report:progress))
         case .vaeEncode:
+            defer { ace.unload() }
             let pcm = try StudioPCM.read(audio(1))
             return .latent(try ace.encodeAudio(pcm,mode:setting(0).text("Compute"),seconds:min(60,max(1,(pcm.count+47999)/48000))))
         case .sample:
             guard case .condition(let condition) = input[1] else { throw Issue("Conditioning") }
             var source:SongLatent?
             if case .latent(let value) = input[4] { source = value }
+            defer { ace.unload() }
+            progress("DiT · "+(try setting(0).text("Compute")))
             let data = try ace.sample(condition,seed:UInt64(setting(2).number("Seed")),schedule:setting(3),node:node,
                                       source:source,mode:setting(0).text("Compute")) { progress("\($0) / \($1)") }
             return .latent(data)
         case .decode:
             guard case .latent(let latent) = input[1] else { throw Issue("Latent") }
+            defer { ace.unload() }
             try ace.decode(latent,mode:setting(0).text("Compute")).save(url)
         case .conversion:
             guard let voice = input[1]?.voice,!assets.engine.isEmpty else { throw Issue("Install X-VC or Classic · ثبّت محرّك تحويل الصوت") }

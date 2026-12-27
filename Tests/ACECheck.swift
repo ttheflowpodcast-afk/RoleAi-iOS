@@ -44,5 +44,13 @@ struct ACECheck {
         let reference = try ace.encodeAudio(decoded,mode:mode,seconds:6)
         guard reference.frames == 150 else { throw Issue("VAE encoder length") }
         print("VAE re-encode passed")
+        ace.unload()
+        let guided = try ace.condition("Gentle instrumental with soft piano and brushed percussion",
+                                       lyrics,details,url,mode:mode,edit:false) { print($0) }
+        let timbre = (try tokenizer.encode("# Languages\nen\n\n# Lyric\n[Instrumental]",limit:767).count+1)*2048
+        guard guided.states.count == condition.states.count,
+              !guided.states[timbre..<(timbre+2048)].elementsEqual(condition.states[timbre..<(timbre+2048)])
+        else { throw Issue("Reference audio did not change timbre conditioning") }
+        print("Generated reference reached the SFT timbre encoder")
     }
 }
