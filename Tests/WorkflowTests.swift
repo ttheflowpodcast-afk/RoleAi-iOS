@@ -51,3 +51,12 @@ for count in [10,25,50,100,200] {
     print("Graph math only · \(count) nodes, layout and 60 camera/bounds iterations: \(elapsed)")
 }
 print("Workflow templates, round trips, dependency order and invalid edges passed")
+let apiPrompt = Data(#"{"1":{"class_type":"LoadAudio","inputs":{"audio":"external.wav"}},"2":{"class_type":"AudioAdjustVolume","inputs":{"volume":-3,"audio":["1",0]}},"3":{"class_type":"PreviewAudio","inputs":{"audio":["2",0]}}}"#.utf8)
+let imported = try ComfyAudioImport.read(apiPrompt)
+precondition(imported.nodes.count == 3 && imported.links.count == 2)
+precondition(imported.nodes[0].text("Recording").isEmpty && imported.nodes[1].number("Gain (dB)") == -3)
+do {
+    _ = try ComfyAudioImport.read(Data(#"{"1":{"class_type":"Unknown","inputs":{}}}"#.utf8))
+    fatalError("Imported unsupported script")
+} catch {}
+print("ComfyUI audio mapping and unsupported-class rejection passed")

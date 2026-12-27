@@ -8,16 +8,19 @@ permissions:
   contents: read
 jobs:
   inference:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
       - name: Compile the native music path
         run: |
+          if test -d /Applications/Xcode_26.3.app; then
+            sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          fi
           xcodebuild -version
           swiftc -O -swift-version 6 -strict-concurrency=complete -target arm64-apple-macosx15.0 \
             Resona/{AudioReadPlan,ConverterSource,ComputeReport,ModelDigest}.swift \
-            Resona/WorkflowEngine/{WorkflowGraph,ACE*,StudioPCM}.swift Tests/ACECheck.swift \
+            Resona/WorkflowEngine/{WorkflowGraph,ACE*,StudioPCM,StudioEffects}.swift Tests/ACECheck.swift \
             -o "$RUNNER_TEMP/ace-check"
       - name: Verify model installation and six-second audio round trip
         run: |

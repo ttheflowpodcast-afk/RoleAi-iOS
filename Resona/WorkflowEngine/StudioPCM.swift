@@ -135,6 +135,7 @@ struct StudioPCM {
                     }
                 }
                 for i in x.indices { x[i] = (1-mix)*x[i]+mix*wet[i] }
+            case .equalizer: Self.equalize(&x,node)
             case .lowPass:
                 let alpha = Float(1-exp(-2*Double.pi*node.number("Hz")/48000))
                 var last:Float = 0

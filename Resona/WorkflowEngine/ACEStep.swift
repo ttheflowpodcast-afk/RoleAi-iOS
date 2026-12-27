@@ -119,8 +119,9 @@ final class ACEStep {
         let words = "# Languages\n\(lyrics.text("Language"))\n\n# Lyric\n\(lyrics.text("Lyrics"))"
         if tokenizer == nil { tokenizer = try ACETokenizer(ACEPackage.root.appendingPathComponent("text_encoder/tokenizer.json")) }
         guard let tokenizer else { throw Issue("Tokenizer") }
-        let textIDs = try tokenizer.encode(text,limit:255)+[198]
-        let lyricIDs = try tokenizer.encode(words,limit:768)
+        // The SFT prompts include an explicit EOS. Qwen's post-processor appends a second one.
+        let textIDs = try tokenizer.encode(text,limit:254)+[198,151643]
+        let lyricIDs = try tokenizer.encode(words,limit:767)+[151643]
         let count = textIDs.count
         report("Qwen3 · "+mode)
         let model = try load("text_encoder",mode)

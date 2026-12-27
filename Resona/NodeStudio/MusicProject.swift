@@ -105,7 +105,9 @@ final class MusicProject {
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         do {
             guard let bytes = try url.resourceValues(forKeys:[.fileSizeKey]).fileSize,bytes <= 4_000_000 else { throw Issue(t("Invalid workflow")) }
-            var new = try WorkflowGraph.read(Data(contentsOf:url))
+            let data = try Data(contentsOf:url)
+            let isComfy = url.pathExtension.lowercased() == "json" && (try? JSONDecoder().decode(WorkflowGraph.self,from:data)) == nil
+            var new = try isComfy ? ComfyAudioImport.read(data) : WorkflowGraph.read(data)
             new.id = UUID()
             // Imported workflows never bind local recordings or profiles without selection.
             for i in new.nodes.indices {
@@ -115,7 +117,7 @@ final class MusicProject {
                 default:break
                 }
             }
-            open(new)
+            open(new,fit:isComfy)
         } catch { self.error = t("Invalid workflow")+" · "+error.localizedDescription }
     }
 

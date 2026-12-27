@@ -98,7 +98,11 @@ actor WorkflowExecutor {
                 let entry = Entry(signature:signature,value:value)
                 results[id] = entry
                 cache[id] = entry
-                let wave = node.kind == .preview ? try value.url.map { try StudioPCM.read($0).peaks() } ?? [] : []
+                var wave:[Float] = []
+                if let url = value.url,node.kind == .preview || node.kind == .spectrum {
+                    let pcm = try StudioPCM.read(url)
+                    wave = node.kind == .spectrum ? pcm.spectrum() : pcm.peaks()
+                }
                 report(RunEvent(id:id,state:node.bypass ? "Bypassed" : "Completed",url:value.url,peaks:wave))
                 if cache.values.reduce(0,{ $0+$1.value.cost }) > 64*1024*1024 {
                     cache = cache.filter { $0.value.value.cost <= 1024 || $0.key == id }
@@ -167,7 +171,8 @@ actor WorkflowExecutor {
             ace.unload()
             previousVoice = true
             _ = try await assets.inference.render(audio(0),refs:voice,output:url,mode:"CPU + ANE",k:4,progress:progress)
-        case .preview,.reroute:return .audio(try audio(0))
+        case .pitch,.stretch:try StudioPCM.read(audio(0)).processTimePitch(node).save(url)
+        case .spectrum,.preview,.reroute:return .audio(try audio(0))
         case .choose:return .audio(try audio(node.text("Input") == "B" ? 1 : 0))
         case .library:
             let folder = URL.documentsDirectory.appendingPathComponent("ResonaAudio")

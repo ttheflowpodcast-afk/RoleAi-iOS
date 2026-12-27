@@ -34,10 +34,12 @@ struct ACETokenizer {
         var ids = [Int]()
         let normalized = text.precomposedStringWithCanonicalMapping
         for match in pattern.matches(in:normalized,range:NSRange(normalized.startIndex...,in:normalized)) {
-            guard let range = Range(match.range,in:normalized), normalized[range].utf8.count <= 1024 else {
+            // Regex token boundaries can split a grapheme before an Arabic combining mark.
+            let part = (normalized as NSString).substring(with:match.range)
+            guard part.utf8.count <= 1024 else {
                 throw Issue("Shorten this word · اختصر هذه الكلمة")
             }
-            var pieces = normalized[range].utf8.map { symbols[Int($0)] }
+            var pieces = part.utf8.map { symbols[Int($0)] }
             while pieces.count > 1 {
                 var best = Int.max
                 var chosen = 0

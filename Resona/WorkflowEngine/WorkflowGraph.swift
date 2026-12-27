@@ -28,7 +28,7 @@ struct NodePort: Sendable {
 
 enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case prompt, lyrics, details, seed, audio, voice, model, schedule, encode, sample, decode, vaeEncode, conversion
-    case gain, trim, delay, reverb, lowPass, compressor, limiter, normalize, width, mix, join, crossfade, reroute, choose
+    case pitch, stretch, equalizer, spectrum, gain, trim, delay, reverb, lowPass, compressor, limiter, normalize, width, mix, join, crossfade, reroute, choose
     case preview, wav, aac, alac, library
     var id:Self { self }
     var category:String {
@@ -38,7 +38,7 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .model: "Models"
         case .encode,.vaeEncode: "Conditioning"
         case .sample,.schedule,.decode: "Music"
-        case .preview,.wav,.aac,.alac,.library: "Outputs"
+        case .spectrum,.preview,.wav,.aac,.alac,.library: "Outputs"
         case .choose,.reroute: "Utilities"
         default: "Audio effects"
         }
@@ -58,6 +58,9 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .decode:"VAE decode"
         case .vaeEncode:"VAE encode"
         case .conversion:"Voice conversion"
+        case .pitch:"Pitch shift"
+        case .stretch:"Time stretch"
+        case .spectrum:"Spectrum"
         case .lowPass:"Low-pass filter"
         case .width:"Stereo width"
         case .join:"Merge"
@@ -118,6 +121,9 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .sample:["Start":"0","End":"0","Strength":"1"]
         case .audio:["Recording":""]
         case .voice:["Profile":""]
+        case .pitch:["Semitones":"0"]
+        case .stretch:["Rate":"1"]
+        case .equalizer:["Bass":"0","Mid":"0","Treble":"0"]
         case .gain:["Gain (dB)":"0"]
         case .width:["Width":"1"]
         case .mix,.delay,.reverb:["Mix":"0.3"]
@@ -130,6 +136,7 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
     static let ranges:[String:ClosedRange<Double>] = [
+        "Semitones":(-12)...12,"Rate":0.5...2,"Bass":(-18)...18,"Mid":(-18)...18,"Treble":(-18)...18,
         "Duration":6...60,"Steps":8...100,"Seed":0...2147483647,"BPM":30...240,"Guidance":1...12,
         "Shift":1...6,"Threshold (dB)":(-36)...0,"Gain (dB)":(-48)...18,"Width":0...2,
         "Hz":60...20000,"Mix":0...1,"Start":0...300,"End":0...300,"Seconds":0...20,"Strength":0.05...1
