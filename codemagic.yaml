@@ -1,0 +1,38 @@
+workflows:
+  roleai-unsigned:
+    name: RoleAi - unsigned iPhone IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "codemagic-ipa-*"
+          include: true
+    environment:
+      xcode: "26.3"
+    scripts:
+      - name: Build RoleAi
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project RoleAi.xcodeproj -scheme RoleAi -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee build-xcode.log
+      - name: Package and verify unsigned IPA
+        script: |
+          set -euo pipefail
+          mkdir -p Payload
+          ditto build/Build/Products/Release-iphoneos/RoleAi.app Payload/RoleAi.app
+          app=Payload/RoleAi.app
+          test -x "$app/RoleAi"
+          lipo "$app/RoleAi" -verify_arch arm64
+          test -s "$app/Assets.car"
+          plutil -lint "$app/Info.plist"
+          ditto -c -k --keepParent --norsrc Payload RoleAi-unsigned.ipa
+          unzip -tq RoleAi-unsigned.ipa
+          shasum -a 256 RoleAi-unsigned.ipa > SHA256SUMS
+    artifacts:
+      - RoleAi-unsigned.ipa
+      - SHA256SUMS
+      - build-xcode.log
