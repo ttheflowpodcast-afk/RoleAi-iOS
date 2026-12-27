@@ -6,7 +6,7 @@ struct ACECheck {
     static func main() async throws {
         let bits:[UInt16] = [0,1,0x3c00,0xc000,0x7bff]
         let wide = bits.withUnsafeBytes { ACETensors.expandHalf($0,count:bits.count) }
-        guard wide == [0,1.0/16777216,1,-2,65504] else { throw Issue("FP16 conversion") }
+        guard wide == [0,Float(1)/16777216,1,-2,65504] else { throw Issue("FP16 conversion") }
         try await ACEPackage.install { print($0) }
         try render()
     }
