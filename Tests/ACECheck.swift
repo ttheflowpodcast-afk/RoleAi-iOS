@@ -1,6 +1,6 @@
 import Foundation
 
-// Opt-in Apple Silicon check. Use an original instrumental prompt and discard all output.
+// Native Core ML check. Use an original instrumental prompt and discard all output.
 @main
 struct ACECheck {
     static func main() async throws {
@@ -9,8 +9,17 @@ struct ACECheck {
     }
 
     static func render() throws {
+        let tokenizer = try ACETokenizer(ACEPackage.root.appendingPathComponent("text_encoder/tokenizer.json"))
+        let darija = try tokenizer.encode("غنّي ليا بالدارجة المغربية",limit:64)
+        guard darija == [134483,73771,14558,56794,124075,124476,125573,125168,53479,81778,125600,151643] else {
+            throw Issue("Darija tokenizer mismatch")
+        }
         let ace = ACEStep()
+        #if arch(arm64)
         let mode = "CPU + ANE"
+        #else
+        let mode = "CPU"
+        #endif
         var lyrics = WorkflowNode(.lyrics)
         lyrics.values["Lyrics"] = "[Instrumental]"
         var details = WorkflowNode(.details)

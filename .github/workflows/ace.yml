@@ -1,4 +1,4 @@
-name: ACE-Step SFT on Apple Silicon
+name: ACE-Step SFT on macOS
 on:
   workflow_dispatch:
   push:
@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   inference:
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
@@ -18,7 +18,7 @@ jobs:
             sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
           fi
           xcodebuild -version
-          swiftc -O -swift-version 6 -strict-concurrency=complete -target arm64-apple-macosx15.0 \
+          swiftc -O -swift-version 6 -strict-concurrency=complete -target x86_64-apple-macosx15.0 \
             Resona/{AudioReadPlan,ConverterSource,ComputeReport,ModelDigest}.swift \
             Resona/WorkflowEngine/{WorkflowGraph,ACE*,StudioPCM,StudioEffects}.swift Tests/ACECheck.swift \
             -o "$RUNNER_TEMP/ace-check"
