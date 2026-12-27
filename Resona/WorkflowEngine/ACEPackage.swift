@@ -65,6 +65,11 @@ enum ACEPackage {
         var metadata = URLResourceValues()
         metadata.isExcludedFromBackup = true
         try folder.setResourceValues(metadata)
+        let remaining = files.filter { !$0.validSize }.reduce(0) { $0+$1.size }
+        let capacity = try folder.resourceValues(forKeys:[.volumeAvailableCapacityForImportantUsageKey])
+        if let available = capacity.volumeAvailableCapacityForImportantUsage,available < Int64(remaining)+5_000_000_000 {
+            throw Issue("Free space for ACE-Step and Core ML · وفّر مساحة للتنزيل وتجميع النماذج")
+        }
         let session = URLSession(configuration:.ephemeral)
         defer { session.invalidateAndCancel() }
         for (i,file) in files.enumerated() {

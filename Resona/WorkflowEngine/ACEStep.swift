@@ -72,7 +72,7 @@ final class ACEStep {
             }
             let result:[Float]
             if contiguous && value.dataType == .float16 {
-                result = value.withUnsafeBytes { $0.bindMemory(to:Float16.self).prefix(stride).map(Float.init) }
+                result = value.withUnsafeBytes { ACETensors.expandHalf($0,count:stride) }
             } else if contiguous && value.dataType == .float32 {
                 result = value.withUnsafeBytes { Array($0.bindMemory(to:Float.self).prefix(stride)) }
             } else {

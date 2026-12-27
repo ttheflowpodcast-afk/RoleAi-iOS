@@ -33,6 +33,25 @@ struct ACETensors {
         return data.withUnsafeBytes { Array($0.bindMemory(to:Float.self)) }
     }
 
+    static func expandHalf(_ buffer:UnsafeRawBufferPointer,count:Int) -> [Float] {
+        #if os(macOS) && arch(x86_64)
+        // Swift does not expose Float16 on Intel Macs. Widen the same IEEE binary16 values.
+        return buffer.bindMemory(to:UInt16.self).prefix(count).map { bits in
+            let sign = UInt32(bits & 0x8000) << 16
+            let exponent = UInt32((bits >> 10) & 31)
+            let fraction = UInt32(bits & 1023)
+            if exponent == 0 {
+                let subnormal = Float(fraction) / 16777216
+                return sign == 0 ? subnormal : -subnormal
+            }
+            let biased:UInt32 = exponent == 31 ? 255 : exponent + 112
+            return Float(bitPattern:sign | (biased << 23) | (fraction << 13))
+        }
+        #else
+        return buffer.bindMemory(to:Float16.self).prefix(count).map(Float.init)
+        #endif
+    }
+
     func lookup(_ ids:[Int]) throws -> [Float] {
         let name = "embed_tokens.weight"
         guard let entry = entries[name],entry.shape == [151669,1024],entry.dtype == "F16" else { throw Issue(name) }
@@ -41,7 +60,7 @@ struct ACETensors {
             guard (0..<151669).contains(id) else { throw Issue(name) }
             try file.seek(toOffset:UInt64(base+entry.data_offsets[0]+id*2048))
             guard let data = try file.read(upToCount:2048),data.count == 2048 else { throw Issue(name) }
-            data.withUnsafeBytes { result.append(contentsOf:$0.bindMemory(to:Float16.self).map(Float.init)) }
+            data.withUnsafeBytes { result.append(contentsOf:Self.expandHalf($0,count:1024)) }
         }
         return result
     }
