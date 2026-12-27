@@ -45,46 +45,21 @@ struct Personalization: View {
     @AppStorage("Ink") private var ink = "graphite"
     @AppStorage("ResonaLanguage") private var language = Language.system
     @AppStorage("Haptics") private var haptics = true
-    @AppStorage("HapticScale") private var strength = 0.85
     @Binding var appearance: String
-
-    private func style(_ id:String, name:String) -> some View {
-        let selected = appearance == id
-        return Button {
-            guard !selected else { return }
-            appearance = id
-            Touch.tap(0.7)
-        } label: {
-            VStack(spacing:7) {
-                RoundedRectangle(cornerRadius:15)
-                    .fill(id == "dark" ? Color(white:0.085) : .white)
-                    .overlay {
-                        if id == "system" {
-                            GeometryReader { box in
-                                Color(white:0.085).frame(width:box.size.width/2)
-                            }.clipShape(RoundedRectangle(cornerRadius:15))
-                        }
-                        ResonaMark(size:36).foregroundStyle(.white).blendMode(.difference)
-                    }
-                    .compositingGroup()
-                    .frame(height:72)
-                    .overlay(RoundedRectangle(cornerRadius:15).strokeBorder(.primary.opacity(selected ? 1 : 0.13),lineWidth:selected ? 2 : 1))
-                Text(language.text(name)).font(.subheadline.weight(selected ? .semibold : .regular))
-                    .lineLimit(1).minimumScaleFactor(0.68)
-                Image(systemName:selected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(selected ? .primary : .tertiary)
-            }.contentShape(Rectangle())
-        }.buttonStyle(CapturePress()).accessibilityAddTraits(selected ? .isSelected : [])
-    }
 
     var body: some View {
         Form {
-            Section(language.text("Appearance")) {
-                HStack(spacing:12) {
-                    style("system",name:"System")
-                    style("light",name:"Light")
-                    style("dark",name:"Dark")
-                }.padding(.vertical,8)
+            Section {
+                Picker(selection:$appearance) {
+                    Text(language.text("System")).tag("system")
+                    Text(language.text("Light")).tag("light")
+                    Text(language.text("Dark")).tag("dark")
+                } label: {
+                    Label(language.text("Appearance"),systemImage:"circle.lefthalf.filled")
+                }
+                .pickerStyle(.menu)
+                .tint(.secondary)
+                .onChange(of:appearance) { _,_ in Touch.tap(0.45) }
                 Picker(selection:$language) {
                     ForEach(Language.allCases,id:\.self) { Text($0.name).tag($0) }
                 } label: { Label(language.text("Language"),systemImage:"globe") }
@@ -102,15 +77,6 @@ struct Personalization: View {
             Section {
                 Toggle(isOn:$haptics) { Label(language.text("Haptics"),systemImage:"hand.tap") }
                     .tint(Color(uiColor:.systemTeal))
-                if haptics {
-                    HStack {
-                        Image(systemName:"waveform.low").accessibilityHidden(true)
-                        Slider(value:$strength,in:0.25...1,step:0.05,onEditingChanged:{ editing in
-                            if !editing { Touch.tap(1) }
-                        }).tint(Color(uiColor:.label)).accessibilityLabel(language.text("Haptic strength"))
-                        Image(systemName:"waveform.high").accessibilityHidden(true)
-                    }
-                }
             }
         }.navigationTitle(language.text("Customize Resona")).navigationBarTitleDisplayMode(.inline)
     }

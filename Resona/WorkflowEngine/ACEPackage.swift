@@ -11,7 +11,7 @@ enum ACEPackage {
             files.allSatisfy { $0.validSize }
     }
 
-    struct File {
+    struct File: Sendable {
         let name: String
         let size: Int
         let sha: String
@@ -25,6 +25,12 @@ enum ACEPackage {
             let suffix = parts[1].hasPrefix("Data/") || parts[1] == "Manifest.json" ? ".mlpackage/" : "/"
             return root.appendingPathComponent(String(parts[0])+suffix+parts[1])
         }
+        var source: URL {
+            URL(string:"https://huggingface.co/ewchampion/acestep-sft-4bit/resolve/")!
+                .appendingPathComponent(revision).appendingPathComponent(name)
+        }
+        var stage: URL { root.appendingPathComponent(sha+".download") }
+        var staged: Bool { (try? stage.resourceValues(forKeys:[.fileSizeKey]).fileSize) == size }
         var validSize: Bool { (try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize) == size }
         func verify(_ location: URL) throws -> Bool {
             guard (try location.resourceValues(forKeys:[.fileSizeKey])).fileSize == size else { return false }
@@ -59,30 +65,50 @@ enum ACEPackage {
         File("vae_encoder/Manifest.json", 617, "f6649fc03664cec34142e3e6bc6bd76fe2e96a4f6d3419fdfc0db83a942e711e")    ]
 
     static func install(_ report: @Sendable (String) -> Void) async throws {
+        try await install(progress:{ _,_,_ in },report)
+    }
+
+    static func install(progress: @escaping @MainActor @Sendable (String,Int,Int) -> Void,
+                        _ report: @Sendable (String) -> Void) async throws {
         let fm = FileManager.default
         var folder = root
         try fm.createDirectory(at:folder,withIntermediateDirectories:true)
         var metadata = URLResourceValues()
         metadata.isExcludedFromBackup = true
         try folder.setResourceValues(metadata)
-        let remaining = files.filter { !$0.validSize }.reduce(0) { $0+$1.size }
+        var required = [File]()
+        for (i,file) in files.enumerated() {
+            try Task.checkCancellation()
+            if file.validSize {
+                await progress("SHA-256",i,files.count)
+                if try file.verify(file.url) { continue }
+            }
+            required.append(file)
+        }
+        let remaining = required.filter { !$0.staged }.reduce(0) { $0+$1.size }
         let capacity = try folder.resourceValues(forKeys:[.volumeAvailableCapacityForImportantUsageKey])
         if let available = capacity.volumeAvailableCapacityForImportantUsage,available < Int64(remaining)+5_000_000_000 {
             throw Issue("Free space for ACE-Step and Core ML · وفّر مساحة للتنزيل وتجميع النماذج")
         }
+        #if os(iOS)
+        try await ModelTransfers.shared.fetch(required) { bytes,total in
+            progress("Downloading",bytes,total)
+        }
+        #else
         let session = URLSession(configuration:.ephemeral)
         defer { session.invalidateAndCancel() }
-        for (i,file) in files.enumerated() {
+        #endif
+        for (i,file) in required.enumerated() {
             try Task.checkCancellation()
-            report("\(i+1)/\(files.count) · \(file.name)")
-            if file.validSize, try file.verify(file.url) { continue }
-            let source = "https://huggingface.co/ewchampion/acestep-sft-4bit/resolve/"+revision+"/"+file.name
-            guard let url = URL(string:source) else { throw Issue(file.name) }
-            var request = URLRequest(url:url)
-            request.timeoutInterval = 300
-            let (tmp,response) = try await session.download(for:request)
-            defer { try? fm.removeItem(at:tmp) }
-            guard (response as? HTTPURLResponse)?.statusCode == 200, try file.verify(tmp) else {
+            await progress("SHA-256",i,required.count)
+            #if os(iOS)
+            let tmp = file.stage
+            #else
+            let (tmp,response) = try await session.download(from:file.source)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Issue(file.name) }
+            #endif
+            guard try file.verify(tmp) else {
+                try? fm.removeItem(at:tmp)
                 throw Issue("SHA256 · "+file.name)
             }
             let model = compiled(String(file.name.split(separator:"/")[0]))
@@ -91,8 +117,10 @@ enum ACEPackage {
             if fm.fileExists(atPath:file.url.path) { try fm.removeItem(at:file.url) }
             try fm.moveItem(at:tmp,to:file.url)
         }
-        for name in models where !fm.fileExists(atPath:compiled(name).path) {
+        let pending = models.filter { !fm.fileExists(atPath:compiled($0).path) }
+        for (index,name) in pending.enumerated() {
             try Task.checkCancellation()
+            await progress("Core ML",index,pending.count)
             report("Core ML · "+name)
             let result = try await MLModel.compileModel(at:root.appendingPathComponent(name+".mlpackage"))
             try fm.moveItem(at:result,to:compiled(name))

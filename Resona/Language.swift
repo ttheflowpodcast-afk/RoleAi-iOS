@@ -105,6 +105,9 @@ Dark|داكن|Sombre|深色|Oscuro|Escuro|Dunkel|ダーク
 Light|فاتح|Clair|浅色|Claro|Claro|Hell|ライト
 System|النظام|Système|系统|Sistema|Sistema|System|システム
 New|جديد|Nouveau|新建|Nuevo|Novo|Neu|新規
+Processing|جارٍ التنفيذ|Traitement en cours|正在处理|Procesando|Processando|Verarbeitung|処理中
+Stopped|توقفت العملية|Arrêté|已停止|Detenido|Interrompido|Angehalten|停止しました
+Downloading|جارٍ التنزيل|Téléchargement|正在下载|Descargando|Baixando|Download läuft|ダウンロード中
 Done|تم|Terminé|完成|Listo|Pronto|Fertig|完了
 Models and processing|النماذج والمعالجة|Modèles et traitement|模型和处理|Modelos y procesamiento|Modelos e processamento|Modelle und Verarbeitung|モデルと処理
 Haptics|الاستجابة اللمسية|Retour haptique|触感反馈|Respuesta háptica|Resposta tátil|Haptik|触覚

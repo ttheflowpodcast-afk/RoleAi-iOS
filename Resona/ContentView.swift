@@ -230,22 +230,6 @@ struct ContentView: View {
 
     private var workspace: some View {
         VStack(spacing:0) {
-            HStack {
-                Button { reveal(true) } label: {
-                    StudioMark(name:"menu",size:24).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
-                }.accessibilityLabel(say("Tools"))
-                Spacer()
-                if page != 3 {
-                    HStack(spacing:5) {
-                        ResonaMark(size:23)
-                        Text(verbatim:"Resona").font(.headline).tracking(-0.3)
-                    }.environment(\.layoutDirection,.leftToRight)
-                }
-                Spacer()
-                Button { go(1) } label: {
-                    StudioMark(name:"waveform",size:24).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
-                }.accessibilityLabel(say("Voices"))
-            }.buttonStyle(CapturePress()).padding(.horizontal,17).padding(.vertical,6).disabled(blocked)
             ZStack {
                 Group {
                     switch page {
@@ -263,6 +247,23 @@ struct ContentView: View {
                     .transition(.opacity)
             }
             .animation(reduceMotion ? nil : .easeInOut(duration:0.18),value:page)
+            .safeAreaBar(edge:.top,spacing:0) {
+                HStack {
+                    Button { reveal(true) } label: {
+                        StudioMark(name:"menu",size:24).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
+                    }.accessibilityLabel(say("Tools"))
+                    Spacer()
+                    HStack(spacing:5) {
+                        ResonaMark(size:23)
+                        Text(verbatim:"Resona").font(.headline).tracking(-0.3)
+                    }.environment(\.layoutDirection,.leftToRight)
+                    Spacer()
+                    Button { go(1) } label: {
+                        StudioMark(name:"waveform",size:24).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
+                    }.accessibilityLabel(say("Voices"))
+                }.buttonStyle(CapturePress()).padding(.horizontal,17).padding(.vertical,6).disabled(blocked)
+            }
+            .scrollEdgeEffectStyle(.soft,for:.top)
             if !composing && !blocked {
                 StudioDock(page:page,language:language,go:go).padding(.vertical,2)
             }
@@ -272,13 +273,6 @@ struct ContentView: View {
     private var home: some View {
         VStack(spacing:12) {
             Spacer()
-            Button {
-                if let name = audio.selectedProfile { editPortrait(name) } else { go(1) }
-            } label: {
-                VoiceDot(portrait:audio.selectedProfile.map { audio.portrait($0) } ?? Portrait(style:16),
-                         animated:!drawer, level:audio.levels.last ?? 0)
-                    .frame(width:composing ? 76 : 138,height:composing ? 76 : 138)
-            }.buttonStyle(CapturePress()).accessibilityLabel(say("Voices")).disabled(blocked)
             Text(say("What will you create today?")).font(.title2.weight(.medium)).multilineTextAlignment(.center)
             Text(say("Your voice, new possibilities.")).font(.title3).foregroundStyle(.secondary)
             Spacer()
@@ -288,6 +282,9 @@ struct ContentView: View {
                 Menu {
                     Button { openSource(.conversion) } label: { Label(say("Import audio"),systemImage:"folder") }
                     Button { page = 1; openSource(.reference) } label: { Label(say("Reference voice"),systemImage:"person.wave.2") }
+                    Button {
+                        if let name = audio.selectedProfile { editPortrait(name) } else { go(1) }
+                    } label: { Label(say("Voices"),systemImage:"person.crop.circle") }
                     Button(say("Images")) { go(7) }
                 } label: { StudioMark(name:"plus",size:23).frame(width:44,height:46).contentShape(Rectangle()) }
                     .accessibilityLabel(say("Import")).disabled(blocked)
@@ -485,7 +482,10 @@ struct ContentView: View {
             audio.memoryPressure()
         }
         .onChange(of: phase) { _, state in
-            if state == .background { narrator.stop(); audio.stop(); audio.cancel(); audio.releaseCache() }
+            if state == .background && !audio.busy && !audio.recording && !streaming &&
+                audio.active == nil && !audio.playingPreview && !musicStudio {
+                audio.releaseCache()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main)) { _ in audio.stop() }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification).receive(on: DispatchQueue.main)) { n in

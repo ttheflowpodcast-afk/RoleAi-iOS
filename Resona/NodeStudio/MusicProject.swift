@@ -47,6 +47,7 @@ final class MusicProject {
     var fitOnOpen = true
     let audio:AudioStudio
     let language:Language
+    @ObservationIgnored private var activity: StudioActivity?
     @ObservationIgnored let worker = WorkflowExecutor()
     @ObservationIgnored var autosave:Task<Void,Never>?
     @ObservationIgnored private var editStart:WorkflowGraph?
@@ -282,12 +283,24 @@ final class MusicProject {
     func install() {
         guard !busy else { return }
         installing = true; started = Date(); detail = "ACE-Step"
+        let transfer = StudioActivity(.music,title:"ACE-Step") { [weak self] in self?.cancel() }
         current = Task {
-            defer { current = nil; installing = false; started = nil; detail = "";ready = ACEPackage.installed }
+            var success = false
+            defer {
+                transfer.finish(success && !Task.isCancelled)
+                current = nil; installing = false; started = nil; detail = ""; ready = ACEPackage.installed
+            }
             do {
-                try await ACEPackage.install { [weak self] message in
-                    Task { @MainActor in self?.detail = message }
+                try await ACEPackage.install(progress:{ [weak self] stage,amount,count in
+                    guard let self else { return }
+                    let label = stage == "Downloading" ? "\(amount * 100 / count)%" : "\(amount)/\(count)"
+                    let text = self.t(stage)+" · "+label
+                    self.detail = text
+                    transfer.update(text,completed:amount,of:count)
+                }) { [weak self] message in
+                    Task { @MainActor in if self?.installing == true { self?.detail = message } }
                 }
+                success = true
                 Touch.tap(0.8)
             } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
         }
@@ -303,8 +316,16 @@ final class MusicProject {
         let (request,target) = jobs.removeFirst()
         let assets = audio.workflowAssets()
         started = Date(); detail = ""; states = [:]
+        if activity == nil {
+            activity = StudioActivity(.music,title:t("Music Studio")) { [weak self] in self?.cancel() }
+        }
         current = Task {
+            var success = false
             defer {
+                if jobs.isEmpty {
+                    activity?.finish(success && !Task.isCancelled)
+                    activity = nil
+                }
                 started = nil; current = nil; detail = ""
                 audio.reloadMusic()
                 next()
@@ -323,6 +344,7 @@ final class MusicProject {
                 }
                 stream.continuation.finish()
                 await events.value
+                success = true
                 Touch.tap(0.8)
             } catch {
                 for (id,value) in states where ["Processing","Loading model","Waiting"].contains(value) { states[id] = "Cancelled" }
@@ -335,6 +357,14 @@ final class MusicProject {
         states[event.id] = event.state
         guard let node = request.node(event.id) else { return }
         detail = t(node.kind.title)+" · "+(event.detail.isEmpty ? t(event.state) : event.detail)
+        if event.state != "Waiting" {
+            let finished = states.values.filter { ["Completed","Cached","Bypassed"].contains($0) }.count
+            let step = node.kind == .sample ? StudioProgress(event.detail) : nil
+            let measure = step?.label ?? "\(finished)/\(states.count)"
+            let scale = step?.total ?? 1
+            activity?.update(t(node.kind.title)+" · "+measure,
+                             completed:finished * scale + (step?.completed ?? 0),of:states.count * scale)
+        }
         log.append(detail)
         if log.count > 250 { log.removeFirst() }
         if let url = event.url {

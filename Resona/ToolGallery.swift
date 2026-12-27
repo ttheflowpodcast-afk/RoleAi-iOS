@@ -99,7 +99,6 @@ struct ToolGallery: View {
         }
         .mask {
             VStack(spacing:0) {
-                LinearGradient(colors:[.clear,.black],startPoint:.top,endPoint:.bottom).frame(height:14)
                 Color.black
                 LinearGradient(colors:[.black,.clear],startPoint:.top,endPoint:.bottom).frame(height:18)
             }

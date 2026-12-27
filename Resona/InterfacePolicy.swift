@@ -38,6 +38,8 @@ struct DockMotion {
     private(set) var x: CGFloat
     private(set) var lift: CGFloat = 0
     private(set) var stretch: CGFloat = 0
+    private(set) var wake: CGFloat = 0
+    private var wakeVelocity: CGFloat = 0
     private(set) var tracking = false
     private(set) var target: CGFloat
     private var origin: CGFloat = 0
@@ -52,8 +54,12 @@ struct DockMotion {
         target = center
     }
 
+    // Keep the leading edge close to the finger. Most elongation trails
+    // the gesture, then flows through the center on reversal.
+    var opticalCenter: CGFloat { x - 4.5 * wake }
+
     var size: CGSize {
-        CGSize(width:64 + 12*lift + 10*stretch, height:40 + 14*lift - 3*stretch)
+        CGSize(width:64 + 11*lift + 13*stretch, height:40 + 12*lift - 4*stretch)
     }
 
     private static func resist(_ value: CGFloat) -> CGFloat {
@@ -118,19 +124,27 @@ struct DockMotion {
     mutating func advance(_ seconds: CGFloat) -> Bool {
         let dt = min(1/20,max(0,seconds))
         contact = max(0,contact-dt)
-        Self.step(&flight,&velocity,32,dt)
+        Self.step(&flight,&velocity,29,dt)
         if abs(flight) < 0.02 && abs(velocity) < 1 { flight = 0; velocity = 0 }
         x = target + flight
         let raised = tracking || contact > 0 || abs(flight) > 6
         let goal: CGFloat = raised ? 1 : 0
         var height = lift-goal
-        Self.step(&height,&liftVelocity,raised ? 48 : 34,dt)
+        Self.step(&height,&liftVelocity,raised ? 44 : 27,dt)
         if abs(height) < 0.001 && abs(liftVelocity) < 0.04 { height = 0; liftVelocity = 0 }
         lift = min(1,max(0,height+goal))
-        let tension = min(1,abs(speed+velocity)/1150) * lift
+        let flow = min(1,max(-1,(speed+velocity)/1050)) * lift
+        var tail = wake-flow
+        Self.step(&tail,&wakeVelocity,42,dt)
+        wake = tail + flow
+        if abs(wake) < 0.001 && abs(wakeVelocity) < 0.04 && abs(flow) < 0.001 {
+            wake = 0
+            wakeVelocity = 0
+        }
+        let tension = abs(flow)
         stretch += (tension-stretch)*(1-exp(-26*dt))
-        speed *= exp(-22*dt)
+        speed *= exp(-17*dt)
         if stretch < 0.001 && tension < 0.001 { stretch = 0 }
-        return flight != 0 || lift != goal || stretch != 0 || contact > 0
+        return flight != 0 || lift != goal || stretch != 0 || wake != 0 || contact > 0
     }
 }

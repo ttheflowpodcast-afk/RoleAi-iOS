@@ -108,6 +108,7 @@ struct StudioDock: View {
                 if grab == nil {
                     grab = center(nearest(start))
                     hover = nearest(start)
+                    if hover == current { Touch.tap(0.22) }
                 }
                 if !reduced {
                     animator.move(start:start,translation:value.translation.width,velocity:value.velocity.width)
@@ -135,25 +136,20 @@ struct StudioDock: View {
             }
     }
 
-    private func icon(_ slot: Int, x: CGFloat, lift: CGFloat) -> some View {
+    private func icon(_ slot: Int, x: CGFloat) -> some View {
         let id = ids[slot]
         let proximity = min(1,max(0,(DockPosition.stride/2+10-abs(x-center(slot)))/20))
         let strength = proximity*proximity*(3-2*proximity)
         return Group {
-            if id == 3 || id == 4 {
-                let mark = id == 3 ? "house" : "grid"
-                StudioMark(name:mark,size:22)
-                    .overlay { StudioMark(name:mark,size:22,filled:true).opacity(strength) }
-            } else if id == 5 {
-                StudioMark(name:"waveform",size:22)
-                    .overlay { StudioMark(name:"waveform",size:22).offset(x:0.6).opacity(strength) }
+            if id == 3 || id == 4 || id == 5 {
+                let mark = id == 3 ? "house" : id == 4 ? "grid" : "waveform"
+                StudioMark(name:mark,size:22,emphasis:strength)
             } else {
                 Image(systemName:middle.symbol).font(.system(size:20,weight:.medium))
             }
         }
         .foregroundStyle(Color.primary)
         .opacity(0.59+0.41*strength)
-        .scaleEffect(reduced ? 1 : 1+strength*(0.055+0.04*lift))
         .frame(width:DockPosition.stride,height:height)
     }
 
@@ -165,12 +161,12 @@ struct StudioDock: View {
             if !solid && lift > 0 {
                 // The native material must never sample the foreground glyphs.
                 Color.clear.glassEffect(.clear,in:Capsule())
-                    .shadow(color:.black.opacity(scheme == .dark ? 0.35 : 0.12),radius:5,y:3)
+                    .shadow(color:.black.opacity(scheme == .dark ? 0.25 : 0.09),radius:4,y:2)
                     .opacity(lift)
             }
         }
         .frame(width:frame.size.width,height:frame.size.height)
-        .position(x:frame.x,y:height/2)
+        .position(x:frame.opticalCenter,y:height/2)
     }
 
     private var slots: [Int] { language.arabic ? [2,1,0] : [0,1,2] }
@@ -182,13 +178,13 @@ struct StudioDock: View {
             lens(frame)
             HStack(spacing:0) {
                 ForEach(slots,id:\.self) { slot in
-                    icon(slot,x:frame.x,lift:frame.lift)
+                    icon(slot,x:frame.opticalCenter)
                 }
             }
             .layerEffect(ShaderLibrary.resonaLens(
-                .float2(Float(frame.x),Float(height/2)),
+                .float2(Float(frame.opticalCenter),Float(height/2)),
                 .float2(Float(frame.size.width/2),Float(frame.size.height/2)),
-                .float(Float(frame.lift)),.float(scheme == .dark ? 1 : 0)),
+                .float(Float(frame.lift)),.float(Float(frame.wake)),.float(scheme == .dark ? 1 : 0)),
                 maxSampleOffset:CGSize(width:9,height:9),
                 isEnabled:!solid && frame.lift > 0)
         }

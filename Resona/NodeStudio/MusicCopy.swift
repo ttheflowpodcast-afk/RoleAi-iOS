@@ -28,7 +28,7 @@ enum MusicCopy {
         "Nodes":"العقد","Layout":"ترتيب تلقائي","Grid":"الشبكة","Minimap":"الخريطة المصغرة","Select multiple":"تحديد متعدّد",
         "Paste":"لصق","Copy":"نسخ","Duplicate":"تكرار","Delete":"حذف","Group":"تجميع","Ungroup":"فك التجميع",
         "Bookmark":"حفظ موضع العرض","Region":"منطقة","Download":"تنزيل","Download required":"يتطلب التنزيل",
-        "Download ACE-Step?":"تنزيل ACE-Step؟","Model details":"حزمة ACE-Step 1.5 SFT التجريبية من ewchampion على Hugging Face. حجم التنزيل 7.47 غيغابايت، ويلزم توفير مساحة إضافية لتجميع النماذج. أبقِ التطبيق مفتوحًا.",
+        "Download ACE-Step?":"تنزيل ACE-Step؟","Model details":"حزمة ACE-Step 1.5 SFT التجريبية من ewchampion على Hugging Face. حجم التنزيل 7.47 غيغابايت، ويلزم توفير مساحة إضافية لتجميع النماذج. يدعم التنزيل الخلفية. إذا توقف التثبيت، أعد المحاولة لاستخدام الملفات المكتملة.",
         "Add node":"إضافة عقدة","Undo":"تراجع","Redo":"إعادة","Fit":"ملاءمة العرض","Run":"تشغيل","Generate":"توليد",
         "Queue":"قائمة الانتظار","Stop":"إيقاف","Advanced settings":"إعدادات متقدّمة","All workflow nodes":"كل عقد المشروع",
         "Add reference":"إضافة مرجع","Reference audio":"صوت مرجعي","Choose":"اختيار","Create a voice in Voices":"أنشئ ملفًا في «الأصوات»",
@@ -43,7 +43,7 @@ enum MusicCopy {
         "model":"نموذج","lyrics":"كلمات","scheduler":"جدولة","latent":"تمثيل كامن","conditioning":"تهيئة"
     ]
     static let en = [
-        "Model details":"Experimental ACE-Step 1.5 SFT conversion by ewchampion on Hugging Face. Download 7.47 GB plus additional space for Core ML compilation. Keep Resona open.",
+        "Model details":"Experimental ACE-Step 1.5 SFT conversion by ewchampion on Hugging Face. Download 7.47 GB plus additional space for Core ML compilation. Downloads support background transfer. Retry an interrupted install to reuse completed files.",
         "Language hint":"Use a vocal language code such as ar, en or fr. Enter [Instrumental] for music without lyrics.",
         "Invalid workflow":"Could not read this Resona workflow"
     ]

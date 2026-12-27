@@ -29,3 +29,4 @@ run_test InkGeometryTests InkGeometry
 run_test InterfacePolicyTests InterfacePolicy
 
 run_test WorkflowTests AudioReadPlan WorkflowEngine/WorkflowGraph WorkflowEngine/WorkflowTemplates WorkflowEngine/ComfyAudioImport
+run_test StudioProgressTests StudioProgress

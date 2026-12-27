@@ -5,6 +5,19 @@ import UIKit
 @MainActor
 final class StudioOrientation:NSObject,UIApplicationDelegate {
     static var editing = false
+
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey:Any]? = nil) -> Bool {
+        StudioActivity.register()
+        return true
+    }
+
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        guard identifier == ModelTransfers.identifier else { completionHandler(); return }
+        ModelTransfers.shared.reconnect(completionHandler)
+    }
+
     func application(_ application:UIApplication,supportedInterfaceOrientationsFor window:UIWindow?) -> UIInterfaceOrientationMask {
         Self.editing ? .allButUpsideDown : .portrait
     }

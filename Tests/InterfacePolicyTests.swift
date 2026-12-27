@@ -70,3 +70,25 @@ for hz: CGFloat in [60,90,120] {
     }
 }
 print("Dock direct tracking, edge resistance, tap, re-grab, cancellation and idle at 60/90/120 Hz passed")
+
+for hz: CGFloat in [60,90,120] {
+    var m = DockMotion(at:129)
+    m.press(at:129)
+    for i in 1...Int(hz/4) {
+        m.drag(by:30,speed:960)
+        m.advance((i.isMultiple(of:2) ? 1.4 : 0.6)/hz)
+    }
+    precondition(m.x == 159 && m.opticalCenter < m.x && m.size.width > 78)
+    let tail = m.wake
+    m.drag(by:28,speed:-1000)
+    precondition(m.wake == tail && m.x == 157)
+    for _ in 0..<Int(hz/5) {
+        m.drag(by:-25,speed:-960)
+        m.advance(1/hz)
+    }
+    precondition(m.x == 104 && m.opticalCenter > m.x)
+    m.settle(at:129)
+    for _ in 0..<Int(hz) { m.advance(1/hz) }
+    precondition(!m.advance(1/hz) && m.opticalCenter == 129 && m.wake == 0 && m.stretch == 0)
+}
+print("Asymmetric flow, variable frame times, reversal and optical rest passed")

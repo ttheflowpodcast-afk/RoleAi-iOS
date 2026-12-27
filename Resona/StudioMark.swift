@@ -5,6 +5,7 @@ struct StudioMark: View {
     let name: String
     var size: CGFloat = 24
     var filled = false
+    var emphasis: CGFloat = 0
     var body: some View {
         Canvas { context, bounds in
             let scale = bounds.width/24
@@ -75,8 +76,13 @@ struct StudioMark: View {
                 line(12,18.8,12,22)
             default: break
             }
-            if filled { context.fill(p,with:.foreground) }
-            context.stroke(p,with:.foreground,style:StrokeStyle(lineWidth:1.95,lineCap:.round,lineJoin:.round))
+            if filled || (emphasis > 0 && name != "waveform") {
+                var interior = context
+                interior.opacity = filled ? 1 : Double(emphasis)
+                interior.fill(p,with:.foreground)
+            }
+            let weight: CGFloat = name == "waveform" ? 1.95 + 0.65 * emphasis : 1.95
+            context.stroke(p,with:.foreground,style:StrokeStyle(lineWidth:weight,lineCap:.round,lineJoin:.round))
         }
         .frame(width:size,height:size)
         .accessibilityHidden(true)

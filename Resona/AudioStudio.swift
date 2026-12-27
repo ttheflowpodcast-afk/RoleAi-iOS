@@ -420,6 +420,10 @@ final class AudioStudio: ObservableObject {
         } catch { stop(); self.error = error.localizedDescription }
     }
 
+    private func operation(_ title: String) -> StudioActivity {
+        StudioActivity(.audio,title:Language.chosen.text(title)) { [weak self] in self?.cancel() }
+    }
+
     func add(_ urls: [URL], reference: Bool) {
         guard !busy && !recording && !urls.isEmpty else { return }
         stop()
@@ -429,6 +433,7 @@ final class AudioStudio: ObservableObject {
         importTotal = urls.count
         importCount = 0
         status = language.text("Importing audio")
+        let activity = operation("Importing audio")
         job = Task {
             defer { job = nil; busy = false; cancellable = false; importCount = nil }
             var failures = [String]()
@@ -438,6 +443,7 @@ final class AudioStudio: ObservableObject {
             for (i, source) in urls.enumerated() {
                 if Task.isCancelled { break }
                 importCount = i
+                activity.update("\(i)/\(urls.count)",completed:i,of:urls.count)
                 status = language.text("Importing audio") + " · \(i+1)/\(urls.count) · " + source.lastPathComponent
                 do {
                     let target = destination(reference, source.pathExtension)
@@ -451,6 +457,7 @@ final class AudioStudio: ObservableObject {
                 catch { failures.append(source.lastPathComponent + " · " + error.localizedDescription) }
             }
             do { try reload() } catch { failures.append(error.localizedDescription) }
+            activity.finish(!Task.isCancelled && failures.isEmpty && saved == urls.count)
             status = language.text(Task.isCancelled ? "Import stopped" : "Imported") + " · " + "\(saved)/\(urls.count)"
             if converted > 0 { status += " · " + language.text("Converted files") + " \(converted)" }
             if longFiles > 0 {
@@ -551,7 +558,10 @@ final class AudioStudio: ObservableObject {
         busy = true
         cancellable = true
         status = "M4A …"
+        let activity = operation("Export and sharing")
         job = Task {
+            var success = false
+            defer { activity.finish(success && !Task.isCancelled) }
             defer { busy = false; cancellable = false; job = nil; status = "" }
             do {
                 let output = try await importer.exportForSharing(url)
@@ -559,6 +569,7 @@ final class AudioStudio: ObservableObject {
                     try? fm.removeItem(at: output)
                     return
                 }
+                success = true
                 shareFile = ShareFile(url: output)
             } catch {
                 if !Task.isCancelled { self.error = error.localizedDescription }
@@ -573,18 +584,22 @@ final class AudioStudio: ObservableObject {
         busy = true
         cancellable = true
         status = "Core ML …"
+        let activity = operation("Models and processing")
         job = Task {
+            var success = false
+            defer { activity.finish(success && !Task.isCancelled) }
             defer { busy = false; cancellable = false; job = nil }
             do {
                 let report = try await inference.benchmark(live:testLive) { [weak self] message in
                     Task { @MainActor in
-                        if self?.busy == true { self?.status = message }
+                        if self?.busy == true { self?.status = message; activity.audioStage(message) }
                     }
                 }
                 try Task.checkCancellation()
                 let key = "BestCompute." + Inference.activeLayout(live:testLive).rawValue
                 UserDefaults.standard.set(report.fastest,forKey:key)
                 UserDefaults.standard.set(report.summary,forKey:key+".report")
+                success = true
                 status = report.summary
             } catch is CancellationError { status = "" }
             catch { self.error = error.localizedDescription; status = "" }
@@ -600,7 +615,10 @@ final class AudioStudio: ObservableObject {
         let english = UserDefaults.standard.bool(forKey:"English")
         status = "Core ML …"
         if case .remove = action { cancellable = false } else { cancellable = true }
+        let activity = operation("Models and processing")
         job = Task {
+            var success = false
+            defer { activity.finish(success && !Task.isCancelled) }
             defer {
                 busy = false
                 cancellable = false
@@ -616,6 +634,7 @@ final class AudioStudio: ObservableObject {
                         Task { @MainActor in
                             guard let self, self.busy, self.cancellable else { return }
                             self.status = value
+                            activity.audioStage(value)
                         }
                     }
                     try Task.checkCancellation()
@@ -632,6 +651,7 @@ final class AudioStudio: ObservableObject {
                         Task { @MainActor in
                             guard let self, self.busy, self.cancellable else { return }
                             self.status = value
+                            activity.audioStage(value)
                         }
                     }
                     try Task.checkCancellation()
@@ -650,6 +670,7 @@ final class AudioStudio: ObservableObject {
                         Task { @MainActor in
                             guard let self, self.busy, self.cancellable, self.review == nil else { return }
                             self.status = message
+                            activity.audioStage(message)
                         }
                     }
                     try Task.checkCancellation()
@@ -663,6 +684,7 @@ final class AudioStudio: ObservableObject {
                         Task { @MainActor in
                             guard let self, self.busy, self.cancellable else { return }
                             self.status = message
+                            activity.audioStage(message)
                         }
                     }
                     try Task.checkCancellation()
@@ -682,6 +704,7 @@ final class AudioStudio: ObservableObject {
                     if module == .flow { flowReport = "" }
                     status = ""
                 }
+                success = true
             } catch is CancellationError { status = english ? "Cancelled" : "أُلغيت العملية" }
             catch { self.error = error.localizedDescription; status = "" }
         }
@@ -744,7 +767,10 @@ final class AudioStudio: ObservableObject {
             status = "Core ML …"
         }
         let refs = selection.sorted { $0.path < $1.path }
+        let activity = operation(take == nil ? "Models and processing" : "Voice conversion")
         job = Task {
+            var success = false
+            defer { activity.finish(success && !Task.isCancelled) }
             defer {
                 busy = false
                 cancellable = false
@@ -776,6 +802,7 @@ final class AudioStudio: ObservableObject {
                         Task { @MainActor in
                             guard let self, self.installing, self.cancellable else { return }
                             self.status = message
+                            activity.audioStage(message)
                         }
                     }
                     diagnostic = await inference.xvcReport()
@@ -785,6 +812,7 @@ final class AudioStudio: ObservableObject {
                         Task { @MainActor in
                             guard let self, self.installing, self.cancellable else { return }
                             self.status = message
+                            activity.audioStage(message)
                         }
                     }
                     let english = UserDefaults.standard.bool(forKey:"English")
@@ -795,20 +823,21 @@ final class AudioStudio: ObservableObject {
                 } else if let take {
                     let output = destination(false, "wav")
                     status = try await inference.render(take, refs: refs, output: output, mode: mode, k: k, network:network, emphasis:costs) { [weak self] text in
-                        Task { @MainActor in if self?.busy == true { self?.status = text } }
+                        Task { @MainActor in if self?.busy == true { self?.status = text; activity.audioStage(text) } }
                     }
                     CallClips.mark(output, converted: true)
                     rename(output, "AI · " + (names[take.lastPathComponent] ?? take.deletingPathExtension().lastPathComponent))
                     try reload()
                 } else {
                     let result = try await inference.validate(live:testLive) { [weak self] message in
-                        Task { @MainActor in if self?.busy == true { self?.status = message } }
+                        Task { @MainActor in if self?.busy == true { self?.status = message; activity.audioStage(message) } }
                     }
                     if usingXVC {
                         diagnostic = result
                         status = UserDefaults.standard.bool(forKey:"English") ? "Check complete · Details in Settings" : "اكتمل الفحص · التفاصيل في الإعدادات"
                     } else { status = result }
                 }
+                success = true
             } catch is CancellationError { status = UserDefaults.standard.bool(forKey:"English") ? "Cancelled" : "أُلغيت العملية" }
             catch {
                 self.error = error.localizedDescription
