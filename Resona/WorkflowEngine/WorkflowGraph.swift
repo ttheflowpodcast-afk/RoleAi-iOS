@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 enum WireType: String, Codable, Sendable {
     case string, integer, float, boolean, audio, asset, segment, waveform, latent, conditioning, embedding, lyrics, model, voice, seed, scheduler, metadata
@@ -231,10 +234,16 @@ struct WorkflowGraph: Codable, Equatable, Identifiable, Sendable {
 
     // Validate every edge, then optionally select just the dependency closure of the requested outputs.
     func ordered(outputs:[UUID]? = nil) throws -> [WorkflowNode] {
+        let cameras = [camera] + bookmarks
+        let validCameras = cameras.allSatisfy { (item: StudioCamera) -> Bool in
+            let zoomRange: ClosedRange<CGFloat> = 0.025...4
+            let centerLimit: CGFloat = 1e8
+            return zoomRange.contains(item.zoom) && abs(item.center.x) < centerLimit && abs(item.center.y) < centerLimit
+        }
         guard version == 1, nodes.count <= 512, Set(nodes.map(\.id)).count == nodes.count,
-              links.count <= 3072, bookmarks.count <= 128, ([camera]+bookmarks).allSatisfy({
-                (0.025...4).contains($0.zoom) && abs($0.center.x)<1e8 && abs($0.center.y)<1e8
-              }) else { throw Issue("Invalid workflow · مخطط غير صالح") }
+              links.count <= 3072, bookmarks.count <= 128, validCameras else {
+            throw Issue("Invalid workflow · مخطط غير صالح")
+        }
         let index = Dictionary(uniqueKeysWithValues:nodes.map { ($0.id,$0) })
         var parents = [UUID:[Int:UUID]]()
         for edge in links {
