@@ -3,6 +3,7 @@ import UIKit
 
 @main
 struct ResonaApp: App {
+    @UIApplicationDelegateAdaptor(StudioOrientation.self) private var orientation
     @StateObject private var account = GoogleAccount()
     @AppStorage("ResonaEntry103") private var completed = false
     @AppStorage("Appearance") private var appearance = "system"

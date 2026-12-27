@@ -5,6 +5,8 @@ enum MusicCopy {
         "Flow scheduler":"جدولة التدفق","Conditioning":"التهيئة","ACE-Step sampler":"أخذ العينات · ACE-Step",
         "VAE decode":"فك الترميز · VAE","VAE encode":"ترميز الصوت · VAE","Low-pass filter":"مرشح الترددات المنخفضة",
         "Stereo width":"اتساع الستيريو","Merge":"دمج متتابع","Mixer":"مزج","Audio selector":"اختيار الصوت",
+        "Switch":"مفتاح","integer":"عدد صحيح","float":"عدد عشري","boolean":"قيمة منطقية",
+        "Remove ACE-Step":"إزالة نماذج ACE-Step",
         "Pitch shift":"تغيير الطبقة","Time stretch":"تمديد الزمن","Equalizer":"معادل الصوت","Spectrum":"الطيف",
         "Semitones":"أنصاف النغمات","Rate":"السرعة","Bass":"منخفض","Mid":"متوسط","Treble":"مرتفع",
         "Gain":"الكسب","Trim":"قص","Delay":"تأخير","Reverb":"صدى","Compressor":"ضغط ديناميكي",

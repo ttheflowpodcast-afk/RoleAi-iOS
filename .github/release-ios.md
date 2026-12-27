@@ -1,10 +1,10 @@
-## Resona · Fluid navigation
+## Resona · Music Studio preview · Build 106
 
-Install **Resona-unsigned.ipa** with SideStore using your current signing identity. Requires iOS 26 or later. Your existing model packs and account settings are unchanged.
+Open **Tools → Music Studio**. Edit the same workflow in Simple or Node Studio, create connections, run a branch, queue snapshots and preview intermediate audio. Includes Arabic and English controls, local project files, audio effects and WAV, AAC and ALAC export.
 
-- Tap or slide between Home, your pinned tool and Tools. Reverse a swipe or catch a moving selection without waiting for it to finish.
-- A quiet capsule marks the active tab. Touch lifts the glass, with a small optical shift along its moving edge. Icons stay sharp and still at rest.
-- Drag outside the bar to cancel. Only releasing a selection changes the workspace. Haptics follow the app preference.
-- Includes right-to-left positioning, accessible tab actions, Reduce Motion and Reduce Transparency support.
+- Install the unsigned iPhone IPA with SideStore on iOS 26 or newer.
+- Audio editing works without music weights. Generation requires the experimental ACE-Step 1.5 SFT Core ML conversion by ewchampion. The in-app download is 7.47 GB plus compilation space. Stay in the foreground. Existing voice models are separate.
+- Physical iPhone memory, sound quality, frame timing and model compatibility still need validation. Start with a short clip. Save audio to the library before closing the editor.
+- Workflow imports support Resona v1 and a limited ComfyUI audio API subset. The personal voice template uses timbre conditioning. Singing identity is not guaranteed.
 
-[Source](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/tree/resona) · [Optional model packs](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/MODELS.md)
+[Setup, formats, and limitations](https://github.com/ttheflowpodcast-afk/RoleAi-iOS/blob/resona/MUSIC.md)

@@ -58,14 +58,16 @@ struct StudioParameters:View {
     let node:WorkflowNode
     @ObservedObject var audio:AudioStudio
     @State private var importing = false
-    @State private var before = Set<URL>()
-    @State private var awaiting = false
 
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
             ForEach(node.kind.defaults.keys.sorted(),id:\.self) { key in
                 let binding = p.bind(node.id,key)
-                if key == "Compute" { picker(key,StepKind.compute,binding) }
+                if let slot = node.kind.inputs.firstIndex(where:{ $0.name == key || ($0.name == "Switch" && key == "Input") }),
+                   let id = p.graph.upstream(node.id,slot),let linked = p.graph.node(id),let parameter = linked.kind.parameter {
+                    LabeledContent(p.t(key),value:linked.text(parameter))
+                    Label(p.t(linked.kind.title),systemImage:"link").font(.caption).foregroundStyle(.secondary)
+                } else if key == "Compute" { picker(key,StepKind.compute,binding) }
                 else if key == "Input" { picker(key,["A","B"],binding) }
                 else if key == "Profile" {
                     picker(key,[""]+audio.profiles.keys.sorted(),binding)
@@ -81,22 +83,17 @@ struct StudioParameters:View {
                         Button(p.t("Browse files"),systemImage:"folder") { importing = true }.disabled(audio.recording)
                         Spacer()
                         Button(p.t(audio.recording ? "Stop":"Record now"),systemImage:audio.recording ? "stop.fill":"mic") {
-                            if audio.recording { audio.stop() }
-                            else { before = Set(audio.takes); awaiting = true; Task { await audio.record(reference:false) } }
+                            p.capture(node.id)
                         }
                     }.frame(minHeight:44).disabled(p.busy || audio.busy)
                     .fileImporter(isPresented:$importing,allowedContentTypes:[.audio]) { result in
                         do {
                             let url = try result.get()
-                            before = Set(audio.takes); awaiting = true
+                            p.previousTakes = Set(audio.takes); p.captureTarget = node.id
                             audio.add([url],reference:false)
                         } catch { p.error = error.localizedDescription }
                     }
-                    .onChange(of:audio.takes) { _,takes in
-                        if awaiting,let new = takes.first(where:{ !before.contains($0) }) {
-                            binding.wrappedValue = new.lastPathComponent; awaiting = false
-                        }
-                    }
+
                 } else if let range = StepKind.ranges[key] {
                     numeric(key,range,binding)
                 } else {

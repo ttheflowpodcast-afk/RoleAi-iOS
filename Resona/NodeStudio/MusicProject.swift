@@ -27,6 +27,11 @@ final class MusicProject {
     var states = [UUID:String]()
     var wave = [Float]()
     var preview:URL?
+    var spectrum = false
+    var recording = false
+    var importingAudio = false
+    var captureTarget:UUID?
+    var previousTakes = Set<URL>()
     var error:String?
     var detail = ""
     var log = [String]()
@@ -76,11 +81,22 @@ final class MusicProject {
             try data.write(to:file(graph),options:.atomic)
         } catch { self.error = error.localizedDescription }
     }
+    func capture(_ node:UUID) {
+        if audio.recording { audio.stop();return }
+        previousTakes = Set(audio.takes)
+        captureTarget = node
+        Task { await audio.record(reference:false) }
+    }
+    func acceptTake(_ takes:[URL]) {
+        guard let id = captureTarget,let take = takes.first(where:{ !previousTakes.contains($0) }) else { return }
+        bind(id,"Recording").wrappedValue = take.lastPathComponent
+        captureTarget = nil
+    }
     func scheduleSave() {
         autosave?.cancel()
         autosave = Task { [weak self] in
             try? await Task.sleep(for:.milliseconds(500))
-            if !Task.isCancelled { self?.save() }
+            if !Task.isCancelled,let self,(try? self.graph.ordered()) != nil { self.save() }
         }
     }
     func refresh() {
@@ -213,7 +229,13 @@ final class MusicProject {
     }
     func compatible(_ kind:StepKind) -> Bool {
         guard let pending,let n = graph.node(pending.id) else { return true }
-        if let slot = pending.slot { return kind.output == n.kind.inputs[slot].type }
+        if let slot = pending.slot {
+            guard n.kind.inputs.indices.contains(slot),kind.output == n.kind.inputs[slot].type else { return false }
+            if let previous = graph.upstream(n.id,slot),let source = graph.node(previous) {
+                return kind.inputs.contains { $0.type == source.kind.output }
+            }
+            return true
+        }
         return kind.inputs.contains { $0.type == n.kind.output }
     }
     func add(_ kind:StepKind) {
@@ -320,6 +342,7 @@ final class MusicProject {
             if target == event.id || node.kind.category == "Outputs" {
                 if url != preview { wave = [] }
                 preview = url
+                spectrum = node.kind == .spectrum
                 if !event.peaks.isEmpty { wave = event.peaks }
             }
         }

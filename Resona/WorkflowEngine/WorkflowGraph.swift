@@ -28,12 +28,13 @@ struct NodePort: Sendable {
 
 enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case prompt, lyrics, details, seed, audio, voice, model, schedule, encode, sample, decode, vaeEncode, conversion
+    case bpm, duration, key, language, scalar, toggle
     case pitch, stretch, equalizer, spectrum, gain, trim, delay, reverb, lowPass, compressor, limiter, normalize, width, mix, join, crossfade, reroute, choose
     case preview, wav, aac, alac, library
     var id:Self { self }
     var category:String {
         switch self {
-        case .prompt,.lyrics,.details,.seed,.audio: "Inputs"
+        case .prompt,.lyrics,.details,.seed,.audio,.bpm,.duration,.key,.language,.scalar,.toggle: "Inputs"
         case .voice,.conversion: "Voice"
         case .model: "Models"
         case .encode,.vaeEncode: "Conditioning"
@@ -45,6 +46,9 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     }
     var title:String {
         switch self {
+        case .bpm:"BPM"
+        case .scalar:"Gain (dB)"
+        case .toggle:"Switch"
         case .prompt:"Text prompt"
         case .lyrics:"Lyrics"
         case .details:"Music settings"
@@ -75,19 +79,26 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
         let source = NodePort("Audio",.audio)
         let model = NodePort("Model",.model)
         switch self {
-        case .prompt,.lyrics,.details,.seed,.audio,.voice,.model,.schedule:return []
+        case .prompt,.seed,.audio,.voice,.model,.schedule,.bpm,.duration,.key,.language,.scalar,.toggle:return []
+        case .lyrics:return [NodePort("Language",.string,true)]
+        case .details:return [NodePort("BPM",.integer,true),NodePort("Duration",.integer,true),NodePort("Key",.string,true)]
+        case .gain:return [source,NodePort("Gain (dB)",.float,true)]
+        case .choose:return [source,NodePort("B",.audio),NodePort("Switch",.boolean,true)]
         case .encode:return [model,NodePort("Prompt",.string),NodePort("Lyrics",.lyrics),NodePort("Music settings",.metadata),NodePort("Reference",.audio,true),NodePort("Voice",.voice,true)]
         case .sample:return [model,NodePort("Conditioning",.conditioning),NodePort("Seed",.seed),NodePort("Schedule",.scheduler),NodePort("Source",.latent,true)]
         case .decode:return [model,NodePort("Latent",.latent)]
         case .vaeEncode:return [model,source]
         case .conversion:return [source,NodePort("Voice",.voice)]
-        case .mix,.join,.crossfade,.choose:return [source,NodePort("B",.audio)]
+        case .mix,.join,.crossfade:return [source,NodePort("B",.audio)]
         default:return [source]
         }
     }
     var output: WireType {
         switch self {
-        case .prompt:.string
+        case .bpm,.duration:.integer
+        case .toggle:.boolean
+        case .scalar:.float
+        case .prompt,.key,.language:.string
         case .lyrics:.lyrics
         case .details:.metadata
         case .seed:.seed
@@ -112,6 +123,12 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     var bypassable: Bool { inputs.first?.type == output && category != "Outputs" }
     var defaults:[String:String] {
         switch self {
+        case .bpm:["BPM":"108"]
+        case .duration:["Duration":"20"]
+        case .key:["Key":"C major"]
+        case .language:["Language":"en"]
+        case .toggle:["Input":"A"]
+        case .scalar:["Gain (dB)":"0"]
         case .model:["Compute":"CPU + ANE"]
         case .prompt:["Description":""]
         case .lyrics:["Lyrics":"","Language":"en"]
@@ -141,6 +158,18 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
         "Shift":1...6,"Threshold (dB)":(-36)...0,"Gain (dB)":(-48)...18,"Width":0...2,
         "Hz":60...20000,"Mix":0...1,"Start":0...300,"End":0...300,"Seconds":0...20,"Strength":0.05...1
     ]
+    var parameter:String? {
+        switch self {
+        case .bpm:"BPM"
+        case .duration:"Duration"
+        case .key:"Key"
+        case .language:"Language"
+        case .toggle:"Input"
+        case .scalar:"Gain (dB)"
+        case .prompt:"Description"
+        default:nil
+        }
+    }
     static let compute = ["CPU + ANE","All","CPU + GPU","CPU"]
 }
 

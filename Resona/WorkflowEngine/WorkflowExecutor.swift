@@ -49,12 +49,14 @@ actor WorkflowExecutor {
         let signature:Signature
         let value:WorkflowValue
         var token = UUID()
+        var wave = [Float]()
     }
     private var cache = [UUID:Entry]()
     private let ace = ACEStep()
     private let directory = URL.temporaryDirectory.appendingPathComponent("ResonaMusic-"+UUID().uuidString)
     private var active = false
     private var previousVoice = false
+    func resetModels() { ace.unload(); cache.removeAll() }
     func clear() {
         ace.unload()
         cache.removeAll()
@@ -72,10 +74,21 @@ actor WorkflowExecutor {
         let outputs = target.map { [$0] } ?? graph.nodes.filter { $0.kind.category == "Outputs" }.map(\.id)
         let plan = try graph.ordered(outputs:outputs)
         var results = [UUID:Entry]()
+        let planned = Set(plan.map(\.id))
+        var uses = [UUID:Int]()
+        for link in graph.links where planned.contains(link.to) {
+            uses[link.from,default:0] += 1
+        }
         cache = cache.filter { graph.node($0.key) != nil }
         for n in plan { report(RunEvent(id:n.id,state:"Waiting")) }
         for node in plan {
             let id = node.id
+            defer {
+                for link in graph.links where link.to == id {
+                    uses[link.from,default:1] -= 1
+                    if uses[link.from] == 0 { results.removeValue(forKey:link.from) }
+                }
+            }
             do {
                 try ACEStep.check()
                 var deps = [Int:Entry]()
@@ -87,7 +100,7 @@ actor WorkflowExecutor {
                 if let hit = cache[id],hit.signature == signature,
                    hit.value.url.map({ fm.fileExists(atPath:$0.path) }) ?? true {
                     results[id] = hit
-                    report(RunEvent(id:id,state:"Cached",url:hit.value.url))
+                    report(RunEvent(id:id,state:"Cached",url:hit.value.url,peaks:hit.wave))
                     continue
                 }
                 report(RunEvent(id:id,state:[StepKind.encode,.sample,.decode,.vaeEncode].contains(node.kind) ? "Loading model" : "Processing"))
@@ -95,14 +108,14 @@ actor WorkflowExecutor {
                     report(RunEvent(id:id,state:"Processing",detail:message))
                 }
                 try Task.checkCancellation()
-                let entry = Entry(signature:signature,value:value)
-                results[id] = entry
-                cache[id] = entry
                 var wave:[Float] = []
                 if let url = value.url,node.kind == .preview || node.kind == .spectrum {
                     let pcm = try StudioPCM.read(url)
                     wave = node.kind == .spectrum ? pcm.spectrum() : pcm.peaks()
                 }
+                let entry = Entry(signature:signature,value:value,wave:wave)
+                results[id] = entry
+                cache[id] = entry
                 report(RunEvent(id:id,state:node.bypass ? "Bypassed" : "Completed",url:value.url,peaks:wave))
                 if cache.values.reduce(0,{ $0+$1.value.cost }) > 64*1024*1024 {
                     cache = cache.filter { $0.value.value.cost <= 1024 || $0.key == id }
@@ -131,15 +144,29 @@ actor WorkflowExecutor {
         let kind = node.kind
         let ext = kind == .aac || kind == .alac ? "m4a" : "wav"
         let url = directory.appendingPathComponent(UUID().uuidString+"."+ext)
+        var keep = false
+        defer { if !keep { try? FileManager.default.removeItem(at:url) } }
         if [.encode,.sample,.vaeEncode,.decode].contains(kind),previousVoice {
             await assets.inference.reset()
             previousVoice = false
+        }
+        var resolved = node
+        for (slot,value) in input {
+            guard case .setting(let other) = value,let key = other.kind.parameter else { continue }
+            let port = kind.inputs[slot].name
+            let destination = port == "Switch" ? "Input" : port
+            guard kind.defaults[destination] != nil else { continue }
+            let text = other.text(key)
+            if let range = StepKind.ranges[destination], !range.contains(Double(text) ?? .nan) {
+                throw Issue("Invalid input · قيمة غير صالحة · "+destination)
+            }
+            resolved.values[destination] = text
         }
         switch kind {
         case .model:
             guard ACEPackage.installed else { throw Issue("Download ACE-Step first · نزّل ACE-Step أولًا") }
             return .setting(node)
-        case .prompt,.lyrics,.details,.schedule,.seed:return .setting(node)
+        case .prompt,.lyrics,.details,.schedule,.seed,.bpm,.duration,.key,.language,.scalar,.toggle:return .setting(resolved)
         case .voice:
             guard !refs.isEmpty else { throw Issue("Select a voice · اختر ملفًا صوتيًا شخصيًا") }
             return .voice(refs)
@@ -173,7 +200,7 @@ actor WorkflowExecutor {
             _ = try await assets.inference.render(audio(0),refs:voice,output:url,mode:"CPU + ANE",k:4,progress:progress)
         case .pitch,.stretch:try StudioPCM.read(audio(0)).processTimePitch(node).save(url)
         case .spectrum,.preview,.reroute:return .audio(try audio(0))
-        case .choose:return .audio(try audio(node.text("Input") == "B" ? 1 : 0))
+        case .choose:return .audio(try audio(resolved.text("Input") == "B" ? 1 : 0))
         case .library:
             let folder = URL.documentsDirectory.appendingPathComponent("ResonaAudio")
             let target = folder.appendingPathComponent("Take-"+UUID().uuidString+".wav")
@@ -184,9 +211,10 @@ actor WorkflowExecutor {
         case .wav,.aac,.alac:try StudioPCM.read(audio(0)).save(url,kind:kind)
         default:
             var pcm = try StudioPCM.read(audio(0))
-            try pcm.apply(node,second:try input[1]?.url.map(StudioPCM.read))
+            try pcm.apply(resolved,second:try input[1]?.url.map(StudioPCM.read))
             try pcm.save(url)
         }
+        keep = true
         return .audio(url)
     }
 }

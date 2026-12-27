@@ -2,6 +2,23 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 
+@MainActor
+final class StudioOrientation:NSObject,UIApplicationDelegate {
+    static var editing = false
+    func application(_ application:UIApplication,supportedInterfaceOrientationsFor window:UIWindow?) -> UIInterfaceOrientationMask {
+        Self.editing ? .allButUpsideDown : .portrait
+    }
+    static func music(_ enabled:Bool) {
+        editing = enabled
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            let root = scene.keyWindow?.rootViewController
+            root?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            root?.presentedViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            if !enabled { scene.requestGeometryUpdate(.iOS(interfaceOrientations:.portrait)) }
+        }
+    }
+}
+
 struct MusicStudioView:View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -9,6 +26,7 @@ struct MusicStudioView:View {
     @Namespace private var space
     @State private var project:MusicProject
     @State private var confirmDownload = false
+    @State private var removeModel = false
 
     init(audio:AudioStudio,language:Language) {
         _project = State(initialValue:MusicProject(audio:audio,language:language))
@@ -20,7 +38,7 @@ struct MusicStudioView:View {
             HStack(spacing:8) {
                 Button { dismiss() } label: { Image(systemName:"xmark").frame(width:44,height:44) }
                     .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel(p.t("Close"))
-                    .disabled(p.busy || p.audio.recording)
+                    .disabled(p.busy || p.recording || p.importingAudio)
                 Spacer(minLength:0)
                 GlassEffectContainer {
                     HStack(spacing:0) {
@@ -37,6 +55,10 @@ struct MusicStudioView:View {
             } else {
                 SimpleMusicView(p:p,space:space)
             }
+            if p.recording {
+                Button(role:.destructive) { p.audio.stop() } label: { Label(p.t("Stop"),systemImage:"stop.circle.fill") }
+                    .frame(minHeight:44)
+            }
             if p.busy {
                 Button { p.panel = .jobs } label: {
                     HStack {
@@ -49,18 +71,22 @@ struct MusicStudioView:View {
                 }.tint(.primary)
             }
             if let url = p.preview {
-                StudioPlayer(audio:p.audio,url:url,wave:p.wave,language:p.language)
+                StudioPlayer(audio:p.audio,url:url,wave:p.wave,language:p.language,spectrum:p.spectrum)
             }
             controls.padding(.horizontal,12).padding(.vertical,6)
         }
         .background(Color(uiColor:.systemGroupedBackground))
-        .onAppear { p.audio.releaseCache() }
+        .onAppear { StudioOrientation.music(true);p.audio.releaseCache() }
+        .onReceive(p.audio.$recording) { p.recording = $0 }
+        .onReceive(p.audio.$busy) { p.importingAudio = $0 }
+        .onReceive(p.audio.$takes) { p.acceptTake($0) }
         .onChange(of:phase) { _,value in if value != .active { p.save() } }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in
             p.cancel()
             Task { await p.worker.clear() }
         }
         .onDisappear {
+            StudioOrientation.music(false)
             p.save()
             p.cancel()
             if p.audio.active != nil { p.audio.stop() }
@@ -73,6 +99,15 @@ struct MusicStudioView:View {
         }
         .fileImporter(isPresented:$p.importing,allowedContentTypes:[.data]) { result in
             do { p.load(try result.get()) } catch { p.error = error.localizedDescription }
+        }
+        .confirmationDialog(p.t("Remove ACE-Step"),isPresented:$removeModel) {
+            Button(p.t("Remove ACE-Step"),role:.destructive) {
+                do {
+                    try FileManager.default.removeItem(at:ACEPackage.root)
+                    p.ready = false
+                    Task { await p.worker.resetModels() }
+                } catch { p.error = error.localizedDescription }
+            }
         }
         .confirmationDialog(p.t("Download ACE-Step?"),isPresented:$confirmDownload,titleVisibility:.visible) {
             Button(p.t("Download")+" · 7.47 GB") { p.install() }
@@ -113,6 +148,10 @@ struct MusicStudioView:View {
             Button(p.t("Workflows"),systemImage:"folder") { p.save();p.refresh();p.panel = .files }.disabled(p.busy)
             Button(p.t("Import workflow"),systemImage:"square.and.arrow.down") { p.importing = true }.disabled(p.busy)
             Button(p.t("Execution log"),systemImage:"list.bullet.rectangle") { p.panel = .jobs }
+            if p.ready {
+                Button(p.t("Remove ACE-Step"),systemImage:"trash",role:.destructive) { removeModel = true }
+                    .disabled(p.busy)
+            }
             Button(p.t("Nodes"),systemImage:"point.3.connected.trianglepath.dotted") { p.panel = .list }
             if p.advanced {
                 Section {
@@ -157,14 +196,14 @@ struct MusicStudioView:View {
                         .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel(p.t("Stop"))
                 }
                 Button {
-                    if needs { confirmDownload = true } else { p.enqueue() }
+                    if needs { confirmDownload = true } else { Touch.tap();p.enqueue() }
                 } label: {
                     let title = needs ? p.t("Download")+" ACE-Step" : p.t(p.busy ? "Queue" : p.advanced ? "Run" : "Generate")
                     ViewThatFits(in:.horizontal) {
                         Label(title,systemImage:needs ? "arrow.down.circle" : "play.fill").fixedSize()
                         Image(systemName:needs ? "arrow.down.circle" : "play.fill").accessibilityLabel(title)
                     }.frame(minWidth:36,maxWidth:.infinity,minHeight:44)
-                }.buttonStyle(.glassProminent).tint(.teal).disabled(p.installing || p.audio.recording || p.audio.busy)
+                }.buttonStyle(.glassProminent).tint(.teal).disabled(p.installing || p.recording || p.importingAudio)
                     .glassEffectID("run",in:space)
             }
         }
@@ -180,6 +219,7 @@ struct StudioPlayer:View {
     let url:URL
     let wave:[Float]
     let language:Language
+    var spectrum = false
     var body:some View {
         let playing = audio.active == url && !audio.paused
         HStack {
@@ -188,20 +228,27 @@ struct StudioPlayer:View {
             }.accessibilityLabel(language.text(playing ? "Pause":"Play"))
             if wave.isEmpty { Text(url.pathExtension.uppercased()).font(.caption); Spacer() }
             else {
+                GeometryReader { proxy in
                 Canvas { ctx,size in
                     let step = size.width/CGFloat(wave.count)
                     for (i,x) in wave.enumerated() {
                         let h = max(2,CGFloat(x)*size.height)
-                        let rect = CGRect(x:CGFloat(i)*step,y:(size.height-h)/2,width:max(1,step*0.67),height:h)
-                        let played = audio.active == url && Double(i)/Double(wave.count)<audio.position
+                        let rect = CGRect(x:CGFloat(i)*step,y:spectrum ? size.height-h:(size.height-h)/2,width:max(1,step*0.67),height:h)
+                        let played = !spectrum && audio.active == url && Double(i)/Double(wave.count)<audio.position
                         ctx.fill(Path(roundedRect:rect,cornerRadius:1),with:.color(played ? .teal:.secondary))
                     }
-                }.frame(height:38).contentShape(Rectangle())
+                }.contentShape(Rectangle())
                     .onTapGesture { point in
-                        if audio.active != url { audio.play(url) }
+                        if !spectrum { audio.cue(url,at:point.x/max(1,proxy.size.width)) }
                     }
+                }.frame(height:38).environment(\.layoutDirection,.leftToRight)
+            }
+            if !audio.takes.contains(url) {
+                Button { audio.add([url],reference:false) } label: {
+                    Image(systemName:"square.and.arrow.down").frame(width:44,height:44)
+                }.accessibilityLabel(language.arabic ? "حفظ في المكتبة" : "Save to library")
             }
             ShareLink(item:url) { Image(systemName:"square.and.arrow.up").frame(width:44,height:44) }
-        }.tint(.primary).padding(.horizontal,10).glassEffect().padding(.horizontal,12)
+        }.disabled(audio.recording || audio.busy).tint(.primary).padding(.horizontal,10).glassEffect().padding(.horizontal,12)
     }
 }
