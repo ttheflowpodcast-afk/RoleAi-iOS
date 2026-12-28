@@ -10,6 +10,15 @@ final class ACEDiT {
     private let tokens:Int
     private let guidance:Float
     private let branches:Int
+    // Only text/lyric/timbre K/V projections are invariant across steps.
+    // Scoped to this solve. Never reuse self-attention, queries or noise.
+    private struct Projection {
+        var keys: [Float]
+        var values: [Float]
+    }
+    private var projections = [Int:Projection]()
+    private var projectionBytes = 0
+    private let projectionLimit = 192 * 1024 * 1024
     private let difference:([Float],[Float])
 
     init(url:URL,states:[Float],empty:[Float],guidance:Float) throws {
@@ -95,8 +104,26 @@ final class ACEDiT {
         let m = cross ? tokens : n
         let context = cross ? conditioning : x
         var q = try norm(Self.linear(weights,x,base,2048,2048),base+2,128)
-        var k = try norm(Self.linear(weights,context,base+3,2048,1024),base+5,128)
-        let v = try Self.linear(weights,context,base+6,2048,1024)
+        var k: [Float]
+        let v: [Float]
+        if projectionBytes > 0 && !ACEDiTWeights.canRetain(0) {
+            projections.removeAll()
+            projectionBytes = 0
+        }
+        if cross, let hit = projections[base] {
+            k = hit.keys
+            v = hit.values
+        } else {
+            k = try norm(Self.linear(weights,context,base+3,2048,1024),base+5,128)
+            v = try Self.linear(weights,context,base+6,2048,1024)
+            if cross {
+                let bytes = (k.count + v.count) * MemoryLayout<Float>.stride
+                if bytes + projectionBytes <= projectionLimit && ACEDiTWeights.canRetain(bytes) {
+                    projections[base] = Projection(keys:k,values:v)
+                    projectionBytes += bytes
+                }
+            }
+        }
         if !cross {
             rotate(&q,heads:16,frames:n)
             rotate(&k,heads:8,frames:n)
@@ -121,8 +148,10 @@ final class ACEDiT {
                     let hi = sliding ? min(m,i+129) : m
                     let peak = scores[(start+lo)..<(start+hi)].max()!
                     var sum:Float = 0
-                    for j in 0..<m {
-                        let value:Float = j >= lo && j < hi ? exp(scores[start+j]-peak) : 0
+                    if lo > 0 { for j in 0..<lo { scores[start+j] = 0 } }
+                    if hi < m { for j in hi..<m { scores[start+j] = 0 } }
+                    for j in lo..<hi {
+                        let value = exp(scores[start+j]-peak)
                         scores[start+j] = value
                         sum += value
                     }

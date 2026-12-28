@@ -16,6 +16,14 @@ final class ACEDiTWeights {
     private let blobs:[Blob]
     private static let invalid = Issue("DiT · Incompatible SFT weights · أوزان غير متوافقة")
 
+    static func canRetain(_ bytes: Int) -> Bool {
+        #if os(iOS)
+        return Int(os_proc_available_memory()) > 640 * 1024 * 1024 + bytes
+        #else
+        return true
+        #endif
+    }
+
     static func checkpoint() throws {
         try Task.checkCancellation()
         #if os(iOS)
@@ -80,6 +88,22 @@ final class ACEDiTWeights {
               mask.type == 9,mask.bytes*8 == count else { throw Self.invalid }
         let bits = try read(mask)
         let values = try read(data)
+        #if arch(arm64) && RESONA_RUST
+        // Unpack and widen in one pass. No dense FP16 scratch matrix.
+        if !values.isEmpty {
+            return try [Float](unsafeUninitializedCapacity:count) { output, initialized in
+                let valid = bits.withUnsafeBytes { rawMask in
+                    values.withUnsafeBytes { rawValues in
+                        resona_unpack_half(rawMask.bindMemory(to:UInt8.self).baseAddress, bits.count,
+                                           rawValues.bindMemory(to:UInt16.self).baseAddress, values.count/2,
+                                           output.baseAddress)
+                    }
+                }
+                guard valid != 0 else { throw Self.invalid }
+                initialized = count
+            }
+        }
+        #endif
         // Scatter directly into binary16. A single widening pass avoids
         // a second FP32 copy of the nonzero weights.
         var half = [UInt16](repeating:0,count:count)
