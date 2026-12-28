@@ -2,7 +2,7 @@ import SwiftUI
 import Observation
 
 enum MusicPanel:Identifiable,Equatable {
-    case inspect(UUID), library, files, jobs, templates, list
+    case inspect(UUID), library, files, jobs, templates, list, comfy, cache
     var id:String { String(describing:self) }
 }
 struct MusicPort:Equatable {
@@ -45,6 +45,7 @@ final class MusicProject {
     var recent = UserDefaults.standard.stringArray(forKey:"NodeRecent") ?? []
     var saved = [WorkflowGraph]()
     var importing = false
+    var comfyDocument:Data?
     var fitOnOpen = true
     let audio:AudioStudio
     let language:Language
@@ -78,7 +79,10 @@ final class MusicProject {
     func save() {
         autosave?.cancel()
         do {
-            let data = try JSONEncoder().encode(graph)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let data = try encoder.encode(graph)
+            if (try? Data(contentsOf:file(graph))) == data { return }
             _ = try WorkflowGraph.read(data)
             try data.write(to:file(graph),options:.atomic)
         } catch { self.error = error.localizedDescription }
@@ -119,7 +123,7 @@ final class MusicProject {
     func scheduleSave() {
         autosave?.cancel()
         autosave = Task { [weak self] in
-            try? await Task.sleep(for:.milliseconds(500))
+            try? await Task.sleep(for:.milliseconds(1250))
             if !Task.isCancelled,let self,(try? self.graph.ordered()) != nil { self.save() }
         }
     }
@@ -147,7 +151,13 @@ final class MusicProject {
             guard let bytes = try url.resourceValues(forKeys:[.fileSizeKey]).fileSize,bytes <= 4_000_000 else { throw Issue(t("Invalid workflow")) }
             let data = try Data(contentsOf:url)
             let isComfy = url.pathExtension.lowercased() == "json" && (try? JSONDecoder().decode(WorkflowGraph.self,from:data)) == nil
-            var new = try isComfy ? ComfyAudioImport.read(data) : WorkflowGraph.read(data)
+            if isComfy {
+                comfyDocument = data
+                advanced = true
+                panel = .comfy
+                return
+            }
+            var new = try WorkflowGraph.read(data)
             new.id = UUID()
             // Imported workflows never bind local recordings or profiles without selection.
             for i in new.nodes.indices {

@@ -66,6 +66,12 @@ struct NodeCanvasView:View {
                             .transition(reduced ? .opacity : .scale(scale:0.94).combined(with:.opacity))
                     }
                 }
+                // Keep hit testing, the minimap and floating controls outside the fades.
+                VStack(spacing:0) {
+                    LinearGradient(colors:[Color(uiColor:.systemGroupedBackground),.clear],startPoint:.top,endPoint:.bottom).frame(height:17)
+                    Spacer(minLength:0)
+                    LinearGradient(colors:[.clear,Color(uiColor:.systemGroupedBackground)],startPoint:.top,endPoint:.bottom).frame(height:22)
+                }.allowsHitTesting(false).accessibilityHidden(true)
                 CanvasTouch(p:p)
                 if p.graph.map {
                     Canvas { ctx,area in

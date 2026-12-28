@@ -28,5 +28,5 @@ run_test GoogleRequestTests GoogleRequest
 run_test InkGeometryTests InkGeometry
 run_test InterfacePolicyTests InterfacePolicy
 
-run_test WorkflowTests AudioReadPlan WorkflowEngine/WorkflowGraph WorkflowEngine/WorkflowTemplates WorkflowEngine/ComfyAudioImport
+run_test WorkflowTests AudioReadPlan ModelDigest WorkflowEngine/WorkflowMemo WorkflowEngine/AudioRouting WorkflowEngine/WorkflowGraph WorkflowEngine/WorkflowTemplates WorkflowEngine/ComfyAudioImport WorkflowEngine/ComfyDocument
 run_test StudioProgressTests StudioProgress

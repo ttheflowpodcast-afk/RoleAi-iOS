@@ -15,6 +15,7 @@ struct ToolGallery: View {
     private var results: [ToolItem] {
         let all = Array(ToolItem.all.dropFirst()) + [
             ToolItem(id:10,title:"Music Studio",symbol:"music.note"),
+            ToolItem(id:11,title:"ComfyUI Studio",symbol:"point.3.connected.trianglepath.dotted"),
             ToolItem(id:8,title:"Models and processing",symbol:"cpu"),
             ToolItem(id:9,title:"Settings",symbol:"gearshape")
         ]
@@ -121,6 +122,7 @@ struct ToolArtwork: View {
         case 5: ("waveform.circle.fill",.white,.indigo)
         case 6: ("text.bubble.fill",.white,.green)
         case 7: ("photo.on.rectangle.angled",.cyan,.blue)
+        case 11: ("point.3.connected.trianglepath.dotted",.teal,.indigo)
         case 10: ("music.note.list",.teal,.blue)
         case 8: ("cpu.fill",.orange,.yellow)
         default: ("slider.horizontal.3",.purple,.pink)

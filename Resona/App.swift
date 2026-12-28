@@ -27,6 +27,7 @@ struct ResonaApp: App {
                     }.transition(.opacity)
                 }
             }
+            .scrollEdgeEffectStyle(.soft,for:.vertical)
             .environmentObject(account)
             .background(WindowAppearance(choice:.window(completed:completed, preference:appearance)))
         }

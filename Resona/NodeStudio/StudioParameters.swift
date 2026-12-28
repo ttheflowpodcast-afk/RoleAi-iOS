@@ -113,6 +113,7 @@ struct StudioParameters:View {
                     LabeledContent(p.t(key),value:linked.text(parameter))
                     Label(p.t(linked.kind.title),systemImage:"link").font(.caption).foregroundStyle(.secondary)
                 } else if key == "Compute" { picker(key,StepKind.compute,binding) }
+                else if key == "Operation" { picker(key,["add","subtract","multiply","mean"],binding) }
                 else if key == "Input" { picker(key,["A","B"],binding) }
                 else if key == "Profile" {
                     picker(key,[""]+audio.profiles.keys.sorted(),binding)
@@ -197,6 +198,8 @@ struct StudioPanel:View {
         NavigationStack {
             Group {
                 switch panel {
+                case .comfy: ComfyWorkspace(p:p)
+                case .cache: RenderStorage(p:p)
                 case .library:library
                 case .inspect(let id): inspector(id)
                 case .templates:templates
@@ -210,7 +213,7 @@ struct StudioPanel:View {
             .alert(p.t("Music Studio"),isPresented:Binding(get:{p.error != nil},set:{ if !$0 {p.error = nil} })) {
                 Button(p.t("Done")) { p.error = nil }
             } message: { Text(p.error ?? "") }
-        }.tint(.teal)
+        }.scrollEdgeEffectStyle(.soft,for:.vertical).tint(.teal)
     }
 
     private var nodeList:some View {
@@ -284,7 +287,7 @@ struct StudioPanel:View {
     private var files:some View {
         List {
             Section {
-                TextField(p.t("Name"),text:$p.graph.name).onChange(of:p.graph.name) { p.save() }
+                TextField(p.t("Name"),text:$p.graph.name).onChange(of:p.graph.name) { p.scheduleSave() }
                 Button(p.t("Save")) { p.save();p.refresh() }
                 Button(p.t("Duplicate")) { var copy = p.graph;copy.id = UUID();copy.name += " 2";p.open(copy) }
                 ShareLink(item:p.file(p.graph)) { Label(p.t("Share workflow"),systemImage:"square.and.arrow.up") }

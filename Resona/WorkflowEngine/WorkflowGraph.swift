@@ -33,11 +33,12 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case prompt, lyrics, details, seed, audio, voice, model, schedule, encode, sample, decode, vaeEncode, conversion
     case bpm, duration, key, language, scalar, toggle
     case pitch, stretch, equalizer, spectrum, gain, trim, delay, reverb, lowPass, compressor, limiter, normalize, width, mix, join, crossfade, reroute, choose
+    case audioMerge, silence, leftChannel, rightChannel, stereo
     case preview, wav, aac, alac, library
     var id:Self { self }
     var category:String {
         switch self {
-        case .prompt,.lyrics,.details,.seed,.audio,.bpm,.duration,.key,.language,.scalar,.toggle: "Inputs"
+        case .silence,.prompt,.lyrics,.details,.seed,.audio,.bpm,.duration,.key,.language,.scalar,.toggle: "Inputs"
         case .voice,.conversion: "Voice"
         case .model: "Models"
         case .encode,.vaeEncode: "Conditioning"
@@ -49,6 +50,11 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     }
     var title:String {
         switch self {
+        case .audioMerge:"Audio merge"
+        case .silence:"Silence"
+        case .leftChannel:"Left channel"
+        case .rightChannel:"Right channel"
+        case .stereo:"Join channels"
         case .bpm:"BPM"
         case .scalar:"Gain (dB)"
         case .toggle:"Switch"
@@ -82,7 +88,7 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
         let source = NodePort("Audio",.audio)
         let model = NodePort("Model",.model)
         switch self {
-        case .prompt,.seed,.audio,.voice,.model,.schedule,.bpm,.duration,.key,.language,.scalar,.toggle:return []
+        case .silence,.prompt,.seed,.audio,.voice,.model,.schedule,.bpm,.duration,.key,.language,.scalar,.toggle:return []
         case .lyrics:return [NodePort("Language",.string,true)]
         case .details:return [NodePort("BPM",.integer,true),NodePort("Duration",.integer,true),NodePort("Key",.string,true)]
         case .gain:return [source,NodePort("Gain (dB)",.float,true)]
@@ -92,7 +98,7 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .decode:return [model,NodePort("Latent",.latent)]
         case .vaeEncode:return [model,source]
         case .conversion:return [source,NodePort("Voice",.voice)]
-        case .mix,.join,.crossfade:return [source,NodePort("B",.audio)]
+        case .stereo,.audioMerge,.mix,.join,.crossfade:return [source,NodePort("B",.audio)]
         default:return [source]
         }
     }
@@ -126,6 +132,8 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     var bypassable: Bool { inputs.first?.type == output && category != "Outputs" }
     var defaults:[String:String] {
         switch self {
+        case .silence:["Seconds":"1"]
+        case .audioMerge:["Operation":"mean"]
         case .bpm:["BPM":"108"]
         case .duration:["Duration":"20"]
         case .key:["Key":"C major"]
@@ -281,6 +289,8 @@ struct WorkflowGraph: Codable, Equatable, Identifiable, Sendable {
             for (key,range) in StepKind.ranges where node.kind.defaults[key] != nil {
                 guard let v = Double(node.text(key)),range.contains(v) else { throw Issue("Invalid value · قيمة غير صالحة · "+key) }
             }
+            if node.kind == .audioMerge && !["add","subtract","multiply","mean"].contains(node.text("Operation")) { throw Issue("Operation") }
+            if node.kind == .silence && node.number("Seconds") <= 0 { throw Issue("Seconds") }
             if node.kind == .model && !StepKind.compute.contains(node.text("Compute")) { throw Issue("Compute") }
             for (i,port) in node.kind.inputs.enumerated() {
                 if required && node.bypass && i != 0 { continue }

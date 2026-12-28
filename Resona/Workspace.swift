@@ -92,7 +92,7 @@ struct SidePanel: View {
             .padding(.horizontal,17).padding(.top,20).padding(.bottom,104)
         }
         .scrollIndicators(.hidden)
-        .mask(LinearGradient(stops:[.init(color:.black,location:0),.init(color:.black,location:0.88),
+        .mask(LinearGradient(stops:[.init(color:.clear,location:0),.init(color:.black,location:0.027),.init(color:.black,location:0.88),
                                     .init(color:.clear,location:1)],startPoint:.top,endPoint:.bottom))
         // Offset in physical coordinates. Restore the locale for the actual content.
         .environment(\.layoutDirection,language.arabic ? .rightToLeft : .leftToRight)

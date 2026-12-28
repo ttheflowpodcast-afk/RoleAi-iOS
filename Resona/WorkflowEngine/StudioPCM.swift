@@ -75,6 +75,16 @@ struct StudioPCM {
     }
 
     mutating func apply(_ node:WorkflowNode,second:StudioPCM?) throws {
+        if node.kind == .leftChannel || node.kind == .rightChannel {
+            let side = channels[node.kind == .leftChannel ? 0 : 1]
+            channels = [side,side]
+            return
+        }
+        if node.kind == .stereo || node.kind == .audioMerge {
+            guard let second else { throw Issue("B") }
+            channels = try AudioRouting.combine(channels,second.channels,node:node)
+            return
+        }
         let mix = Float(node.number("Mix"))
         let threshold = pow(Float(10),Float(node.number("Threshold (dB)"))/20)
         var gain = pow(Float(10),Float(node.number("Gain (dB)"))/20)

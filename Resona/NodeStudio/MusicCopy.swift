@@ -1,5 +1,9 @@
 enum MusicCopy {
     static let ar:[String:String] = [
+        "Render cache":"ذاكرة النتائج","Clear rendered files":"مسح النتائج المخزنة",
+        "Audio merge":"دمج الإشارات","Operation":"العملية","Silence":"صمت",
+        "Left channel":"القناة اليسرى","Right channel":"القناة اليمنى","Join channels":"تجميع القنوات",
+        "add":"جمع","subtract":"طرح","multiply":"ضرب","mean":"متوسط",
         "Music reference":"موسيقى مرجعية",
         "Reference hint":"يستخدم النموذج أول ٣٠ ثانية كحد أقصى لتوجيه الطابع الصوتي. يبقى الملف على جهازك.",
         "Memory warning · releasing cache":"تحذير ذاكرة · جارٍ تحرير الذاكرة المؤقتة",

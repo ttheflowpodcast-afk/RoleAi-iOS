@@ -82,3 +82,61 @@ let conditioning = personal.nodes.first { $0.kind == .encode }!.id
 do { try personal.attachMusic("other.wav",to:conditioning); fatalError("Replaced personal voice") } catch {}
 precondition(personal == originalVoice)
 print("Music reference binding, branch preservation and persistence passed")
+
+let visual = Data(#"{"nodes":[{"id":7,"type":"LoadAudio","pos":[12,6]},{"id":9,"type":"AudioAdjustVolume","inputs":[{"name":"audio","link":3}],"widgets_values":[-6],"pos":[300,6]},{"id":11,"type":"PreviewAudio","inputs":[{"name":"audio","link":4}],"pos":[600,6]}],"links":[[3,7,0,9,0,"AUDIO"],[4,9,0,11,0,"AUDIO"]]}"#.utf8)
+let converted = try ComfyAudioImport.read(visual)
+precondition(converted.nodes.first(where: { $0.kind == .gain })?.position.x == 300)
+let roundTrip = try ComfyAudioImport.read(ComfyAudioImport.export(converted))
+precondition(roundTrip.links.count == 2 && roundTrip.nodes[1].number("Gain (dB)") == -6)
+let visualV1 = Data(#"{"nodes":[{"id":4,"type":"EmptyAudio","widgets_values":[2,48000,2]},{"id":"p","type":"PreviewAudio","inputs":[{"name":"audio","link":6}]}],"links":[{"id":6,"origin_id":4,"origin_slot":0,"target_id":"p","target_slot":0}]}"#.utf8)
+let clip = try ComfyAudioImport.read(visualV1)
+precondition(clip.links.count == 1 && clip.nodes.first?.kind == .silence)
+let split = try ComfyAudioImport.read(Data(#"{"1":{"class_type":"LoadAudio","inputs":{}},"2":{"class_type":"SplitAudioChannels","inputs":{"audio":["1",0]}},"3":{"class_type":"JoinAudioChannels","inputs":{"audio_left":["2",1],"audio_right":["2",0]}}}"#.utf8))
+precondition(split.nodes.count == 4 && split.links.count == 4)
+let stereo = try AudioRouting.combine([[1,0],[1,0]],[[0],[0.25]],node:WorkflowNode(.stereo))
+precondition(stereo == [[1],[0.25]])
+var merge = WorkflowNode(.audioMerge)
+merge.values["Operation"] = "add"
+let combined = try AudioRouting.combine([[1,1],[1,1]],[[1],[0]],node:merge)
+precondition(combined == [[1,0.5],[0.5,0.5]])
+print("ComfyUI visual links, API round trip, channel routing and peak normalization passed")
+
+func testMemo() throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at:url) }
+    var memo = WorkflowMemo(root:url)
+    try memo.prepare()
+    func key(_ input:String,_ gain:String) throws -> String {
+        try WorkflowFingerprint(revision:"1",kind:.gain,values:["Gain (dB)":gain],bypass:false,inputs:["0":input],external:[]).key()
+    }
+    let first = try key("source","3"), same = try key("source","3"), edited = try key("source","4"), other = try key("new","3")
+    precondition(first == same && first != edited && first != other)
+    let input:[Float] = [0,0.123456,-1,Float.leastNonzeroMagnitude]
+    try memo.store(input,frames:150,key:first)
+    var reopened = WorkflowMemo(root:url)
+    try reopened.prepare()
+    precondition(reopened.tensor(first)?.samples == input && reopened.tensor(first)?.frames == 150)
+    reopened.limit = 1
+    try reopened.store(input,frames:150,key:edited)
+    precondition(reopened.tensor(edited) == nil && reopened.tensor(first) != nil)
+    try Data(repeating:0,count:84).write(to:url.appendingPathComponent(first+".tensor"))
+    precondition(reopened.tensor(first) == nil)
+    try reopened.purge()
+    precondition(!FileManager.default.fileExists(atPath:url.path))
+}
+try testMemo()
+print("Persistent render identity, restoration, capacity and corrupt tensor rejection passed")
+
+let visualData = try ComfyAudioImport.visualExport(converted)
+let fromVisual = try ComfyAudioImport.read(visualData)
+precondition(fromVisual.links.count == 2 && fromVisual.nodes[1].number("Gain (dB)") == -6)
+let foreign = try ComfyDocument(Data(#"{"prompt":{"1":{"class_type":"Custom","inputs":{"number":2}},"2":{"class_type":"Other","inputs":{"x":["1",0]}}},"extra":{"keep":true}}"#.utf8))
+let changedDoc = try foreign.editing("1",change:["class_type":"Custom","inputs":["number":3]])
+let reparsed = try ComfyDocument(changedDoc)
+let object = try JSONSerialization.jsonObject(with:changedDoc) as! [String:Any]
+precondition(reparsed.items[1].inputs == ["1"] && (object["extra"] as? [String:Bool])?["keep"] == true)
+let settings = try ComfyDocument(Data(#"{"a":{"class_type":"TextEncodeAceStepAudio1.5","inputs":{"tags":"Oud","lyrics":"[Instrumental]","bpm":112,"seed":56,"duration":12,"language":"ar","timesignature":"4","keyscale":"D minor"}}}"#.utf8))
+let adapted = try settings.song("a")
+precondition(adapted.nodes.first(where:{$0.kind == .details})?.number("Duration") == 12)
+precondition(adapted.nodes.first(where:{$0.kind == .lyrics})?.text("Language") == "ar")
+print("Visual export, foreign metadata retention and ACE-Step control transfer passed")

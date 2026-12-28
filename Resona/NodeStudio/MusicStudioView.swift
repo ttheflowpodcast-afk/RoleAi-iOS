@@ -41,54 +41,66 @@ struct MusicStudioView:View {
     @State private var confirmDownload = false
     @State private var removeModel = false
 
-    init(audio:AudioStudio,language:Language) {
-        _project = State(initialValue:MusicProject(audio:audio,language:language))
+    init(audio:AudioStudio,language:Language,comfy:Bool = false) {
+        let initial = MusicProject(audio:audio,language:language)
+        initial.advanced = comfy
+        if comfy { initial.panel = .comfy }
+        _project = State(initialValue:initial)
     }
 
     var body:some View {
         @Bindable var p = project
-        VStack(spacing:0) {
-            HStack(spacing:8) {
-                Button { dismiss() } label: { Image(systemName:"xmark").frame(width:44,height:44) }
-                    .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel(p.t("Close"))
-                    .disabled(p.busy || p.recording || p.importingAudio)
-                Spacer(minLength:0)
-                GlassEffectContainer {
-                    HStack(spacing:0) {
-                        modeButton(false,"Simple","music.note")
-                        modeButton(true,"Node Studio","point.3.connected.trianglepath.dotted")
-                    }.padding(4).glassEffect(.regular,in:Capsule())
-                }
-                Spacer(minLength:0)
-                workflowMenu
-            }.padding(.horizontal,12).padding(.vertical,6)
-            StudioMemoryMeter(arabic:p.language.arabic,active:p.busy || p.installing)
+        Group {
             if p.advanced {
                 NodeCanvasView(p:p,space:space)
                     .transition(reduced ? .opacity : .opacity.combined(with:.scale(scale:0.98)))
             } else {
                 SimpleMusicView(p:p,space:space)
             }
-            if p.recording {
-                Button(role:.destructive) { p.audio.stop() } label: { Label(p.t("Stop"),systemImage:"stop.circle.fill") }
-                    .frame(minHeight:44)
-            }
-            if p.busy {
-                Button { p.panel = .jobs } label: {
-                    HStack {
-                        ProgressView().controlSize(.small)
-                        Text(p.detail).lineLimit(1).truncationMode(.middle)
-                        Spacer()
-                        if let date = p.started { Text(date,style:.timer).monospacedDigit().fixedSize() }
-                        if !p.jobs.isEmpty { Text("+\(p.jobs.count)") }
-                    }.font(.footnote).padding(.horizontal).frame(minHeight:44)
-                }.tint(.primary)
-            }
-            if let url = p.preview {
-                StudioPlayer(audio:p.audio,url:url,wave:p.wave,language:p.language,spectrum:p.spectrum)
-            }
-            controls.padding(.horizontal,12).padding(.vertical,6)
         }
+        .safeAreaBar(edge:.top,spacing:0) {
+            VStack(spacing:0) {
+                HStack(spacing:8) {
+                    Button { dismiss() } label: { Image(systemName:"xmark").frame(width:44,height:44) }
+                        .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel(p.t("Close"))
+                        .disabled(p.busy || p.recording || p.importingAudio)
+                    Spacer(minLength:0)
+                    GlassEffectContainer {
+                        HStack(spacing:0) {
+                            modeButton(false,"Simple","music.note")
+                            modeButton(true,"Node Studio","point.3.connected.trianglepath.dotted")
+                        }.padding(4).glassEffect(.regular,in:Capsule())
+                    }
+                    Spacer(minLength:0)
+                    workflowMenu
+                }.padding(.horizontal,12).padding(.vertical,6)
+                StudioMemoryMeter(arabic:p.language.arabic,active:p.busy || p.installing)
+            }
+        }
+        .safeAreaBar(edge:.bottom,spacing:0) {
+            VStack(spacing:0) {
+                if p.recording {
+                    Button(role:.destructive) { p.audio.stop() } label: { Label(p.t("Stop"),systemImage:"stop.circle.fill") }
+                        .frame(minHeight:44)
+                }
+                if p.busy {
+                    Button { p.panel = .jobs } label: {
+                        HStack {
+                            ProgressView().controlSize(.small)
+                            Text(p.detail).lineLimit(1).truncationMode(.middle)
+                            Spacer()
+                            if let date = p.started { Text(date,style:.timer).monospacedDigit().fixedSize() }
+                            if !p.jobs.isEmpty { Text("+\(p.jobs.count)") }
+                        }.font(.footnote).padding(.horizontal).frame(minHeight:44)
+                    }.tint(.primary)
+                }
+                if let url = p.preview {
+                    StudioPlayer(audio:p.audio,url:url,wave:p.wave,language:p.language,spectrum:p.spectrum)
+                }
+                controls.padding(.horizontal,12).padding(.vertical,6)
+            }
+        }
+        .scrollEdgeEffectStyle(.soft,for:.vertical)
         .background(Color(uiColor:.systemGroupedBackground))
         .onAppear { StudioOrientation.music(true);p.audio.releaseCache() }
         .onReceive(p.audio.$recording) { p.recording = $0 }
@@ -157,6 +169,8 @@ struct MusicStudioView:View {
     private var workflowMenu:some View {
         let p = project
         return Menu {
+            Button(p.t("ComfyUI Studio"),systemImage:"point.3.connected.trianglepath.dotted") { p.panel = .comfy }.disabled(p.busy)
+            Button(p.t("Render cache"),systemImage:"internaldrive") { p.panel = .cache }.disabled(p.busy)
             Button(p.t("Templates"),systemImage:"square.grid.2x2") { p.panel = .templates }.disabled(p.busy)
             Button(p.t("Workflows"),systemImage:"folder") { p.save();p.refresh();p.panel = .files }.disabled(p.busy)
             Button(p.t("Import workflow"),systemImage:"square.and.arrow.down") { p.importing = true }.disabled(p.busy)

@@ -1,7 +1,8 @@
-## Resona · Build 109
+## Resona · Build 110
 
-- Stream all 24 ACE-Step SFT transformer layers from the original package instead of loading the entire DiT network on devices with up to 9 GiB RAM and in CPU or CPU + Neural Engine mode. This trades speed for lower memory demand. The VAE keeps the selected Core ML preference.
-- Follow actual solver and layer progress in Music Studio. The sampler checks for cancellation, critical temperature and low memory between projections.
-- See Resona's physical footprint and percentage of device RAM above both editors. This is not total system usage or a prediction of the iOS memory limit.
+- Reuse invariant cross-attention projections across ACE-Step sampler steps and unpack sparse half-precision weights with ARM64 NEON. Keep the full SFT package, FP32 calculations and selected generation settings.
+- Retain reusable music renders across sessions. Adjust the optional storage limit or clear rendered files explicitly. Low space can make new results temporary. Unchanged workflows skip redundant saves.
+- Open ComfyUI Studio from Tools. Create audio workflows, import visual or API JSON, inspect and edit custom nodes, transfer compatible ACE-Step settings, and export supported audio canvases. External nodes remain editable without Python execution. See MUSIC.md for supported operations and limits.
+- Use soft top and bottom scroll edges and keep the controls and minimap outside the canvas fades.
 
-Install the unsigned IPA with SideStore. Existing verified model files are reused. First-time generation requires the separate ACE-Step download. Physical iPhone stability, timing and audio quality require on-device verification.
+Install the unsigned IPA using SideStore. No new model download is needed for an existing verified installation. Speed, thermals and interface behavior still require physical iPhone validation.

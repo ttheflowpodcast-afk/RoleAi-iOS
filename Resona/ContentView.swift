@@ -104,6 +104,7 @@ struct ContentView: View {
         drawer = open
         motion.settle(open,velocity:velocity,reduced:reduceMotion)
     }
+    @State private var comfyStudio = false
     @State private var musicStudio = false
     private func go(_ destination:Int) {
         guard !blocked else { return }
@@ -114,7 +115,7 @@ struct ContentView: View {
         returnToConversion = false
         if drawer { reveal(false) } else { Touch.tap() }
         composing = false
-        if destination == 10 { musicStudio = true; return }
+        if destination == 10 || destination == 11 { comfyStudio = destination == 11; musicStudio = true; return }
         page = destination
     }
     private func configure() {
@@ -263,10 +264,12 @@ struct ContentView: View {
                     }.accessibilityLabel(say("Voices"))
                 }.buttonStyle(CapturePress()).padding(.horizontal,17).padding(.vertical,6).disabled(blocked)
             }
-            .scrollEdgeEffectStyle(.soft,for:.top)
-            if !composing && !blocked {
-                StudioDock(page:page,language:language,go:go).padding(.vertical,2)
+            .safeAreaBar(edge:.bottom,spacing:0) {
+                if !composing && !blocked {
+                    StudioDock(page:page,language:language,go:go).padding(.vertical,2)
+                }
             }
+            .scrollEdgeEffectStyle(.soft,for:.vertical)
         }
     }
 
@@ -500,7 +503,7 @@ struct ContentView: View {
             Button(tr("بدء البث عبر المكبّر","Start on speaker")) { beginLive() }
         }
         .fullScreenCover(isPresented:$musicStudio) {
-            MusicStudioView(audio:audio,language:language)
+            MusicStudioView(audio:audio,language:language,comfy:comfyStudio)
                 .environment(\.layoutDirection,english ? .leftToRight : .rightToLeft)
         }
         .sheet(item:$portraitDraft) { draft in

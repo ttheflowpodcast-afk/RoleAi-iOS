@@ -38,19 +38,52 @@ struct RunEvent:Sendable {
 }
 
 actor WorkflowExecutor {
-    private struct Signature:Equatable {
-        let kind:StepKind
-        let values:[String:String]
-        let bypass:Bool
-        let inputs:[Int:UUID]
-        let external:[String]
-    }
     private struct Entry {
-        let signature:Signature
+        let signature:String
         let value:WorkflowValue
-        var token = UUID()
         var wave = [Float]()
     }
+    private var memo = WorkflowMemo(root:URL.applicationSupportDirectory.appendingPathComponent("StudioRenders-v1"))
+    func bytesUsed() throws -> Int {
+        try memo.prepare()
+        return memo.used
+    }
+    func purgeRenders() throws {
+        guard !active else { throw Issue("Busy") }
+        try memo.purge()
+        cache.removeAll()
+    }
+
+    private func restore(_ node:WorkflowNode,key:String,mode:String) -> WorkflowValue? {
+        guard !node.bypass else { return nil }
+        switch node.kind {
+        case .encode:
+            guard let item = memo.tensor(key), (150...1500).contains(item.frames),
+                  item.samples.count.isMultiple(of:2048), item.samples.count <= 1025*2048 else { return nil }
+            return .condition(SongCondition(states:item.samples,frames:item.frames,mode:mode))
+        case .sample,.vaeEncode:
+            guard let item = memo.tensor(key), (1...1500).contains(item.frames),
+                  item.samples.count == item.frames*64 else { return nil }
+            return .latent(SongLatent(samples:item.samples))
+        default:
+            let ext = node.kind == .aac || node.kind == .alac ? "m4a" : "wav"
+            return memo.audio(key,ext:ext).map(WorkflowValue.audio)
+        }
+    }
+
+    private func persist(_ value:WorkflowValue, key:String, bypass:Bool) -> WorkflowValue {
+        guard !bypass else { return value }
+        switch value {
+        case .condition(let c):try? memo.store(c.states,frames:c.frames,key:key)
+        case .latent(let l):try? memo.store(l.samples,frames:l.frames,key:key)
+        case .audio(let url):
+            if url.deletingLastPathComponent().standardizedFileURL.path == directory.standardizedFileURL.path,
+               let kept = try? memo.retainAudio(url,key:key) { return .audio(kept) }
+        default:break
+        }
+        return value
+    }
+
     private var cache = [UUID:Entry]()
     private let ace = ACEStep()
     private let directory = URL.temporaryDirectory.appendingPathComponent("ResonaMusic-"+UUID().uuidString)
@@ -77,10 +110,21 @@ actor WorkflowExecutor {
         defer { active = false; ace.unload() }
         let fm = FileManager.default
         try fm.createDirectory(at:directory,withIntermediateDirectories:true)
+        let limit = UserDefaults.standard.integer(forKey:"StudioRenderLimitGiB")
+        memo.limit = [2,4,8,16].contains(limit) ? limit * 1_073_741_824 : Int.max
+        try? memo.prepare()
+        var hashes = [URL:String]()
+        func fingerprint(_ file:URL) throws -> String {
+            if let known = hashes[file] { return known }
+            let hash = try WorkflowFingerprint.file(file)
+            hashes[file] = hash
+            return hash
+        }
         _ = try graph.ordered()
         let outputs = target.map { [$0] } ?? graph.nodes.filter { $0.kind.category == "Outputs" }.map(\.id)
         let plan = try graph.ordered(outputs:outputs)
         var results = [UUID:Entry]()
+        let incoming = Dictionary(grouping:graph.links,by: \.to)
         let planned = Set(plan.map(\.id))
         var uses = [UUID:Int]()
         for link in graph.links where planned.contains(link.to) {
@@ -91,7 +135,7 @@ actor WorkflowExecutor {
         for node in plan {
             let id = node.id
             defer {
-                for link in graph.links where link.to == id {
+                for link in incoming[id] ?? [] {
                     uses[link.from,default:1] -= 1
                     if uses[link.from] == 0 { results.removeValue(forKey:link.from) }
                 }
@@ -99,20 +143,45 @@ actor WorkflowExecutor {
             do {
                 try ACEStep.check()
                 var deps = [Int:Entry]()
-                for link in graph.links where link.to == id { deps[link.slot] = results[link.from] }
+                for link in incoming[id] ?? [] { deps[link.slot] = results[link.from] }
                 let refs = assets.profiles[node.text("Profile")] ?? []
-                let external = node.kind == .voice ? refs.map(\.lastPathComponent) :
-                    node.kind == .conversion ? [assets.engine] : []
-                let signature = Signature(kind:node.kind,values:node.values,bypass:node.bypass,inputs:deps.mapValues(\.token),external:external)
+                var external = [String]()
+                if node.kind == .audio {
+                    guard let file = assets.takes.first(where:{ $0.lastPathComponent == node.text("Recording") }) else {
+                        throw Issue("Choose a recording · اختر تسجيلًا")
+                    }
+                    external = [try fingerprint(file)]
+                } else if node.kind == .voice {
+                    external = try refs.map(fingerprint)
+                    guard !external.isEmpty else { throw Issue("Select a voice · اختر ملفًا صوتيًا شخصيًا") }
+                } else if node.kind == .conversion {
+                    external = [assets.engine]
+                } else if node.kind == .model && !ACEPackage.installed {
+                    throw Issue("Download ACE-Step first · نزّل ACE-Step أولًا")
+                }
+                let parents = Dictionary(uniqueKeysWithValues:deps.map { (String($0.key),$0.value.signature) })
+                let signature = try WorkflowFingerprint(revision:ACEPackage.revision,kind:node.kind,values:node.values,
+                                                        bypass:node.bypass,inputs:parents,external:external).key()
                 if let hit = cache[id],hit.signature == signature,
                    hit.value.url.map({ fm.fileExists(atPath:$0.path) }) ?? true {
                     results[id] = hit
                     report(RunEvent(id:id,state:"Cached",url:hit.value.url,peaks:hit.wave))
                     continue
                 }
-                report(RunEvent(id:id,state:[StepKind.encode,.sample,.decode,.vaeEncode].contains(node.kind) ? "Loading model" : "Processing"))
-                let value = try await evaluate(node,deps.mapValues(\.value),assets:assets,refs:refs) { message in
-                    report(RunEvent(id:id,state:"Processing",detail:message))
+                let value: WorkflowValue
+                let mode = (try? deps[0]?.value.setting().text("Compute")) ?? ""
+                let reusable = ![StepKind.audio,.voice,.preview,.spectrum,.library,.reroute,.choose,.conversion].contains(node.kind)
+                    && [.audio,.latent,.conditioning].contains(node.kind.output)
+                let hit = reusable ? restore(node,key:signature,mode:mode) : nil
+                if let hit {
+                    value = hit
+                } else {
+                    report(RunEvent(id:id,state:[StepKind.encode,.sample,.decode,.vaeEncode].contains(node.kind) ? "Loading model" : "Processing"))
+                    let fresh = try await evaluate(node,deps.mapValues(\.value),assets:assets,refs:refs) { message in
+                        report(RunEvent(id:id,state:"Processing",detail:message))
+                    }
+                    try Task.checkCancellation()
+                    value = reusable ? persist(fresh,key:signature,bypass:node.bypass) : fresh
                 }
                 try Task.checkCancellation()
                 var wave:[Float] = []
@@ -123,7 +192,7 @@ actor WorkflowExecutor {
                 let entry = Entry(signature:signature,value:value,wave:wave)
                 results[id] = entry
                 cache[id] = entry
-                report(RunEvent(id:id,state:node.bypass ? "Bypassed" : "Completed",url:value.url,peaks:wave))
+                report(RunEvent(id:id,state:node.bypass ? "Bypassed" : (hit == nil ? "Completed" : "Cached"),url:value.url,peaks:wave))
                 if cache.values.reduce(0,{ $0+$1.value.cost }) > 64*1024*1024 {
                     cache = cache.filter { $0.value.value.cost <= 1024 || $0.key == id }
                 }
@@ -156,7 +225,7 @@ actor WorkflowExecutor {
         let ext = kind == .aac || kind == .alac ? "m4a" : "wav"
         let url = directory.appendingPathComponent(UUID().uuidString+"."+ext)
         var keep = false
-        defer { if !keep { try? FileManager.default.removeItem(at:url) } }
+        defer { if !keep && FileManager.default.fileExists(atPath:url.path) { try? FileManager.default.removeItem(at:url) } }
         if [.encode,.sample,.vaeEncode,.decode].contains(kind),previousVoice {
             await assets.inference.reset()
             previousVoice = false
@@ -181,6 +250,9 @@ actor WorkflowExecutor {
         case .voice:
             guard !refs.isEmpty else { throw Issue("Select a voice · اختر ملفًا صوتيًا شخصيًا") }
             return .voice(refs)
+        case .silence:
+            let zeros = [Float](repeating:0,count:Int(node.number("Seconds")*48000))
+            try StudioPCM(channels:[zeros,zeros]).save(url)
         case .audio:
             guard let source = assets.takes.first(where:{ $0.lastPathComponent == node.text("Recording") }) else {
                 throw Issue("Choose a recording · اختر تسجيلًا")
