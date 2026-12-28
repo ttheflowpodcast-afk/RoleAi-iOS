@@ -56,7 +56,7 @@ struct AudioSourceSheet: View {
                         }
                     }
                 }
-            }
+            }.studioScrollFade()
             .navigationTitle(language.text(destination == .reference ? "Reference voice" : "Choose audio"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

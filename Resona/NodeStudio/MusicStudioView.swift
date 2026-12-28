@@ -41,21 +41,20 @@ struct MusicStudioView:View {
     @State private var confirmDownload = false
     @State private var removeModel = false
 
-    init(audio:AudioStudio,language:Language,comfy:Bool = false) {
+    init(audio:AudioStudio,language:Language) {
         let initial = MusicProject(audio:audio,language:language)
-        initial.advanced = comfy
-        if comfy { initial.panel = .comfy }
         _project = State(initialValue:initial)
     }
 
     var body:some View {
         @Bindable var p = project
-        Group {
+        ZStack {
             if p.advanced {
                 NodeCanvasView(p:p,space:space)
                     .transition(reduced ? .opacity : .opacity.combined(with:.scale(scale:0.98)))
             } else {
                 SimpleMusicView(p:p,space:space)
+                    .transition(reduced ? .opacity : .opacity.combined(with:.scale(scale:0.98)))
             }
         }
         .safeAreaBar(edge:.top,spacing:0) {
@@ -64,14 +63,7 @@ struct MusicStudioView:View {
                     Button { dismiss() } label: { Image(systemName:"xmark").frame(width:44,height:44) }
                         .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel(p.t("Close"))
                         .disabled(p.busy || p.recording || p.importingAudio)
-                    Spacer(minLength:0)
-                    GlassEffectContainer {
-                        HStack(spacing:0) {
-                            modeButton(false,"Simple","music.note")
-                            modeButton(true,"Node Studio","point.3.connected.trianglepath.dotted")
-                        }.padding(4).glassEffect(.regular,in:Capsule())
-                    }
-                    Spacer(minLength:0)
+                    modeSelector
                     workflowMenu
                 }.padding(.horizontal,12).padding(.vertical,6)
                 StudioMemoryMeter(arabic:p.language.arabic,active:p.busy || p.installing)
@@ -142,28 +134,38 @@ struct MusicStudioView:View {
         } message: { Text(p.error ?? "") }
     }
 
-    private func modeButton(_ advanced:Bool,_ name:String,_ symbol:String) -> some View {
-        let chosen = project.advanced == advanced
-        return Button {
-            guard !chosen else { return }
-            Touch.tap()
-            withAnimation(reduced ? nil : .snappy(duration:0.28)) {
-                project.pending = nil
-                project.advanced = advanced
+    private var modeSelector:some View {
+        let p = project
+        let rtl = p.language.arabic
+        return GeometryReader { proxy in
+            let track = LensTrack(count:2,stride:min(116,max(44,proxy.size.width/2)))
+            LiquidSwitcher(track:track,current:p.advanced ? 1 : 0,rtl:rtl,
+                           title:{ p.t($0 == 0 ? "Simple" : "Node Studio") },
+                           select:{ slot in
+                let advanced = slot == 1
+                guard advanced != p.advanced else { return }
+                Touch.tap(0.48)
+                withAnimation(reduced ? nil : .snappy(duration:0.28)) {
+                    p.pending = nil
+                    p.cursor = nil
+                    p.advanced = advanced
+                }
+            }) { slot,_ in
+                let title = p.t(slot == 0 ? "Simple" : "Nodes")
+                let symbol = slot == 0 ? "music.note" : "point.3.connected.trianglepath.dotted"
+                return ViewThatFits(in:.horizontal) {
+                    Label(title,systemImage:symbol).fixedSize()
+                    Text(title).fixedSize()
+                    Image(systemName:symbol).imageScale(.medium)
+                }
+                .font(.subheadline.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .padding(.horizontal,6)
+                .environment(\.layoutDirection,rtl ? .rightToLeft : .leftToRight)
             }
-        } label: {
-            HStack(spacing:5) {
-                Image(systemName:symbol)
-                if chosen { Text(project.t(name)).lineLimit(1).minimumScaleFactor(0.7) }
-            }.font(.subheadline.weight(.semibold)).frame(minWidth:44,minHeight:44)
-                .padding(.horizontal,chosen ? 9 : 0)
-                .background {
-                    if chosen {
-                        Capsule().fill(Color.primary.opacity(0.09))
-                            .matchedGeometryEffect(id:"mode",in:space)
-                    }
-                }.contentShape(Capsule())
-        }.buttonStyle(.plain).accessibilityLabel(project.t(name)).accessibilityAddTraits(chosen ? .isSelected : [])
+            .frame(maxWidth:.infinity)
+        }
+        .frame(height:48)
     }
 
     private var workflowMenu:some View {

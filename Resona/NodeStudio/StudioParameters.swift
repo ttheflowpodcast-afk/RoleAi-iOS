@@ -32,7 +32,7 @@ struct SimpleMusicView:View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }.padding(20)
-        }.scrollDismissesKeyboard(.interactively).tint(.teal)
+        }.studioScrollFade().scrollDismissesKeyboard(.interactively).tint(.teal)
     }
 
     private func reference(_ kind:StepKind,_ id:UUID,_ slot:Int) {
@@ -228,7 +228,7 @@ struct StudioPanel:View {
                     Text(node.note.isEmpty ? p.t(p.states[node.id] ?? "Idle"):node.note).font(.caption).foregroundStyle(.secondary)
                 }
             }
-        }.searchable(text:$query).navigationTitle(p.t("Nodes"))
+        }.studioScrollFade().searchable(text:$query).navigationTitle(p.t("Nodes"))
     }
     private var library:some View {
         List {
@@ -239,7 +239,7 @@ struct StudioPanel:View {
             ForEach(["Inputs","Models","Music","Voice","Conditioning","Audio effects","Utilities","Outputs"],id:\.self) { category in
                 section(category,matches.filter { $0.category == category })
             }
-        }.searchable(text:$query).navigationTitle(p.t("Add node"))
+        }.studioScrollFade().searchable(text:$query).navigationTitle(p.t("Add node"))
     }
     @ViewBuilder private func section(_ title:String,_ kinds:[StepKind]) -> some View {
         if !kinds.isEmpty {
@@ -282,7 +282,7 @@ struct StudioPanel:View {
                     if entry.needsACE && !p.ready { Text(p.t("Download required")+" · 7.47 GB").font(.caption) }
                 }
             }
-        }.navigationTitle(p.t("Templates"))
+        }.studioScrollFade().navigationTitle(p.t("Templates"))
     }
     private var files:some View {
         List {
@@ -297,7 +297,7 @@ struct StudioPanel:View {
                     Button { p.open(g) } label: { Text(p.t(g.name)) }
                 }
             }
-        }.navigationTitle(p.t("Workflows"))
+        }.studioScrollFade().navigationTitle(p.t("Workflows"))
     }
     private var jobs:some View {
         List {
@@ -317,7 +317,7 @@ struct StudioPanel:View {
                     Text(item.element).font(.caption.monospacedDigit())
                 }
             }
-        }.navigationTitle(p.t("Queue"))
+        }.studioScrollFade().navigationTitle(p.t("Queue"))
     }
     @ViewBuilder private func inspector(_ id:UUID) -> some View {
         if let node = p.graph.node(id) {
@@ -358,7 +358,7 @@ struct StudioPanel:View {
                     .confirmationDialog(p.t("Delete"),isPresented:$confirm) {
                         Button(p.t("Delete"),role:.destructive) { p.selected = [id];p.remove();p.panel = nil }
                     }
-            }.navigationTitle(p.t(node.kind.title))
+            }.studioScrollFade().navigationTitle(p.t(node.kind.title))
         }
     }
 }

@@ -26,7 +26,7 @@ struct RenderStorage:View {
             }
             Button(p.t("Clear rendered files"),role:.destructive) { confirm = true }
                 .disabled(p.busy || p.audio.active != nil || (bytes ?? 0) == 0)
-        }
+        }.studioScrollFade()
         .navigationTitle(p.t("Render cache"))
         .task {
             do { bytes = try await p.worker.bytesUsed() }

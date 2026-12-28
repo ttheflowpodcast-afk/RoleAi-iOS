@@ -92,3 +92,61 @@ for hz: CGFloat in [60,90,120] {
     precondition(!m.advance(1/hz) && m.opticalCenter == 129 && m.wake == 0 && m.stretch == 0)
 }
 print("Asymmetric flow, variable frame times, reversal and optical rest passed")
+
+for hz:CGFloat in [60,90,120] {
+    for rtl in [false,true] {
+        for width:CGFloat in [88,180,232] {
+            let track = LensTrack(count:2,stride:width/2)
+            let home = track.center(0,rtl:rtl)
+            let nodes = track.center(1,rtl:rtl)
+            let direction:CGFloat = rtl ? -1 : 1
+            precondition(track.nearest(home,rtl:rtl) == 0 && track.nearest(nodes,rtl:rtl) == 1)
+            var mode = DockMotion(at:home,track:track)
+            mode.press(at:home)
+            mode.drag(by:(nodes-home)*0.56,speed:direction*550)
+            precondition(track.nearest(mode.target,rtl:rtl) == 1)
+            for _ in 0..<Int(hz/4) { mode.advance(1/hz) }
+            precondition(mode.size.height > track.height)
+            let captured = mode.x
+            mode.settle(at:nodes,releaseSpeed:direction*450)
+            precondition(mode.x == captured)
+            for fraction:CGFloat in [0.30,0.70] {
+                for turn in 0..<5 {
+                    for _ in 0..<Int(hz*0.28*fraction) { mode.advance(1/hz) }
+                    let interrupted = mode.x
+                    let target = turn.isMultiple(of:2) ? home : nodes
+                    mode.press(at:target)
+                    mode.drag(by:0,speed:0)
+                    precondition(abs(mode.x-interrupted) < 0.001)
+                    mode.settle(at:target)
+                }
+            }
+            for _ in 0..<Int(hz) { mode.advance(1/hz) }
+            precondition(mode.x == home && !mode.advance(1/hz))
+            mode.press(at:home)
+            mode.drag(by:direction*500,speed:1500)
+            precondition(abs(mode.target-nodes) < 9)
+            mode.settle(at:home)
+            for _ in 0..<Int(hz) { mode.advance(1/hz) }
+            precondition(mode.x == home && mode.lift == 0 && mode.wake == 0)
+        }
+    }
+}
+print("Music lens: LTR/RTL, resize, interrupted taps, drag, cancellation and rest passed")
+
+for length:CGFloat in [601,620,1600] {
+    let range = length-600
+    let start = ScrollFade(offset:-80,content:length,viewport:740,upper:80,lower:60)
+    let middle = ScrollFade(offset:range/2-80,content:length,viewport:740,upper:80,lower:60)
+    let end = ScrollFade(offset:range-80,content:length,viewport:740,upper:80,lower:60)
+    if range <= 1 {
+        precondition(start == ScrollFade() && middle == start && end == start)
+    } else {
+        precondition(start.top == 0 && start.bottom == 1)
+        precondition(middle.top == 1 && middle.bottom == 1)
+        precondition(end.top == 1 && end.bottom == 0)
+    }
+}
+precondition(ScrollFade(offset:-120,content:1300,viewport:640,upper:88,lower:46).top == 0)
+precondition(ScrollFade(offset:910,content:1300,viewport:640,upper:88,lower:46).bottom == 0)
+print("Inset-aware scroll fades, short pages and overscroll passed")

@@ -247,7 +247,7 @@ struct CallAudioView: View {
                 }
             }
             if let error = call.failure { Text(error).foregroundStyle(.red) }
-        }
+        }.studioScrollFade()
         .navigationTitle(tr("الصوت في المكالمات", "Call audio"))
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(selection.map(title) ?? "", isPresented: $confirm, titleVisibility: .visible) {

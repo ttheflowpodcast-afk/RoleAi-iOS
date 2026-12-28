@@ -16,9 +16,9 @@ using namespace metal;
     float2 normal = q / max(radius, 0.001f);
     // Smoothly bias the refraction toward the advancing rim. Limit the
     // slope of the sample map so a thin stroke never folds back on itself.
-    float edge = smoothstep(0.0f, 6.0f, depth) * (1.0f - smoothstep(6.0f, 15.0f, depth));
-    float bend = 3.15f + 0.60f * wake * normal.x;
-    float2 uv = p - lift * (d * (0.052f * smoothstep(5.0f, 18.0f, depth))
+    float edge = smoothstep(0.0f, 8.0f, depth) * (1.0f - smoothstep(8.0f, 19.0f, depth));
+    float bend = 3.85f + 0.92f * wake * normal.x;
+    float2 uv = p - lift * (d * (0.065f * smoothstep(6.0f, 20.0f, depth))
                             + normal * (bend * edge));
     half4 base = glyphs.sample(uv);
     if (edge <= 0.0f) return base;

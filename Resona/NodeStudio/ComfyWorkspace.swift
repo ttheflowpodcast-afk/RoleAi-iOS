@@ -89,7 +89,7 @@ struct ComfyWorkspace:View {
                     }
                 }
             }
-        }
+        }.studioScrollFade()
         .navigationTitle(p.t("ComfyUI Studio"))
         .searchable(text:$query,prompt:ar ? "بحث في عقد الملف" : "Find document nodes")
         .onAppear {
@@ -165,7 +165,7 @@ struct ComfyWorkspace:View {
 
     private var jsonEditor:some View {
         NavigationStack {
-            TextEditor(text:$text)
+            TextEditor(text:$text).studioScrollFade()
                 .font(.system(.footnote,design:.monospaced))
                 .environment(\.layoutDirection,.leftToRight)
                 .autocorrectionDisabled().textInputAutocapitalization(.never)

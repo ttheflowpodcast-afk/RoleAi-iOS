@@ -78,6 +78,6 @@ struct Personalization: View {
                 Toggle(isOn:$haptics) { Label(language.text("Haptics"),systemImage:"hand.tap") }
                     .tint(Color(uiColor:.systemTeal))
             }
-        }.navigationTitle(language.text("Customize Resona")).navigationBarTitleDisplayMode(.inline)
+        }.studioScrollFade().navigationTitle(language.text("Customize Resona")).navigationBarTitleDisplayMode(.inline)
     }
 }

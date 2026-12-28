@@ -10,9 +10,9 @@ private final class DockAnimator: NSObject, ObservableObject {
     private var display: CADisplayLink?
     private var timestamp: CFTimeInterval = 0
 
-    func reset(_ x: CGFloat) {
+    func reset(_ x:CGFloat,track:LensTrack) {
         stop()
-        motion = DockMotion(at:x)
+        motion = DockMotion(at:x,track:track)
     }
 
     func move(start: CGFloat, translation: CGFloat, velocity: CGFloat) {
@@ -56,6 +56,39 @@ struct StudioDock: View {
     let language: Language
     let go: (Int) -> Void
     @AppStorage("StudioShortcut") private var shortcut = 5
+    private var middle: ToolItem {
+        ToolItem.all.first { $0.id == shortcut && $0.id != 3 } ?? ToolItem.all[1]
+    }
+    private var ids: [Int] { [3,middle.id,4] }
+    private var current: Int { DockPosition.slot(page:page,shortcut:middle.id) }
+    var body: some View {
+        LiquidSwitcher(track:.dock,current:current,rtl:language.arabic,
+                       title:{ language.text($0 == 0 ? "Home" : $0 == 2 ? "Tools" : middle.title) },
+                       select:{ if ids[$0] != page { go(ids[$0]) } },glyph:icon)
+    }
+
+    private func icon(_ slot:Int,_ strength:CGFloat) -> some View {
+        let id = ids[slot]
+        return Group {
+            if id == 3 || id == 4 || id == 5 {
+                let mark = id == 3 ? "house" : id == 4 ? "grid" : "waveform"
+                StudioMark(name:mark,size:22,emphasis:strength)
+            } else {
+                Image(systemName:middle.symbol).font(.system(size:20,weight:.medium))
+            }
+        }
+    }
+}
+
+/// The single animated surface lives independently from both page trees.
+/// Labels keep fixed frames even when the selection changes during a drag.
+struct LiquidSwitcher<Glyph:View>: View {
+    let track:LensTrack
+    let current:Int
+    let rtl:Bool
+    let title:(Int)->String
+    let select:(Int)->Void
+    let glyph:(Int,CGFloat)->Glyph
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.accessibilityReduceTransparency) private var solid
     @Environment(\.colorScheme) private var scheme
@@ -64,39 +97,34 @@ struct StudioDock: View {
     @GestureState private var touching = false
     @State private var hover: Int?
     @State private var grab: CGFloat?
-    private let height: CGFloat = 56
+    private var height:CGFloat { track.height }
 
-    private var middle: ToolItem {
-        ToolItem.all.first { $0.id == shortcut && $0.id != 3 } ?? ToolItem.all[1]
-    }
-    private var ids: [Int] { [3,middle.id,4] }
-    private var current: Int { DockPosition.slot(page:page,shortcut:middle.id) }
     private func center(_ slot: Int) -> CGFloat {
-        DockPosition.center(slot:slot,rtl:language.arabic)
+        track.center(slot,rtl:rtl)
     }
     private func nearest(_ x: CGFloat) -> Int {
-        DockPosition.nearest(x,rtl:language.arabic)
+        track.nearest(x,rtl:rtl)
     }
 
     private func commit(_ slot: Int, speed: CGFloat = 0) {
         hover = nil
         grab = nil
-        if reduced { animator.reset(center(slot)) }
+        if reduced { animator.reset(center(slot),track:track) }
         else { animator.release(to:center(slot),speed:speed) }
-        if ids[slot] != page { go(ids[slot]) }
+        select(slot)
     }
 
     private func reset() {
         hover = nil
         grab = nil
-        animator.reset(center(current))
+        animator.reset(center(current),track:track)
     }
 
     private func cancel() {
         guard grab != nil else { return }
         hover = nil
         grab = nil
-        if reduced { animator.reset(center(current)) }
+        if reduced { animator.reset(center(current),track:track) }
         else { animator.release(to:center(current)) }
     }
 
@@ -116,7 +144,7 @@ struct StudioDock: View {
                 let x = reduced ? (grab ?? start) + value.translation.width : animator.motion.target
                 // A small dead band prevents haptic chatter at a midpoint.
                 if let previous = hover, nearest(x) != previous,
-                   abs(x-center(previous)) > DockPosition.stride/2+3 {
+                   abs(x-center(previous)) > track.stride/2+3 {
                     hover = nearest(x)
                     Touch.tap(0.28)
                 }
@@ -125,7 +153,7 @@ struct StudioDock: View {
                 guard let anchor = grab else { return }
                 let point = value.location
                 guard (-24...height+24).contains(point.y),
-                      (-44...DockPosition.width+44).contains(point.x) else { cancel(); return }
+                      (-44...track.width+44).contains(point.x) else { cancel(); return }
                 let dx = value.translation.width
                 if abs(dx) < 4 {
                     commit(nearest(anchor))
@@ -136,21 +164,13 @@ struct StudioDock: View {
             }
     }
 
-    private func icon(_ slot: Int, x: CGFloat) -> some View {
-        let id = ids[slot]
-        let proximity = min(1,max(0,(DockPosition.stride/2+10-abs(x-center(slot)))/20))
+    private func icon(_ slot:Int,x:CGFloat) -> some View {
+        let proximity = min(1,max(0,(track.stride/2+10-abs(x-center(slot)))/20))
         let strength = proximity*proximity*(3-2*proximity)
-        return Group {
-            if id == 3 || id == 4 || id == 5 {
-                let mark = id == 3 ? "house" : id == 4 ? "grid" : "waveform"
-                StudioMark(name:mark,size:22,emphasis:strength)
-            } else {
-                Image(systemName:middle.symbol).font(.system(size:20,weight:.medium))
-            }
-        }
-        .foregroundStyle(Color.primary)
-        .opacity(0.59+0.41*strength)
-        .frame(width:DockPosition.stride,height:height)
+        return glyph(slot,strength)
+            .foregroundStyle(Color.primary)
+            .opacity(0.59+0.41*strength)
+            .frame(width:track.stride,height:height)
     }
 
     private func lens(_ frame: DockMotion) -> some View {
@@ -169,12 +189,17 @@ struct StudioDock: View {
         .position(x:frame.opticalCenter,y:height/2)
     }
 
-    private var slots: [Int] { language.arabic ? [2,1,0] : [0,1,2] }
+    private var slots: [Int] { rtl ? Array((0..<track.count).reversed()) : Array(0..<track.count) }
 
     var body: some View {
-        let frame = reduced || animator.motion.x == 0
-            ? DockMotion(at:center(hover ?? current)) : animator.motion
+        let frame = reduced || animator.motion.x == 0 || animator.motion.track != track
+            ? DockMotion(at:center(hover ?? current),track:track) : animator.motion
         ZStack {
+            if solid {
+                Capsule().fill(Color(uiColor:.secondarySystemBackground))
+            } else {
+                Color.clear.glassEffect(.regular,in:Capsule())
+            }
             lens(frame)
             HStack(spacing:0) {
                 ForEach(slots,id:\.self) { slot in
@@ -188,15 +213,15 @@ struct StudioDock: View {
                 maxSampleOffset:CGSize(width:9,height:9),
                 isEnabled:!solid && frame.lift > 0)
         }
-        .frame(width:DockPosition.width,height:height)
+        .frame(width:track.width,height:height)
         .contentShape(Rectangle())
+        .transaction { $0.animation = nil }
         .gesture(slide)
         .accessibilityRepresentation {
             HStack(spacing:0) {
                 ForEach(slots,id:\.self) { slot in
-                    let name = slot == 0 ? "Home" : slot == 2 ? "Tools" : middle.title
-                    Button(language.text(name)) { commit(slot) }
-                        .frame(width:DockPosition.stride,height:height)
+                    Button(title(slot)) { commit(slot) }
+                        .frame(width:track.stride,height:height)
                         .accessibilityAddTraits(slot == current ? .isSelected : [])
                 }
             }
@@ -207,7 +232,8 @@ struct StudioDock: View {
         .onChange(of:touching) { _,down in if !down { cancel() } }
         .onChange(of:scene) { _,phase in if phase != .active { reset() } }
         .onChange(of:reduced) { _,_ in reset() }
-        .onChange(of:language.arabic) { _,_ in reset() }
+        .onChange(of:track) { _,_ in reset() }
+        .onChange(of:rtl) { _,_ in reset() }
         .onChange(of:current) { _,slot in
             if reduced || grab != nil { reset() } else { animator.release(to:center(slot)) }
         }

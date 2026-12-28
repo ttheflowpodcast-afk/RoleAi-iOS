@@ -60,6 +60,6 @@ struct DotStudio: View {
                 }
                 if !Task.isCancelled { export = file }
             } catch is CancellationError {} catch { failed = true }
-        }
+        }.studioScrollFade()
     }
 }

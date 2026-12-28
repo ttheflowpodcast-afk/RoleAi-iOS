@@ -10,30 +10,42 @@ enum StudioAppearance: String {
     }
 }
 
+/// Physical coordinates shared by the main dock and the music mode selector.
+/// Mirror the logical order exactly once, independent of SwiftUI layout.
+struct LensTrack: Equatable {
+    let count:Int
+    let stride:CGFloat
+    static let dock = LensTrack(count:3,stride:86)
+    var width:CGFloat { CGFloat(count)*stride }
+    var height:CGFloat { count == 2 ? 48 : 56 }
+    var restingWidth:CGFloat { count == 2 ? stride-6 : 64 }
+
+    func center(_ index:Int,rtl:Bool) -> CGFloat {
+        let position = (CGFloat(index)+0.5)*stride
+        return rtl ? width-position : position
+    }
+
+    func clamp(_ x:CGFloat) -> CGFloat { min(width-stride/2,max(stride/2,x)) }
+
+    func nearest(_ x:CGFloat,rtl:Bool) -> Int {
+        let index = Int(clamp(x)/stride)
+        return rtl ? count-1-index : index
+    }
+}
+
 struct DockPosition {
-    static let stride: CGFloat = 86
-    static let width = 3 * stride
+    static let stride = LensTrack.dock.stride
+    static let width = LensTrack.dock.width
 
     static func slot(page: Int, shortcut: Int) -> Int {
         page == 3 ? 0 : page == shortcut ? 1 : 2
     }
 
-    static func center(slot: Int, rtl: Bool) -> CGFloat {
-        let x = (CGFloat(slot) + 0.5) * stride
-        return rtl ? width - x : x
-    }
-
-    static func clamp(_ x: CGFloat) -> CGFloat {
-        min(width - stride/2, max(stride/2, x))
-    }
-
-    static func nearest(_ x: CGFloat, rtl: Bool) -> Int {
-        let index = Int(clamp(x) / stride)
-        return rtl ? 2 - index : index
-    }
+    static func center(slot:Int,rtl:Bool) -> CGFloat { LensTrack.dock.center(slot,rtl:rtl) }
+    static func clamp(_ x:CGFloat) -> CGFloat { LensTrack.dock.clamp(x) }
+    static func nearest(_ x:CGFloat,rtl:Bool) -> Int { LensTrack.dock.nearest(x,rtl:rtl) }
 }
 
-/// All distances are in physical points. Only DockPosition maps to logical slots.
 struct DockMotion {
     private(set) var x: CGFloat
     private(set) var lift: CGFloat = 0
@@ -49,7 +61,10 @@ struct DockMotion {
     private var speed: CGFloat = 0
     private var contact: CGFloat = 0
 
-    init(at center: CGFloat) {
+    let track:LensTrack
+
+    init(at center:CGFloat,track:LensTrack = .dock) {
+        self.track = track
         x = center
         target = center
     }
@@ -59,19 +74,20 @@ struct DockMotion {
     var opticalCenter: CGFloat { x - 4.5 * wake }
 
     var size: CGSize {
-        CGSize(width:64 + 11*lift + 13*stretch, height:40 + 12*lift - 4*stretch)
+        CGSize(width:track.restingWidth + (track.count == 2 ? 9 : 17)*lift + 18*stretch,
+               height:40 + (track.height-32)*lift - 5*stretch)
     }
 
-    private static func resist(_ value: CGFloat) -> CGFloat {
-        let limit = DockPosition.clamp(value)
+    private func resist(_ value: CGFloat) -> CGFloat {
+        let limit = track.clamp(value)
         let delta = value - limit
         return limit + delta / (1 + abs(delta)/9)
     }
 
     mutating func press(at location: CGFloat) {
         // Regrab the visible lens, even halfway through a previous release.
-        let slot = DockPosition.nearest(location,rtl:false)
-        let center = DockPosition.center(slot:slot,rtl:false)
+        let slot = track.nearest(location,rtl:false)
+        let center = track.center(slot,rtl:false)
         origin = abs(x-location) <= size.width/2 + 4 ? x : center
         tracking = true
         target = origin
@@ -82,7 +98,7 @@ struct DockMotion {
     }
 
     func destination(after dx: CGFloat) -> CGFloat {
-        Self.resist(origin + dx)
+        resist(origin + dx)
     }
 
     mutating func drag(by dx: CGFloat, speed: CGFloat) {
@@ -92,7 +108,8 @@ struct DockMotion {
         // each point the finger travels is a point the lens travels.
         // A far press followed immediately by a reversal can otherwise carry
         // residual travel off the end of the bar.
-        let bounded = min(DockPosition.width-28,max(28,target+flight))
+        let edge = track.stride/2-15
+        let bounded = min(track.width-edge,max(edge,target+flight))
         if bounded != target+flight { flight = bounded-target; velocity = 0 }
         x = bounded
         self.speed = min(1400,max(-1400,speed))
@@ -146,5 +163,30 @@ struct DockMotion {
         speed *= exp(-17*dt)
         if stretch < 0.001 && tension < 0.001 { stretch = 0 }
         return flight != 0 || lift != goal || stretch != 0 || wake != 0 || contact > 0
+    }
+}
+
+/// Quantize the short entry ramp. Once a row is crossing an edge, further
+/// scrolling no longer invalidates the mask or its parent view.
+struct ScrollFade: Equatable {
+    var top:CGFloat = 0
+    var bottom:CGFloat = 0
+    var topInset:CGFloat = 0
+    var bottomInset:CGFloat = 0
+
+    init() {}
+
+    init(offset:CGFloat,content:CGFloat,viewport:CGFloat,upper:CGFloat,lower:CGFloat) {
+        let range = content+upper+lower-viewport
+        guard range > 1,viewport > 0 else { return }
+        let distance = offset+upper
+        let ramp = min(24,range/2)
+        func strength(_ value:CGFloat) -> CGFloat {
+            (min(1,max(0,value/ramp))*16).rounded()/16
+        }
+        top = strength(distance)
+        bottom = strength(range-distance)
+        topInset = max(0,upper.rounded())
+        bottomInset = max(0,lower.rounded())
     }
 }

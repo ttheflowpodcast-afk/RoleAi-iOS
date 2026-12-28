@@ -220,7 +220,7 @@ struct GoogleEntry: View {
                     retry = true
                     setup = false
                 }.disabled(GoogleRequest(draft) == nil)
-            }
+            }.studioScrollFade()
             .fileImporter(isPresented:$picking,allowedContentTypes:[.propertyList,.xml,.data]) { result in
                 if case .success(let url) = result {
                     Task { @MainActor in await loadConfiguration(url) }

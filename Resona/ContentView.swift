@@ -104,7 +104,6 @@ struct ContentView: View {
         drawer = open
         motion.settle(open,velocity:velocity,reduced:reduceMotion)
     }
-    @State private var comfyStudio = false
     @State private var musicStudio = false
     private func go(_ destination:Int) {
         guard !blocked else { return }
@@ -115,7 +114,7 @@ struct ContentView: View {
         returnToConversion = false
         if drawer { reveal(false) } else { Touch.tap() }
         composing = false
-        if destination == 10 || destination == 11 { comfyStudio = destination == 11; musicStudio = true; return }
+        if destination == 10 { musicStudio = true; return }
         page = destination
     }
     private func configure() {
@@ -317,7 +316,7 @@ struct ContentView: View {
     private var speech: some View {
         VStack(alignment:.leading,spacing:20) {
             Text(say("Text to speech")).font(.largeTitle.weight(.semibold))
-            TextEditor(text:$draft).scrollContentBackground(.hidden).padding(14)
+            TextEditor(text:$draft).studioScrollFade().scrollContentBackground(.hidden).padding(14)
                 .background(.primary.opacity(0.07),in:RoundedRectangle(cornerRadius:22))
             HStack {
                 Button(say("Play"),action:readDraft).buttonStyle(.glassProminent).disabled(draft.isEmpty)
@@ -458,7 +457,7 @@ struct ContentView: View {
                         .background(dark ? Color.white : Color.black,in:Capsule())
                 }.buttonStyle(CapturePress()).disabled(blocked || (audio.installed && (audio.selection.isEmpty || selectedTake == nil)))
             }.padding(20)
-        }
+        }.studioScrollFade()
     }
 
     private var previewObservers: some View {
@@ -503,7 +502,7 @@ struct ContentView: View {
             Button(tr("بدء البث عبر المكبّر","Start on speaker")) { beginLive() }
         }
         .fullScreenCover(isPresented:$musicStudio) {
-            MusicStudioView(audio:audio,language:language,comfy:comfyStudio)
+            MusicStudioView(audio:audio,language:language)
                 .environment(\.layoutDirection,english ? .leftToRight : .rightToLeft)
         }
         .sheet(item:$portraitDraft) { draft in
@@ -539,7 +538,7 @@ struct ContentView: View {
                             trimURL = nil
                             audio.trim(url,start: start,end: end,shorten: shorten,normalize: normalize)
                         }.disabled(end-start < 0.5)
-                    }.navigationTitle(tr("قص العينة","Trim sample"))
+                    }.studioScrollFade().navigationTitle(tr("قص العينة","Trim sample"))
                 }.presentationDetents([.medium,.large])
             }
         }
@@ -682,7 +681,7 @@ struct ContentView: View {
                     }
                     Text(routeHint).foregroundStyle(.secondary).font(.footnote)
                 }.disabled(blocked)
-        }.navigationTitle(say("Live output")).navigationBarTitleDisplayMode(.inline)
+        }.studioScrollFade().navigationTitle(say("Live output")).navigationBarTitleDisplayMode(.inline)
     }
 
     private var modelPreferences: some View {
@@ -789,7 +788,7 @@ struct ContentView: View {
                     page = 0
                     audio.lab(action,mode:requested(false))
                 }).disabled(blocked)
-        }.navigationTitle(say("Models and processing")).navigationBarTitleDisplayMode(.inline)
+        }.studioScrollFade().navigationTitle(say("Models and processing")).navigationBarTitleDisplayMode(.inline)
     }
 
     private var preferences: some View {
@@ -820,7 +819,7 @@ struct ContentView: View {
                     }
                 }
                 Section(say("Account")) { accountControls }
-            }
+            }.studioScrollFade()
             .navigationTitle(say("Settings")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement:.confirmationAction) {
@@ -878,7 +877,7 @@ struct ContentView: View {
             Section(tr("مشاركة الملفات","Sharing recordings")) {
                 Text(tr("من قائمة التسجيل اختر مشاركة M4A. البث مسموع على المخرج المختار فقط ولا يستبدل ميكروفون المكالمات.","Choose Share M4A from a recording’s menu. Live plays on your selected output only and cannot replace a call microphone."))
             }
-        }.navigationTitle(say("Export and sharing"))
+        }.studioScrollFade().navigationTitle(say("Export and sharing"))
     }
 
     @ViewBuilder private var progress: some View {
@@ -1032,7 +1031,7 @@ struct ContentView: View {
                     studioSession
                 }
             }.padding(22)
-        }.background(backdrop)
+        }.studioScrollFade().background(backdrop)
     }
 
     private var voiceSelector: some View {
@@ -1338,7 +1337,7 @@ struct ContentView: View {
                     clip(url, reference).disabled(blocked)
                 }
             }.padding(20)
-        }.background(backdrop)
+        }.studioScrollFade().background(backdrop)
     }
 
     private func clip(_ url: URL, _ reference: Bool) -> some View {

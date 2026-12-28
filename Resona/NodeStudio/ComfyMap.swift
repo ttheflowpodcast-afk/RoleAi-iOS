@@ -77,7 +77,7 @@ struct ComfyMap:View {
                     }
                 }
                 .frame(width:layout.size.width*scale,height:layout.size.height*scale)
-            }
+            }.studioScrollFade()
             .environment(\.layoutDirection,.leftToRight)
             .background(Color(uiColor:.systemGroupedBackground))
             HStack {

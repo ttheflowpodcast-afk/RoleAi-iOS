@@ -86,7 +86,7 @@ struct PortraitEditor: View {
                                 "Pick a photo from Files. A thumbnail stays on this device."))
                             .font(.footnote).foregroundStyle(.secondary)
                     }.padding(.horizontal,20).padding(.bottom,22)
-                }.scrollDismissesKeyboard(.interactively)
+                }.studioScrollFade().scrollDismissesKeyboard(.interactively)
             }
             .background {
                 RadialGradient(colors:[color.opacity(0.18),.clear],center:.top,startRadius:0,endRadius:350)
