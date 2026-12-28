@@ -62,6 +62,7 @@ struct MusicStudioView:View {
                 Spacer(minLength:0)
                 workflowMenu
             }.padding(.horizontal,12).padding(.vertical,6)
+            StudioMemoryMeter(arabic:p.language.arabic,active:p.busy || p.installing)
             if p.advanced {
                 NodeCanvasView(p:p,space:space)
                     .transition(reduced ? .opacity : .opacity.combined(with:.scale(scale:0.98)))

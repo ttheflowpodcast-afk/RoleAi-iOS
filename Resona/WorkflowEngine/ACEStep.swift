@@ -165,13 +165,20 @@ final class ACEStep {
         return SongCondition(states:packed,frames:seconds*25,mode:mode)
     }
 
+    // Core ML may materialize the entire sparse transformer at load time.
+    static func streamsDiT(_ mode:String) -> Bool {
+        mode == "CPU" || mode == "CPU + ANE" || ProcessInfo.processInfo.physicalMemory <= 9 * 1024 * 1024 * 1024
+    }
+
     func sample(_ condition:SongCondition,seed:UInt64,schedule:WorkflowNode,node:WorkflowNode,
-                source:SongLatent?,mode:String,progress:(Int,Int)->Void) throws -> SongLatent {
+                source:SongLatent?,mode:String,layerProgress:(Int,Int,Int)->Void,
+                progress:(Int,Int)->Void) throws -> SongLatent {
         let length = condition.frames
         let n = length + length%2
         let patches = n/2
         let count = condition.states.count/2048
-        let model = try load("dit",mode)
+        unload()
+        try Self.check()
         let silent = try silence(n)
         let start = Int(node.number("Start")*25), end = Int(node.number("End")*25)
         let repaint = source != nil && end > 0
@@ -180,8 +187,6 @@ final class ACEStep {
         }
         var original = silent
         if let source { for i in 0..<min(original.count,source.samples.count) { original[i] = source.samples[i] } }
-        var mask = [Float](repeating:0,count:patches*patches)
-        for i in mask.indices where abs(i/patches-i%patches) > 128 { mask[i] = -65504 }
         var context = [Float](repeating:1,count:n*128)
         for i in 0..<n {
             let preserve = repaint && !(start..<end).contains(i)
@@ -190,19 +195,45 @@ final class ACEStep {
                 if preserve { context[i*128+64+j] = 0 }
             }
         }
-        let pos = Array(0..<patches)
-        var inputs = try [
-            "position_ids":ids(pos,[1,patches]),"cache_position":ids(pos,[patches]),
-            "attention_mask":tensor(Array(repeating:1,count:n),[1,n]),
-            "context_latents":tensor(context,[1,n,128]),
-            "sliding_window_mask":tensor(mask,[1,1,patches,patches]),
-            "encoder_attention_mask":tensor(Array(repeating:1,count:count),[1,count])
-        ]
-        let states = try tensor(condition.states,[1,count,2048])
         let empty = try ACETensors("dit/null_condition_embedding").floats("null_condition_emb",[1,1,2048])
-        let unconditional = try tensor(Array(repeating:empty,count:count).flatMap { $0 },[1,count,2048])
         let steps = Int(schedule.number("Steps"))
         let shift = Float(schedule.number("Shift")), guidance = Float(schedule.number("Guidance"))
+        let velocity:([Float],Float,Int,(Int,Int,Int)->Void) throws -> [Float]
+        if Self.streamsDiT(mode) {
+            let file = ACEPackage.root.appendingPathComponent("dit.mlpackage/Data/com.apple.CoreML/weights/weight.bin")
+            let dit = try ACEDiT(url:file,states:condition.states,empty:empty,guidance:guidance)
+            velocity = { latent,t,step,report in
+                try dit.velocity(latent,context:context,time:t) { report(step,steps,$0) }
+            }
+        } else {
+            let model = try load("dit",mode)
+            var mask = [Float](repeating:0,count:patches*patches)
+            for i in mask.indices where abs(i/patches-i%patches) > 128 { mask[i] = -65504 }
+            let pos = Array(0..<patches)
+            var inputs = try [
+                "position_ids":ids(pos,[1,patches]),"cache_position":ids(pos,[patches]),
+                "attention_mask":tensor(Array(repeating:1,count:n),[1,n]),
+                "context_latents":tensor(context,[1,n,128]),
+                "sliding_window_mask":tensor(mask,[1,1,patches,patches]),
+                "encoder_attention_mask":tensor(Array(repeating:1,count:count),[1,count])
+            ]
+            let states = try tensor(condition.states,[1,count,2048])
+            let unconditional = try tensor(Array(repeating:empty,count:count).flatMap { $0 },[1,count,2048])
+            velocity = { [self] x,t,_,_ in
+                let stamp = try tensor([t],[1])
+                inputs["timestep"] = stamp
+                inputs["timestep_r"] = stamp
+                inputs["hidden_states"] = try tensor(x,[1,n,64])
+                inputs["encoder_hidden_states"] = states
+                var v = try predict(model,inputs,"velocity",[1,n,64])
+                if guidance > 1 {
+                    inputs["encoder_hidden_states"] = unconditional
+                    let u = try predict(model,inputs,"velocity",[1,n,64])
+                    for i in v.indices { v[i] = u[i]+guidance*(v[i]-u[i]) }
+                }
+                return v
+            }
+        }
         let strength = source == nil || repaint ? Float(1) : Float(node.number("Strength"))
         func time(_ i:Int) -> Float {
             let t = 1-Float(i)/Float(steps)
@@ -215,17 +246,7 @@ final class ACEStep {
         for step in 0..<steps {
             try autoreleasepool {
                 let t = time(step), next = time(step+1)
-                let stamp = try tensor([t],[1])
-                inputs["timestep"] = stamp
-                inputs["timestep_r"] = stamp
-                inputs["hidden_states"] = try tensor(x,[1,n,64])
-                inputs["encoder_hidden_states"] = states
-                var v = try predict(model,inputs,"velocity",[1,n,64])
-                if guidance > 1 {
-                    inputs["encoder_hidden_states"] = unconditional
-                    let u = try predict(model,inputs,"velocity",[1,n,64])
-                    for i in v.indices { v[i] = u[i]+guidance*(v[i]-u[i]) }
-                }
+                let v = try velocity(x,t,step+1,layerProgress)
                 for i in x.indices {
                     x[i] -= (t-next)*v[i]
                     if repaint && !(start..<end).contains(i/64) {

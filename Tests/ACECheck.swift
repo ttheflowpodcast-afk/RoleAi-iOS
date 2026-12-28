@@ -31,8 +31,16 @@ struct ACECheck {
                                           lyrics,details,nil,mode:mode,edit:false) { print($0) }
         var schedule = WorkflowNode(.schedule)
         schedule.values["Steps"] = "8"
+        guard ACEStep.streamsDiT(mode) else { throw Issue("Expected streamed sampler") }
+        print("Starting streamed DiT")
+        var layers = 0
         let latent = try ace.sample(condition,seed:729,schedule:schedule,node:WorkflowNode(.sample),
-                                    source:nil,mode:mode) { print("Step",$0,$1) }
+                                    source:nil,mode:mode,layerProgress:{ step,total,layer in
+            precondition(total == 8 && step == layers/24+1 && layer == layers%24+1)
+            layers += 1
+        }) { print("Step",$0,$1) }
+        guard layers == 192,latent.frames == 150 else { throw Issue("Incomplete DiT solve") }
+        print("Decoding VAE")
         let pcm = try ace.decode(latent,mode:mode)
         guard pcm.count == 288000, pcm.peaks().max() ?? 0 > 0.0001 else { throw Issue("Silent or truncated result") }
         let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString+".wav")

@@ -22,3 +22,16 @@ struct StudioProgress: Equatable {
 
     var label: String { total == 100 ? "\(completed)%" : "\(completed)/\(total)" }
 }
+
+/// This is the app's share of physical RAM, not system-wide RAM usage
+/// or the separate, dynamic jetsam limit imposed by iOS.
+struct StudioMemory {
+    let bytes: UInt64
+    let fraction: Double
+
+    init?(footprint: UInt64, physical: UInt64) {
+        guard physical > 0, footprint > 0, footprint <= physical else { return nil }
+        bytes = footprint
+        fraction = Double(footprint) / Double(physical)
+    }
+}

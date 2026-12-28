@@ -1,7 +1,7 @@
-## Resona · Build 108
+## Resona · Build 109
 
-- Music Studio streams Qwen3 layer by layer on the CPU in CPU and CPU + Neural Engine modes, using the same full ACE-Step SFT weights. Core ML keeps the selected preference for the sampler and VAE.
-- Memory warnings now release cached intermediates without cancelling the music queue or deleting previews. The log reports completed Qwen layers and distinguishes user and system stops.
-- Choose Music reference in Simple mode to import or preview an authorized track. Its first 30 seconds guide timbre through the native VAE and conditioning graph. Disconnecting the reference retains the local recording.
+- Stream all 24 ACE-Step SFT transformer layers from the original package instead of loading the entire DiT network on devices with up to 9 GiB RAM and in CPU or CPU + Neural Engine mode. This trades speed for lower memory demand. The VAE keeps the selected Core ML preference.
+- Follow actual solver and layer progress in Music Studio. The sampler checks for cancellation, critical temperature and low memory between projections.
+- See Resona's physical footprint and percentage of device RAM above both editors. This is not total system usage or a prediction of the iOS memory limit.
 
-Install the unsigned IPA using SideStore. Existing verified model files are reused. First-time generation requires the separate ACE-Step download. Background execution remains subject to iOS limits. Device memory, latency and sound quality still need physical iPhone validation.
+Install the unsigned IPA with SideStore. Existing verified model files are reused. First-time generation requires the separate ACE-Step download. Physical iPhone stability, timing and audio quality require on-device verification.

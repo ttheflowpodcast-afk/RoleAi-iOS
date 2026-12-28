@@ -398,6 +398,9 @@ final class MusicProject {
         states[event.id] = event.state
         guard let node = request.node(event.id) else { return }
         detail = t(node.kind.title)+" · "+(event.detail.isEmpty ? t(event.state) : event.detail)
+        // Layer updates are transient. Keep the system activity and history
+        // in completed solver steps, without flooding either with substeps.
+        if node.kind == .sample && event.detail.hasPrefix("DiT · ") && event.detail.hasSuffix("/24") { return }
         if event.state != "Waiting" {
             let finished = states.values.filter { ["Completed","Cached","Bypassed"].contains($0) }.count
             let step = node.kind == .sample ? StudioProgress(event.detail) : nil

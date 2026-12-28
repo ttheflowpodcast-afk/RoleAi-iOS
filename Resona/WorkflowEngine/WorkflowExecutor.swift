@@ -200,9 +200,14 @@ actor WorkflowExecutor {
             var source:SongLatent?
             if case .latent(let value) = input[4] { source = value }
             defer { ace.unload() }
-            progress("DiT · "+(try setting(0).text("Compute")))
+            let compute = try setting(0).text("Compute")
+            progress(ACEStep.streamsDiT(compute) ? "DiT · CPU · FP32" : "DiT · "+compute)
             let data = try ace.sample(condition,seed:UInt64(setting(2).number("Seed")),schedule:setting(3),node:node,
-                                      source:source,mode:setting(0).text("Compute")) { progress("\($0) / \($1)") }
+                                      source:source,mode:compute,layerProgress:{ step,total,layer in
+                if layer < 24 && layer.isMultiple(of:4) {
+                    progress("DiT · \(step)/\(total) · \(layer)/24")
+                }
+            }) { progress("\($0) / \($1)") }
             return .latent(data)
         case .decode:
             guard case .latent(let latent) = input[1] else { throw Issue("Latent") }
