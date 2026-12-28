@@ -39,11 +39,12 @@ final class ACEDiT {
 
     private static func linear(_ w:ACEDiTWeights,_ input:[Float],_ index:Int,_ width:Int,_ out:Int,
                                bias:Bool = false) throws -> [Float] {
-        let weight = try w.sparse(index,width*out)
         let n = input.count/width
         var result = [Float](repeating:0,count:n*out)
-        cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasTrans,Int32(n),Int32(out),Int32(width),1,
-                    input,Int32(width),weight,Int32(width),0,&result,Int32(out))
+        try w.withProjection(index,width*out) { weight in
+            cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasTrans,Int32(n),Int32(out),Int32(width),1,
+                        input,Int32(width),weight,Int32(width),0,&result,Int32(out))
+        }
         if bias {
             let offset = try w.dense(index+2,out)
             for i in result.indices { result[i] += offset[i%out] }
@@ -82,11 +83,17 @@ final class ACEDiT {
         return y
     }
 
+    // Frequencies and positions are identical across heads, layers and steps.
+    private var phases = [(Float,Float)]()
+
     private func rotate(_ x:inout [Float],heads:Int,frames:Int) {
+        while phases.count < frames*64 {
+            let a = Float(phases.count/64)*rotary[phases.count%64]
+            phases.append((cos(a),sin(a)))
+        }
         for t in 0..<frames {
             for i in 0..<64 {
-                let a = Float(t)*rotary[i]
-                let c = cos(a),s = sin(a)
+                let (c,s) = phases[t*64+i]
                 for b in 0..<branches {
                     for h in 0..<heads {
                         let j = ((b*frames+t)*heads+h)*128+i

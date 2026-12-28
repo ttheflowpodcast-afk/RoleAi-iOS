@@ -29,6 +29,13 @@ struct ACECheck {
         details.values["Duration"] = "6"
         let condition = try ace.condition("Gentle instrumental with soft piano and brushed percussion",
                                           lyrics,details,nil,mode:mode,edit:false) { print($0) }
+        var events = [String]()
+        let repeated = try ace.condition("Gentle instrumental with soft piano and brushed percussion",
+                                         lyrics,details,nil,mode:mode,edit:false) { events.append($0) }
+        guard repeated.states == condition.states,
+              events.contains(where:{ $0.hasPrefix("Qwen3 · Cached") }),
+              events.contains(where:{ $0.hasPrefix("Lyrics · Cached") }) else { throw Issue("Encoding reuse") }
+        print("Repeated conditioning matched exactly")
         var schedule = WorkflowNode(.schedule)
         schedule.values["Steps"] = "8"
         guard ACEStep.streamsDiT(mode) else { throw Issue("Expected streamed sampler") }

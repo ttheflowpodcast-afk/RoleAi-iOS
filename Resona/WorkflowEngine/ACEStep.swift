@@ -28,6 +28,22 @@ final class ACEStep {
     private var active:MLModel?
     private var key = ""
     private var silentTimbre:[Float]?
+    // Single-entry, RAM-only caches scoped to the executor and installed SFT.
+    // Editing lyrics or a reference must not repeat the 28-layer caption pass.
+    private struct Encoding {
+        let ids:[Int]
+        let mode:String
+        let states:[Float]
+    }
+    private var captionEncoding:Encoding?
+    private var lyricEncoding:Encoding?
+
+    func discardEncodings() {
+        captionEncoding = nil
+        lyricEncoding = nil
+        silentTimbre = nil
+    }
+
     func unload() { active = nil; key = "" }
 
     static func check() throws {
@@ -108,19 +124,7 @@ final class ACEStep {
         return SongLatent(samples:result)
     }
 
-    func condition(_ prompt:String,_ lyrics:WorkflowNode,_ details:WorkflowNode,_ reference:URL?,mode:String,edit:Bool,
-                   report:(String)->Void) throws -> SongCondition {
-        let seconds = Int(details.number("Duration"))
-        let caption = ([prompt]+["Genre","Mood","Instruments"].map(details.text)).filter { !$0.isEmpty }.joined(separator:", ")
-        let instruction = edit ? "Repaint the mask area based on the given conditions:" : "Fill the audio semantic mask based on the given conditions:"
-        let keyName = details.text("Key").isEmpty ? "N/A" : details.text("Key")
-        let text = "# Instruction\n\(instruction)\n\n# Caption\n\(caption)\n\n# Metas\n- bpm: \(Int(details.number("BPM")))\n- timesignature: 4\n- keyscale: \(keyName)\n- duration: \(seconds) seconds\n"
-        let words = "# Languages\n\(lyrics.text("Language"))\n\n# Lyric\n\(lyrics.text("Lyrics"))"
-        unload()
-        let (textIDs,lyricIDs) = try autoreleasepool {
-            let tokenizer = try ACETokenizer(ACEPackage.root.appendingPathComponent("text_encoder/tokenizer.json"))
-            return try (tokenizer.encode(text,limit:254)+[198,151643],tokenizer.encode(words,limit:767)+[151643])
-        }
+    private func captionStates(_ textIDs:[Int],mode:String,report:(String)->Void) throws -> [Float] {
         let count = textIDs.count
         let states: [Float]
         // Stream the same sparse FP32 model on CPU for CPU/ANE jobs. Do not
@@ -141,11 +145,44 @@ final class ACEStep {
             }
         }
         try Self.check()
+        return states
+    }
+
+    func condition(_ prompt:String,_ lyrics:WorkflowNode,_ details:WorkflowNode,_ reference:URL?,mode:String,edit:Bool,
+                   report:(String)->Void) throws -> SongCondition {
+        let seconds = Int(details.number("Duration"))
+        let caption = ([prompt]+["Genre","Mood","Instruments"].map(details.text)).filter { !$0.isEmpty }.joined(separator:", ")
+        let instruction = edit ? "Repaint the mask area based on the given conditions:" : "Fill the audio semantic mask based on the given conditions:"
+        let keyName = details.text("Key").isEmpty ? "N/A" : details.text("Key")
+        let text = "# Instruction\n\(instruction)\n\n# Caption\n\(caption)\n\n# Metas\n- bpm: \(Int(details.number("BPM")))\n- timesignature: 4\n- keyscale: \(keyName)\n- duration: \(seconds) seconds\n"
+        let words = "# Languages\n\(lyrics.text("Language"))\n\n# Lyric\n\(lyrics.text("Lyrics"))"
+        unload()
+        let (textIDs,lyricIDs) = try autoreleasepool {
+            let tokenizer = try ACETokenizer(ACEPackage.root.appendingPathComponent("text_encoder/tokenizer.json"))
+            return try (tokenizer.encode(text,limit:254)+[198,151643],tokenizer.encode(words,limit:767)+[151643])
+        }
+        try Self.check()
+        let count = textIDs.count
         let weights = try ACETensors("dit/encoder")
-        let projected = try weights.project(states,"encoder.text_projector",1024,2048)
-        let tokenVectors = try ACETensors("text_encoder/embed_tokens").lookup(lyricIDs)
-        report("Lyrics · كلمات")
-        var packed = try weights.encode(tokenVectors,lyrics:true)
+        let projected:[Float]
+        if let hit = captionEncoding, hit.ids == textIDs, hit.mode == mode {
+            report("Qwen3 · Cached · محفوظ")
+            projected = hit.states
+        } else {
+            let states = try captionStates(textIDs,mode:mode,report:report)
+            projected = try weights.project(states,"encoder.text_projector",1024,2048)
+        }
+        try Self.check()
+        let encodedLyrics:[Float]
+        if let hit = lyricEncoding, hit.ids == lyricIDs, hit.mode == mode {
+            report("Lyrics · Cached · محفوظ")
+            encodedLyrics = hit.states
+        } else {
+            report("Lyrics · كلمات")
+            let tokenVectors = try ACETensors("text_encoder/embed_tokens").lookup(lyricIDs)
+            encodedLyrics = try weights.encode(tokenVectors,lyrics:true)
+        }
+        var packed = encodedLyrics
         if let reference {
             report("Reference · VAE · "+mode)
             let latent = try autoreleasepool {
@@ -162,6 +199,13 @@ final class ACEStep {
         }
         packed += projected
         guard packed.count == (lyricIDs.count+1+count)*2048,packed.allSatisfy(\.isFinite) else { throw Issue("ACE-Step · conditioning") }
+        try Self.check()
+        if ACEDiTWeights.canRetain((encodedLyrics.count+projected.count)*MemoryLayout<Float>.stride) {
+            captionEncoding = Encoding(ids:textIDs,mode:mode,states:projected)
+            lyricEncoding = Encoding(ids:lyricIDs,mode:mode,states:encodedLyrics)
+        } else {
+            discardEncodings()
+        }
         return SongCondition(states:packed,frames:seconds*25,mode:mode)
     }
 

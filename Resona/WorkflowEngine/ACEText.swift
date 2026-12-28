@@ -69,6 +69,18 @@ final class ACEText {
         let packed = try read(blobs[index],start:start,bytes:bytes)
         return try packed.withUnsafeBytes { raw in
             let values = raw.bindMemory(to:Float.self)
+            #if arch(arm64) && RESONA_RUST
+            if !values.isEmpty {
+                return try [Float](unsafeUninitializedCapacity:mask.count*8) { output, initialized in
+                    let valid = mask.withUnsafeBytes { bitmap in
+                        resona_unpack_float(bitmap.bindMemory(to:UInt8.self).baseAddress, mask.count,
+                                            values.baseAddress,values.count,output.baseAddress)
+                    }
+                    guard valid != 0 else { throw Self.invalid }
+                    initialized = output.count
+                }
+            }
+            #endif
             var output = [Float](repeating:0,count:mask.count*8)
             var cursor = 0
             for (i,bits) in mask.enumerated() {

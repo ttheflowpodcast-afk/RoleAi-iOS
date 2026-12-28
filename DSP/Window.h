@@ -35,4 +35,34 @@ static inline int resona_unpack_half(const uint8_t *mask, size_t groups,
     }
     return count == 0;
 }
+
+// Qwen3 stores full FP32 words. Reorder bytes without converting values.
+// Each nibble describes four words. Out-of-range table indices yield zeros.
+static inline int resona_unpack_float(const uint8_t *mask, size_t groups,
+                                      const float *packed, size_t count, float *output) {
+    uint8_t indices[16][16];
+    for (unsigned m = 0; m < 16; ++m) {
+        unsigned cursor = 0;
+        for (unsigned j = 0; j < 16; ++j)
+            indices[m][j] = (m & (1u << (j / 4))) ? cursor++ : 255;
+    }
+    for (size_t i = 0; i < groups; ++i) {
+        for (unsigned shift = 0; shift < 8; shift += 4) {
+            unsigned bits = (mask[i] >> shift) & 15;
+            unsigned used = __builtin_popcount(bits);
+            if (used > count) return 0;
+            float tail[4] = {0};
+            const float *src = packed;
+            if (count < 4) {
+                for (unsigned j = 0; j < used; ++j) tail[j] = packed[j];
+                src = tail;
+            }
+            uint8x16_t bytes = vqtbl1q_u8(vld1q_u8((const uint8_t *)src), vld1q_u8(indices[bits]));
+            vst1q_u8((uint8_t *)(output + 8*i + shift), bytes);
+            packed += used;
+            count -= used;
+        }
+    }
+    return count == 0;
+}
 #endif

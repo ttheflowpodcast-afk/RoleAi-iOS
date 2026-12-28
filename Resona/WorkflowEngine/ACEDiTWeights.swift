@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#else
+import Glibc
+#endif
 #if os(iOS)
 import os
 #endif
@@ -81,48 +86,77 @@ final class ACEDiTWeights {
         return try read(blob).withUnsafeBytes { ACETensors.expandHalf($0,count:count) }
     }
 
+    // Per-solve storage. Only the current layer is unpacked. The large
+    // timestep projection must not pin a 96 MiB buffer for the entire solve.
+    private var workspace = [Float]()
+    private var packed = [UInt16]()
+    private static let halfTable: [Float] = {
+        (0...65535).map { UInt16($0) }.withUnsafeBytes {
+            ACETensors.expandHalf($0,count:65536)
+        }
+    }()
+
     func sparse(_ index:Int,_ count:Int) throws -> [Float] {
+        try withProjection(index,count) { Array(UnsafeBufferPointer(start:$0,count:count)) }
+    }
+
+    func withProjection<T>(_ index:Int,_ count:Int,_ body:(UnsafePointer<Float>) -> T) throws -> T {
         try Self.checkpoint()
         let data = blobs[index], mask = blobs[index+1]
         guard data.type == 1,data.bytes <= count*2,data.bytes.isMultiple(of:2),
               mask.type == 9,mask.bytes*8 == count else { throw Self.invalid }
-        let bits = try read(mask)
-        let values = try read(data)
-        #if arch(arm64) && RESONA_RUST
-        // Unpack and widen in one pass. No dense FP16 scratch matrix.
-        if !values.isEmpty {
-            return try [Float](unsafeUninitializedCapacity:count) { output, initialized in
-                let valid = bits.withUnsafeBytes { rawMask in
-                    values.withUnsafeBytes { rawValues in
-                        resona_unpack_half(rawMask.bindMemory(to:UInt8.self).baseAddress, bits.count,
-                                           rawValues.bindMemory(to:UInt16.self).baseAddress, values.count/2,
-                                           output.baseAddress)
-                    }
-                }
-                guard valid != 0 else { throw Self.invalid }
-                initialized = count
+        let maskStart = mask.offset-data.offset
+        let length = maskStart+mask.bytes
+        guard maskStart >= data.bytes, maskStart-data.bytes < 128 else { throw Self.invalid }
+
+        // A single contiguous positional read includes the aligned mask
+        // header. Short reads never expose contents of the previous layer.
+        let words = ((length+131071)/131072)*65536
+        let transient = count > 6144*2048
+        if transient || workspace.count < count { workspace = [] }
+        if transient || packed.count < words { packed = [] }
+        defer {
+            if transient {
+                workspace = []
+                packed = []
             }
         }
-        #endif
-        // Scatter directly into binary16. A single widening pass avoids
-        // a second FP32 copy of the nonzero weights.
-        var half = [UInt16](repeating:0,count:count)
-        try values.withUnsafeBytes { raw in
-            let packed = raw.bindMemory(to:UInt16.self)
-            try bits.withUnsafeBytes { maskBytes in
+        if packed.isEmpty { packed = [UInt16](repeating:0,count:words) }
+        let descriptor = file.fileDescriptor
+        try packed.withUnsafeMutableBytes { raw in
+            var position = 0
+            while position < length {
+                let n = pread(descriptor,raw.baseAddress!+position,length-position,off_t(data.offset+position))
+                if n < 0 && errno == EINTR { continue }
+                guard n > 0 else { throw Self.invalid }
+                position += n
+            }
+        }
+        if workspace.isEmpty { workspace = [Float](repeating:0,count:count) }
+        try packed.withUnsafeBufferPointer { values in
+            let bits = UnsafeRawPointer(values.baseAddress!).advanced(by:maskStart).assumingMemoryBound(to:UInt8.self)
+            try workspace.withUnsafeMutableBufferPointer { output in
+                #if arch(arm64) && RESONA_RUST
+                guard resona_unpack_half(bits,mask.bytes,values.baseAddress,data.bytes/2,output.baseAddress) != 0
+                    else { throw Self.invalid }
+                #else
+                let table = Self.halfTable
+                memset(output.baseAddress!,0,count*MemoryLayout<Float>.stride)
                 var j = 0
-                for (i,byte) in maskBytes.bindMemory(to:UInt8.self).enumerated() {
-                    guard j + byte.nonzeroBitCount <= packed.count else { throw Self.invalid }
-                    var live = byte
+                for i in 0..<mask.bytes {
+                    var live = bits[i]
+                    guard j+live.nonzeroBitCount <= data.bytes/2 else { throw Self.invalid }
                     while live != 0 {
-                        half[8*i+live.trailingZeroBitCount] = packed[j]
+                        output[8*i+live.trailingZeroBitCount] = table[Int(values[j])]
                         live &= live-1
                         j += 1
                     }
                 }
-                guard j == packed.count else { throw Self.invalid }
+                guard j == data.bytes/2 else { throw Self.invalid }
+                #endif
             }
         }
-        return half.withUnsafeBytes { ACETensors.expandHalf($0,count:count) }
+        try Task.checkCancellation()
+        return workspace.withUnsafeBufferPointer { body($0.baseAddress!) }
     }
 }

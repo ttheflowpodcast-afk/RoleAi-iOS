@@ -51,6 +51,7 @@ actor WorkflowExecutor {
     func purgeRenders() throws {
         guard !active else { throw Issue("Busy") }
         try memo.purge()
+        ace.discardEncodings()
         cache.removeAll()
     }
 
@@ -89,15 +90,17 @@ actor WorkflowExecutor {
     private let directory = URL.temporaryDirectory.appendingPathComponent("ResonaMusic-"+UUID().uuidString)
     private var active = false
     private var previousVoice = false
-    func resetModels() { ace.unload(); cache.removeAll() }
+    func resetModels() { ace.unload(); ace.discardEncodings(); cache.removeAll() }
     // Serialized on the executor: never tear down a model in a prediction,
     // invalidate user previews or cancel a graph on a memory warning.
     func trimCache() {
+        ace.discardEncodings()
         cache = cache.filter { $0.value.value.cost <= 1024 }
         if !active { ace.unload() }
     }
 
     func clear() {
+        ace.discardEncodings()
         ace.unload()
         cache.removeAll()
         if !active { try? FileManager.default.removeItem(at:directory) }
