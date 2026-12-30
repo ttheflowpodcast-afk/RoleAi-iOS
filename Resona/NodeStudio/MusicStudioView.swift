@@ -57,7 +57,7 @@ struct MusicStudioView:View {
                     .transition(reduced ? .opacity : .opacity.combined(with:.scale(scale:0.98)))
             }
         }
-        .safeAreaBar(edge:.top,spacing:0) {
+        .safeAreaInset(edge:.top,spacing:0) {
             VStack(spacing:0) {
                 HStack(spacing:8) {
                     Button { dismiss() } label: { Image(systemName:"xmark").frame(width:44,height:44) }
@@ -67,9 +67,9 @@ struct MusicStudioView:View {
                     workflowMenu
                 }.padding(.horizontal,12).padding(.vertical,6)
                 StudioMemoryMeter(arabic:p.language.arabic,active:p.busy || p.installing)
-            }
+            }.studioBar(.top,grouped:true)
         }
-        .safeAreaBar(edge:.bottom,spacing:0) {
+        .safeAreaInset(edge:.bottom,spacing:0) {
             VStack(spacing:0) {
                 if p.recording {
                     Button(role:.destructive) { p.audio.stop() } label: { Label(p.t("Stop"),systemImage:"stop.circle.fill") }
@@ -90,7 +90,7 @@ struct MusicStudioView:View {
                     StudioPlayer(audio:p.audio,url:url,wave:p.wave,language:p.language,spectrum:p.spectrum)
                 }
                 controls.padding(.horizontal,12).padding(.vertical,6)
-            }
+            }.studioBar(.bottom,grouped:true)
         }
         .scrollEdgeEffectStyle(.soft,for:.vertical)
         .background(Color(uiColor:.systemGroupedBackground))

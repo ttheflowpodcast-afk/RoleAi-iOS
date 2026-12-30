@@ -165,7 +165,7 @@ struct ComfyWorkspace:View {
 
     private var jsonEditor:some View {
         NavigationStack {
-            TextEditor(text:$text).studioScrollFade()
+            TextEditor(text:$text)
                 .font(.system(.footnote,design:.monospaced))
                 .environment(\.layoutDirection,.leftToRight)
                 .autocorrectionDisabled().textInputAutocapitalization(.never)

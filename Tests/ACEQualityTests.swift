@@ -48,3 +48,21 @@ precondition(unity == 1 && abs(2*headroom-0.89125094) < 1e-6)
 precondition((try? ACEStereoAssembly.gain([[0],[0]])) == nil)
 precondition((try? ACEStereoAssembly.gain([[1],[Float.nan]])) == nil)
 print("Complementary stereo overlap, tail lengths, peak protection and invalid PCM rejection passed")
+
+// The two context windows must agree on absolute sample offsets. Mark both
+// sides of the join and the final sample so an off-by-one cannot pass.
+var aligned = ACEStereoAssembly()
+let frames = 150
+let hop = ACEStereoAssembly.hop
+var timeline = [Float](repeating:0,count:frames*hop)
+for i in [0,100*hop-1,100*hop,101*hop+19,102*hop,frames*hop-1] {
+    timeline[i] = Float((i%7)+1)/10
+}
+for (origin,start) in [(0,0),(75,100)] {
+    let end = min(frames,start+125)
+    let part = Array(timeline[(origin*hop)..<(end*hop)])
+    try aligned.append(part + part.map { -$0 },origin:origin,frames:end-origin,start:start,total:frames)
+}
+try aligned.protectPeaks()
+precondition(aligned.channels[0] == timeline && aligned.channels[1] == timeline.map { -$0 })
+print("Stereo impulse timing and exact unity gain through VAE overlap passed")

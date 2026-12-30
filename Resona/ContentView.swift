@@ -247,7 +247,7 @@ struct ContentView: View {
                     .transition(.opacity)
             }
             .animation(reduceMotion ? nil : .easeInOut(duration:0.18),value:page)
-            .safeAreaBar(edge:.top,spacing:0) {
+            .safeAreaInset(edge:.top,spacing:0) {
                 HStack {
                     Button { reveal(true) } label: {
                         StudioMark(name:"menu",size:24).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
@@ -262,10 +262,12 @@ struct ContentView: View {
                         StudioMark(name:"waveform",size:24).frame(width:44,height:44).glassEffect(.regular.interactive(),in:Circle())
                     }.accessibilityLabel(say("Voices"))
                 }.buttonStyle(CapturePress()).padding(.horizontal,17).padding(.vertical,6).disabled(blocked)
+                    .studioBar(.top)
             }
-            .safeAreaBar(edge:.bottom,spacing:0) {
+            .safeAreaInset(edge:.bottom,spacing:0) {
                 if !composing && !blocked {
                     StudioDock(page:page,language:language,go:go).padding(.vertical,2)
+                        .studioBar(.bottom)
                 }
             }
             .scrollEdgeEffectStyle(.soft,for:.vertical)
@@ -316,7 +318,7 @@ struct ContentView: View {
     private var speech: some View {
         VStack(alignment:.leading,spacing:20) {
             Text(say("Text to speech")).font(.largeTitle.weight(.semibold))
-            TextEditor(text:$draft).studioScrollFade().scrollContentBackground(.hidden).padding(14)
+            TextEditor(text:$draft).scrollContentBackground(.hidden).padding(14)
                 .background(.primary.opacity(0.07),in:RoundedRectangle(cornerRadius:22))
             HStack {
                 Button(say("Play"),action:readDraft).buttonStyle(.glassProminent).disabled(draft.isEmpty)

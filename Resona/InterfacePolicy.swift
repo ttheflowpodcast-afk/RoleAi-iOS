@@ -166,13 +166,11 @@ struct DockMotion {
     }
 }
 
-/// Quantize the short entry ramp. Once a row is crossing an edge, further
+/// Ease the short entry ramp. Once a row is crossing an edge, further
 /// scrolling no longer invalidates the mask or its parent view.
 struct ScrollFade: Equatable {
     var top:CGFloat = 0
     var bottom:CGFloat = 0
-    var topInset:CGFloat = 0
-    var bottomInset:CGFloat = 0
 
     init() {}
 
@@ -182,11 +180,10 @@ struct ScrollFade: Equatable {
         let distance = offset+upper
         let ramp = min(24,range/2)
         func strength(_ value:CGFloat) -> CGFloat {
-            (min(1,max(0,value/ramp))*16).rounded()/16
+            let t = min(1,max(0,value/ramp))
+            return t*t*(3-2*t)
         }
         top = strength(distance)
         bottom = strength(range-distance)
-        topInset = max(0,upper.rounded())
-        bottomInset = max(0,lower.rounded())
     }
 }

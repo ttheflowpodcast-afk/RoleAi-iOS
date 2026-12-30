@@ -19,7 +19,6 @@ struct NodeCanvasView:View {
     @Bindable var p:MusicProject
     let space:Namespace.ID
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @Environment(\.accessibilityReduceTransparency) private var solid
     @State private var deleting = false
     var body:some View {
         GeometryReader { proxy in
@@ -67,12 +66,6 @@ struct NodeCanvasView:View {
                             .transition(reduced ? .opacity : .scale(scale:0.94).combined(with:.opacity))
                     }
                 }
-                // Keep hit testing, the minimap and floating controls outside the fades.
-                VStack(spacing:0) {
-                    LinearGradient(colors:[Color(uiColor:.systemGroupedBackground),.clear],startPoint:.top,endPoint:.bottom).frame(height:min(40,size.height*0.14))
-                    Spacer(minLength:0)
-                    LinearGradient(colors:[.clear,Color(uiColor:.systemGroupedBackground)],startPoint:.top,endPoint:.bottom).frame(height:min(48,size.height*0.16))
-                }.opacity(solid ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
                 CanvasTouch(p:p)
                 if p.graph.map {
                     Canvas { ctx,area in

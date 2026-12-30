@@ -1,14 +1,61 @@
 import SwiftUI
 
 extension View {
-    /// Apply directly to the scrolling surface, inside its navigation chrome.
-    func studioScrollFade(reservingBottom:CGFloat = 0) -> some View {
-        modifier(StudioScrollFade(reserved:reservingBottom))
+    /// System navigation bars and sheets already know the visible content
+    /// rectangle. Never subtract the keyboard or safe area from it again.
+    func studioScrollFade() -> some View {
+        scrollEdgeEffectStyle(.soft,for:.vertical)
+    }
+
+    /// Keep the control layer sharp. The material tapers behind the controls
+    /// instead of fading the list, its first row, or a text insertion point.
+    func studioBar(_ edge:VerticalEdge,grouped:Bool = false) -> some View {
+        frame(maxWidth:.infinity)
+            .background {
+                StudioEdgeBackdrop(edge:edge,grouped:grouped)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+
+    func drawerEdges() -> some View { modifier(DrawerEdges()) }
+}
+
+private struct StudioEdgeBackdrop:View {
+    let edge:VerticalEdge
+    let grouped:Bool
+    @Environment(\.accessibilityReduceTransparency) private var solid
+
+    var body:some View {
+        let base = Color(uiColor:grouped ? .systemGroupedBackground : .systemBackground)
+        let top = edge == .top
+        let outside:Edge.Set = top ? .top : .bottom
+        let inside:Edge.Set = top ? .bottom : .top
+        if solid {
+            base.ignoresSafeArea(.container,edges:outside)
+        } else {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(base.opacity(0.66))
+                .mask {
+                    LinearGradient(stops:[
+                        .init(color:.black,location:0),
+                        .init(color:.black.opacity(0.99),location:0.32),
+                        .init(color:.black.opacity(0.85),location:0.58),
+                        .init(color:.black.opacity(0.36),location:0.80),
+                        .init(color:.black.opacity(0.06),location:0.94),
+                        .init(color:.clear,location:1)
+                    ],startPoint:top ? .top : .bottom,endPoint:top ? .bottom : .top)
+                }
+                .padding(inside,-16)
+                .ignoresSafeArea(.container,edges:outside)
+        }
     }
 }
 
-private struct StudioScrollFade:ViewModifier {
-    let reserved:CGFloat
+/// The drawer floats over a translucent, moving background. Fade only the
+/// scrollable links behind its action row, never the drawer surface itself.
+private struct DrawerEdges:ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var solid
     @State private var fade = ScrollFade()
 
@@ -18,36 +65,20 @@ private struct StudioScrollFade:ViewModifier {
                 ScrollFade(offset:geometry.contentOffset.y,content:geometry.contentSize.height,
                            viewport:geometry.containerSize.height,upper:geometry.contentInsets.top,
                            lower:geometry.contentInsets.bottom)
-            } action: { _,value in
-                fade = value
-            }
+            } action: { _,value in fade = value }
             .mask {
-                if solid || (fade.top == 0 && fade.bottom == 0) {
+                if solid {
                     Color.black
                 } else {
-                    GeometryReader { proxy in
-                        let height = proxy.size.height
-                        let top = min(height*0.35,fade.topInset)
-                        let bottom = min(height*0.35,max(reserved,fade.bottomInset))
-                        let depth = min(44,max(0,height-top-bottom)*0.20)
-                        VStack(spacing:0) {
-                            edge(fade.top,inset:top,depth:depth,upper:true)
-                            Color.black
-                            edge(fade.bottom,inset:bottom,depth:depth,upper:false)
-                        }
+                    VStack(spacing:0) {
+                        LinearGradient(colors:[.black.opacity(1-Double(fade.top)),.black],
+                                       startPoint:.top,endPoint:.bottom).frame(height:14)
+                        Color.black
+                        LinearGradient(colors:[.black,.black.opacity(1-Double(fade.bottom))],
+                                       startPoint:.top,endPoint:.bottom).frame(height:28)
+                        Color.black.opacity(1-Double(fade.bottom)).frame(height:50)
                     }
                 }
             }
-    }
-
-    private func edge(_ strength:CGFloat,inset:CGFloat,depth:CGFloat,upper:Bool) -> some View {
-        let outside = Color.black.opacity(1-Double(strength))
-        return VStack(spacing:0) {
-            if upper { outside.frame(height:inset) }
-            LinearGradient(colors:[outside,.black.opacity(1-0.48*Double(strength)),.black],
-                           startPoint:upper ? .top : .bottom,endPoint:upper ? .bottom : .top)
-                .frame(height:depth)
-            if !upper { outside.frame(height:inset) }
-        }
     }
 }

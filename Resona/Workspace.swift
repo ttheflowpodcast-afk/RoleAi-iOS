@@ -90,7 +90,7 @@ struct SidePanel: View {
                 }
             }
             .padding(.horizontal,17).padding(.top,20).padding(.bottom,104)
-        }.studioScrollFade(reservingBottom:80)
+        }.drawerEdges()
         .scrollIndicators(.hidden)
         // Offset in physical coordinates. Restore the locale for the actual content.
         .environment(\.layoutDirection,language.arabic ? .rightToLeft : .leftToRight)

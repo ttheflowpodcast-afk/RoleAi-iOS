@@ -150,3 +150,14 @@ for length:CGFloat in [601,620,1600] {
 precondition(ScrollFade(offset:-120,content:1300,viewport:640,upper:88,lower:46).top == 0)
 precondition(ScrollFade(offset:910,content:1300,viewport:640,upper:88,lower:46).bottom == 0)
 print("Inset-aware scroll fades, short pages and overscroll passed")
+
+var lastOpacity:CGFloat = 0
+for point in 1...96 {
+    let distance = CGFloat(point)/4
+    let rising = ScrollFade(offset:distance-60,content:1000,viewport:640,upper:60,lower:88)
+    let falling = ScrollFade(offset:1000+88-640-distance,content:1000,viewport:640,upper:60,lower:88)
+    precondition(rising.top > lastOpacity && rising.top <= 1)
+    precondition(abs(falling.bottom-rising.top) < 0.0001)
+    lastOpacity = rising.top
+}
+print("Continuous drawer fade across fractional scroll positions passed")
