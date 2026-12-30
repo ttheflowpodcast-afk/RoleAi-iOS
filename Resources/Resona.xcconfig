@@ -15,3 +15,8 @@ INFOPLIST_KEY_UILaunchScreen_Generation = YES
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks
+
+// SwiftPM targets do not own the application's Rust bridge or static library.
+SWIFT_OBJC_BRIDGING_HEADER = $(RESONA_BRIDGE)
+OTHER_LDFLAGS = $(inherited) $(RESONA_DSP_LIBRARY)
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) $(RESONA_DSP_FLAGS)

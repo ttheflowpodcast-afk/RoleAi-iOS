@@ -43,8 +43,8 @@ workflows:
           set -euo pipefail
           xcodebuild -project Resona.xcodeproj -scheme Resona -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build/derived \
-            SWIFT_ACTIVE_COMPILATION_CONDITIONS=RESONA_RUST SWIFT_OBJC_BRIDGING_HEADER=DSP/Window.h \
-            OTHER_LDFLAGS="$CM_BUILD_DIR/build/dsp/libresona.a" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+            RESONA_DSP_FLAGS=RESONA_RUST RESONA_BRIDGE="$PWD/DSP/Window.h" \
+            RESONA_DSP_LIBRARY="$CM_BUILD_DIR/build/dsp/libresona.a" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
       - name: Verify and package the app and exact source tree
         script: |
           set -euo pipefail

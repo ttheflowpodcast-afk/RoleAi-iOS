@@ -16,8 +16,8 @@ Use Xcode 26 on macOS and the Rust stable iOS arm64 target. Execute the followin
 export RUNNER_TEMP="$(mktemp -d)"
 bash Scripts/rust.sh
 xcodebuild -project Resona.xcodeproj -scheme Resona -configuration Release \
-  -destination 'generic/platform=iOS' SWIFT_ACTIVE_COMPILATION_CONDITIONS=RESONA_RUST \
-  SWIFT_OBJC_BRIDGING_HEADER=DSP/Window.h OTHER_LDFLAGS="$RUNNER_TEMP/libresona.a" \
+  -destination 'generic/platform=iOS' RESONA_DSP_FLAGS=RESONA_RUST \
+  RESONA_BRIDGE="$PWD/DSP/Window.h" RESONA_DSP_LIBRARY="$RUNNER_TEMP/libresona.a" \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
