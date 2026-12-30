@@ -8,6 +8,7 @@ final class ACEDiT {
     private let rotary:[Float]
     private let conditioning:[Float]
     private let tokens:Int
+    private var projector = ACEGuidance()
     private let guidance:Float
     private let branches:Int
     // Only text/lyric/timbre K/V projections are invariant across steps.
@@ -227,11 +228,13 @@ final class ACEDiT {
         cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasNoTrans,Int32(n*branches),128,2048,1,
                     normalized,2048,out,128,0,&y,128)
         var result = latent
+        var unconditional = branches == 2 ? latent : []
         for i in result.indices {
             let j = (i/128)*128+(i%64)*2+(i/64)%2
-            let u = branches == 2 ? y[j+n*128] : y[j]
-            result[i] = u+guidance*(y[j]-u)+offset[i%64]
+            result[i] = y[j]+offset[i%64]
+            if branches == 2 { unconditional[i] = y[j+n*128]+offset[i%64] }
         }
+        if branches == 2 { return try projector.combine(result,unconditional,scale:guidance) }
         guard result.allSatisfy(\.isFinite) else { throw Issue("DiT · nonfinite velocity") }
         return result
     }

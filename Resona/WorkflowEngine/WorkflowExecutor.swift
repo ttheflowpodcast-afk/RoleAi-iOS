@@ -162,6 +162,10 @@ actor WorkflowExecutor {
                 } else if node.kind == .model && !ACEPackage.installed {
                     throw Issue("Download ACE-Step first · نزّل ACE-Step أولًا")
                 }
+                // Never restore pre-APG noise or hard-spliced audio. Leave the
+                // installed model, cached conditioning and unrelated renders intact.
+                if node.kind == .sample { external.append("sft-apg-1") }
+                if node.kind == .decode { external.append("vae-overlap-1") }
                 let parents = Dictionary(uniqueKeysWithValues:deps.map { (String($0.key),$0.value.signature) })
                 let signature = try WorkflowFingerprint(revision:ACEPackage.revision,kind:node.kind,values:node.values,
                                                         bypass:node.bypass,inputs:parents,external:external).key()

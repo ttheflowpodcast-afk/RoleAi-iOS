@@ -50,11 +50,24 @@ struct ACECheck {
         print("Decoding VAE")
         let pcm = try ace.decode(latent,mode:mode)
         guard pcm.count == 288000, pcm.peaks().max() ?? 0 > 0.0001 else { throw Issue("Silent or truncated result") }
+        for channel in pcm.channels {
+            let peak = channel.reduce(Float(0)) { max($0,abs($1)) }
+            guard channel.count == 288000, channel.allSatisfy(\.isFinite),
+                  peak > 0.0001, peak < 0.892 else { throw Issue("Invalid stereo output") }
+            print("Channel peak",peak)
+        }
         let url = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString+".wav")
         defer { try? FileManager.default.removeItem(at:url) }
         try pcm.save(url)
         let decoded = try StudioPCM.read(url)
         guard decoded.count == pcm.count else { throw Issue("WAV round trip failed") }
+        for c in 0...1 {
+            let error = zip(pcm.channels[c],decoded.channels[c]).reduce(Float(0)) {
+                max($0,abs($1.0-$1.1))
+            }
+            guard error < 0.00001 else { throw Issue("24-bit WAV sample mismatch") }
+            print("WAV maximum sample error",error)
+        }
         print("ACE-Step SFT decoded",decoded.count,"stereo frames at 48 kHz")
         let reference = try ace.encodeAudio(decoded,mode:mode,seconds:6)
         guard reference.frames == 150 else { throw Issue("VAE encoder length") }

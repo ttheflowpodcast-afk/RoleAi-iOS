@@ -263,17 +263,18 @@ final class ACEStep {
             ]
             let states = try tensor(condition.states,[1,count,2048])
             let unconditional = try tensor(Array(repeating:empty,count:count).flatMap { $0 },[1,count,2048])
+            var projector = ACEGuidance()
             velocity = { [self] x,t,_,_ in
                 let stamp = try tensor([t],[1])
                 inputs["timestep"] = stamp
                 inputs["timestep_r"] = stamp
                 inputs["hidden_states"] = try tensor(x,[1,n,64])
                 inputs["encoder_hidden_states"] = states
-                var v = try predict(model,inputs,"velocity",[1,n,64])
+                let v = try predict(model,inputs,"velocity",[1,n,64])
                 if guidance > 1 {
                     inputs["encoder_hidden_states"] = unconditional
                     let u = try predict(model,inputs,"velocity",[1,n,64])
-                    for i in v.indices { v[i] = u[i]+guidance*(v[i]-u[i]) }
+                    return try projector.combine(v,u,scale:guidance)
                 }
                 return v
             }
@@ -305,23 +306,23 @@ final class ACEStep {
     }
 
     func decode(_ latent:SongLatent,mode:String) throws -> StudioPCM {
-        let model = try load("vae",mode)
         let n = latent.frames
-        var audio = StudioPCM()
-        for start in stride(from:0,to:n,by:100) {
-            let lo = max(0,start-25), hi = min(n,start+125)
+        guard (16...1500).contains(n),latent.samples.count == n*64 else { throw Issue("ACE-Step · latent size") }
+        let model = try load("vae",mode)
+        var assembly = ACEStereoAssembly()
+        let block = ACEStereoAssembly.block, context = ACEStereoAssembly.context
+        for start in stride(from:0,to:n,by:block) {
+            let lo = max(0,start-context), hi = min(n,start+block+context)
             let size = hi-lo
             var input = [Float](repeating:0,count:size*64)
             for c in 0..<64 {
                 for i in lo..<hi { input[c*size+i-lo] = latent.samples[i*64+c] }
             }
-            let samples = size*1920
+            let samples = size*ACEStereoAssembly.hop
             let y = try predict(model,["latents":tensor(input,[1,64,size])],"audio",[1,2,samples])
-            for c in 0...1 {
-                let from = c*samples+(start-lo)*1920
-                audio.channels[c].append(contentsOf:y[from..<(from+min(n-start,100)*1920)])
-            }
+            try assembly.append(y,origin:lo,frames:size,start:start,total:n)
         }
-        return audio
+        try assembly.protectPeaks()
+        return StudioPCM(channels:assembly.channels)
     }
 }
