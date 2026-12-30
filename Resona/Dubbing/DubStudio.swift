@@ -49,6 +49,7 @@ struct DubStudio: View {
     @State private var model = DubSession()
     @State private var importing = false
     @State private var settings = false
+    @State private var models = false
     @State private var edit: DubCue?
     @State private var deleting: DubStore.Entry?
     @State private var deleteCue: DubCue?
@@ -81,6 +82,11 @@ struct DubStudio: View {
                         Label(t(model.editing ? "Projects" : "Close"), systemImage: model.editing ? "chevron.backward" : "xmark")
                     }.disabled(model.busy)
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { models = true } label: {
+                        Label(language.arabic ? "نماذج الذكاء الاصطناعي" : "AI models", systemImage: "cpu")
+                    }
+                }
                 if model.editing {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { settings = true } label: { Label(t("Languages"), systemImage: "translate") }
@@ -111,6 +117,9 @@ struct DubStudio: View {
                     model.commit($0)
                 }
             }
+            .sheet(isPresented: $models) {
+                DubModelsView(language: language, source: project.source, target: project.target)
+            }
             .sheet(isPresented: $settings) {
                 DubLanguages(project: project, language: language) { model.commit($0) }
             }
@@ -133,7 +142,10 @@ struct DubStudio: View {
                 Button(t("Delete"), role: .destructive) { model.remove(item.id) }
             }
         }
-        .task { await model.loadList() }
+        .task {
+            if !audio.recording && !audio.busy { audio.releaseCache() }
+            await model.loadList()
+        }
         .onDisappear { model.cancel(); model.stopPlayback() }
     }
 
@@ -153,6 +165,12 @@ struct DubStudio: View {
                     Button(t("New subtitles")) { model.create(title: t("New subtitles")) }.frame(minHeight: 44)
                 }.padding(.vertical, 18).frame(maxWidth: .infinity)
             }.listRowBackground(Color.clear)
+            Section {
+                Button { models = true } label: {
+                    Label(language.arabic ? "تنزيل نماذج التفريغ والترجمة" : "Download speech and translation models", systemImage: "arrow.down.circle")
+                        .frame(minHeight: 44)
+                }
+            }
             if !model.entries.isEmpty {
                 Section(t("Projects")) {
                     ForEach(model.entries) { entry in
@@ -254,6 +272,9 @@ struct DubStudio: View {
             Button { model.stopPlayback(); edit = cue } label: {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(cue.speaker).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    if cue.uncertain == true {
+                        Label(t("Review"), systemImage: "text.magnifyingglass").font(.caption).foregroundStyle(.tint)
+                    }
                     Text(cue.source).foregroundStyle(.primary)
                     if !cue.translation.isEmpty { Text(cue.translation).foregroundStyle(.tint) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5).contentShape(Rectangle())

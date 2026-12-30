@@ -23,6 +23,8 @@ final class MusicProject {
     var history = [WorkflowGraph]()
     var future = [WorkflowGraph]()
     var clipboard:WorkflowGraph?
+    var transcripts = [UUID:DubProject]()
+    var subtitleFiles = [UUID:URL]()
     var results = [UUID:URL]()
     var states = [UUID:String]()
     var wave = [Float]()
@@ -138,6 +140,7 @@ final class MusicProject {
         save()
         graph = new
         history = []; future = []; selected = []; pending = nil
+        transcripts = [:]; subtitleFiles = [:]
         results = [:]; states = [:]; preview = nil; wave = []
         panel = nil
         fitOnOpen = fit
@@ -405,6 +408,12 @@ final class MusicProject {
     }
 
     private func receive(_ event:RunEvent,graph request:WorkflowGraph,target:UUID?) {
+        if event.state == "Waiting" {
+            transcripts[event.id] = nil
+            subtitleFiles[event.id] = nil
+        }
+        if let transcript = event.transcript { transcripts[event.id] = transcript }
+        if let file = event.subtitles { subtitleFiles[event.id] = file }
         states[event.id] = event.state
         guard let node = request.node(event.id) else { return }
         detail = t(node.kind.title)+" · "+(event.detail.isEmpty ? t(event.state) : event.detail)

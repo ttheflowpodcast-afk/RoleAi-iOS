@@ -1,0 +1,232 @@
+import Foundation
+import Combine
+
+private actor DubVerifier {
+    func check(_ file: DubAsset, at url: URL) throws { try file.verify(url) }
+}
+
+@MainActor
+final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSessionDownloadDelegate {
+    static let shared = DubDownloads()
+    static let identifier = (Bundle.main.bundleIdentifier ?? "org.resona.studio.ios") + ".speech.downloads"
+    struct Status {
+        var received = 0
+        var running = false
+        var checking = false
+        var ready = false
+        var stopping = false
+        var problem: String?
+    }
+    @Published private(set) var status = [DubPack: Status]()
+    @Published private(set) var recognizing = false
+    private let verifier = DubVerifier()
+    private let fm = FileManager.default
+    private var checking = [String: Task<Void, Never>]()
+    private var amounts = [String: Int]()
+    private var attempts = [String: Int]()
+    private var last = Date.distantPast
+    private var restored = false
+    private var completion: (() -> Void)?
+    private lazy var session: URLSession = {
+        let config = URLSessionConfiguration.background(withIdentifier: Self.identifier)
+        config.isDiscretionary = false
+        config.sessionSendsLaunchEvents = true
+        config.httpMaximumConnectionsPerHost = 2
+        config.httpShouldSetCookies = false
+        config.urlCredentialStorage = nil
+        config.timeoutIntervalForResource = 7 * 86400
+        return URLSession(configuration: config, delegate: self, delegateQueue: .main)
+    }()
+
+    func acquire() throws {
+        guard !recognizing else { throw Issue("Speech recognition busy · التفريغ قيد التشغيل") }
+        recognizing = true
+    }
+    func release() { recognizing = false }
+
+    private func runID(_ pack: DubPack) -> String? { UserDefaults.standard.string(forKey: pack.key) }
+    private func token(_ pack: DubPack, _ file: DubAsset) -> String {
+        pack.rawValue + "/" + (runID(pack) ?? "-") + "/" + file.sha
+    }
+    private func identify(_ task: URLSessionTask) -> (DubPack, DubAsset)? {
+        for pack in DubPack.allCases where runID(pack) != nil {
+            if let file = pack.files.first(where: { token(pack, $0) == task.taskDescription }) { return (pack, file) }
+        }
+        return nil
+    }
+    private func resumeFile(_ pack: DubPack, _ file: DubAsset) -> URL {
+        pack.root.appendingPathComponent(file.sha + ".resume")
+    }
+    private func partial(_ pack: DubPack, _ file: DubAsset) -> URL {
+        pack.root.appendingPathComponent(file.sha + ".part")
+    }
+    private func refresh(_ pack: DubPack) {
+        var value = status[pack] ?? Status()
+        let missing = pack.files.filter { !pack.complete($0) }
+        value.ready = missing.isEmpty
+        if value.ready {
+            UserDefaults.standard.removeObject(forKey: pack.key)
+            value.problem = nil
+        }
+        value.running = runID(pack) != nil
+        value.checking = missing.contains { checking[$0.sha] != nil }
+        value.received = pack.bytes - missing.reduce(0) { $0 + $1.bytes - min($1.bytes, amounts[$1.sha] ?? 0) }
+        status[pack] = value
+    }
+
+    func reconnect(_ finish: @escaping () -> Void) {
+        completion = finish
+        _ = session
+        restore()
+    }
+    func restore() {
+        guard !restored else { return }
+        restored = true
+        for pack in DubPack.allCases {
+            refresh(pack)
+            if runID(pack) != nil { schedule(pack) }
+        }
+    }
+    func start(_ pack: DubPack) {
+        guard runID(pack) == nil, status[pack]?.stopping != true, !pack.installed else { return }
+        do {
+            var root = pack.root
+            try fm.createDirectory(at: root, withIntermediateDirectories: true)
+            var flags = URLResourceValues()
+            flags.isExcludedFromBackup = true
+            try root.setResourceValues(flags)
+            let needed = pack.files.filter { !pack.complete($0) && !fm.fileExists(atPath: partial(pack, $0).path) }
+                .reduce(0) { $0 + $1.bytes }
+            if let space = try root.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+                .volumeAvailableCapacityForImportantUsage, space < Int64(needed) + 150_000_000 {
+                throw Issue("Insufficient free space · مساحة التخزين المتاحة غير كافية")
+            }
+            for file in pack.files { attempts[file.sha] = nil }
+            UserDefaults.standard.set(UUID().uuidString, forKey: pack.key)
+            status[pack] = Status()
+            refresh(pack)
+            schedule(pack)
+        } catch { status[pack, default: Status()].problem = error.localizedDescription }
+    }
+    private func schedule(_ pack: DubPack) {
+        guard let id = runID(pack) else { return }
+        Task {
+            let current = await session.allTasks
+            guard runID(pack) == id else { return }
+            for file in pack.files where !pack.complete(file) && checking[file.sha] == nil {
+                if fm.fileExists(atPath: partial(pack, file).path) {
+                    verify(pack, file)
+                } else if let task = current.first(where: { $0.taskDescription == token(pack, file) }) {
+                    amounts[file.sha] = max(0, Int(task.countOfBytesReceived))
+                    if task.state == .suspended { task.resume() }
+                } else { enqueue(pack, file) }
+            }
+            refresh(pack)
+        }
+    }
+    private func enqueue(_ pack: DubPack, _ file: DubAsset) {
+        guard runID(pack) != nil, let url = URL(string: file.remote) else { return }
+        let task: URLSessionDownloadTask
+        let resume = resumeFile(pack, file)
+        if let data = try? Data(contentsOf: resume) {
+            task = session.downloadTask(withResumeData: data)
+            try? fm.removeItem(at: resume)
+        } else { task = session.downloadTask(with: url) }
+        task.taskDescription = token(pack, file)
+        task.countOfBytesClientExpectsToReceive = Int64(file.bytes)
+        task.resume()
+    }
+    func pause(_ pack: DubPack, problem: String? = nil) {
+        guard runID(pack) != nil else { return }
+        let keys = Dictionary(uniqueKeysWithValues: pack.files.map { (token(pack, $0), $0) })
+        UserDefaults.standard.removeObject(forKey: pack.key)
+        for file in pack.files {
+            checking.removeValue(forKey: file.sha)?.cancel()
+            amounts[file.sha] = nil
+        }
+        status[pack] = Status(stopping: true, problem: problem)
+        refresh(pack)
+        Task {
+            for case let task as URLSessionDownloadTask in await session.allTasks {
+                guard let file = keys[task.taskDescription ?? ""] else { continue }
+                let resume: Data? = await withCheckedContinuation { waiter in
+                    task.cancel(byProducingResumeData: { waiter.resume(returning: $0) })
+                }
+                if let data = resume {
+                    try? data.write(to: resumeFile(pack, file), options: .atomic)
+                }
+            }
+            status[pack]?.stopping = false
+        }
+    }
+    func remove(_ pack: DubPack) {
+        guard runID(pack) == nil, !recognizing, status[pack]?.stopping != true else { return }
+        do {
+            if fm.fileExists(atPath: pack.root.path) { try fm.removeItem(at: pack.root) }
+            for file in pack.files { amounts[file.sha] = nil }
+            status[pack] = Status()
+        } catch { status[pack]?.problem = error.localizedDescription }
+    }
+
+    private func verify(_ pack: DubPack, _ file: DubAsset) {
+        let staged = partial(pack, file)
+        amounts[file.sha] = file.bytes
+        checking[file.sha] = Task {
+            do {
+                try await verifier.check(file, at: staged)
+                try Task.checkCancellation()
+                let dest = pack.path(file)
+                try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+                if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
+                try fm.moveItem(at: staged, to: dest)
+                checking[file.sha] = nil
+                amounts[file.sha] = nil
+                refresh(pack)
+            } catch {
+                guard !Task.isCancelled else { return }
+                checking[file.sha] = nil
+                try? fm.removeItem(at: staged)
+                retry(pack, file, error)
+            }
+        }
+        refresh(pack)
+    }
+    private func retry(_ pack: DubPack, _ file: DubAsset, _ error: Error) {
+        amounts[file.sha] = nil
+        attempts[file.sha, default: 0] += 1
+        if attempts[file.sha, default: 0] <= 2 { enqueue(pack, file) }
+        else { pause(pack, problem: error.localizedDescription) }
+    }
+    func urlSession(_ session: URLSession, downloadTask task: URLSessionDownloadTask,
+                    didWriteData bytesWritten: Int64, totalBytesWritten bytes: Int64,
+                    totalBytesExpectedToWrite expected: Int64) {
+        guard let (pack, file) = identify(task) else { return }
+        amounts[file.sha] = max(0, Int(bytes))
+        if Date().timeIntervalSince(last) >= 0.4 { last = Date(); refresh(pack) }
+    }
+    func urlSession(_ session: URLSession, downloadTask task: URLSessionDownloadTask,
+                    didFinishDownloadingTo location: URL) {
+        guard let (pack, file) = identify(task), !pack.complete(file), checking[file.sha] == nil else { return }
+        do {
+            let code = (task.response as? HTTPURLResponse)?.statusCode ?? 0
+            guard [200, 206].contains(code), try location.resourceValues(forKeys: [.fileSizeKey]).fileSize == file.bytes else {
+                throw Issue("HTTP \(code) · " + file.path)
+            }
+            let staged = partial(pack, file)
+            if !fm.fileExists(atPath: staged.path) { try fm.moveItem(at: location, to: staged) }
+            verify(pack, file)
+        } catch { retry(pack, file, error) }
+    }
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard let error, let (pack, file) = identify(task), checking[file.sha] == nil, !pack.complete(file) else { return }
+        if let data = (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
+            try? data.write(to: resumeFile(pack, file), options: .atomic)
+        }
+        retry(pack, file, error)
+    }
+    func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
+        let finish = completion
+        completion = nil
+        finish?()
+    }
+}

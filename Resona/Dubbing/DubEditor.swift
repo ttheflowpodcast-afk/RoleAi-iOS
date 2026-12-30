@@ -105,17 +105,8 @@ struct DubLanguages: View {
     @Environment(\.dismiss) private var dismiss
     @State private var original: DubProject?
     @State private var confirm = false
-    private let codes = ["ar-SA","en-US","fr-FR","es-ES","de-DE","pt-BR","it-IT","zh-CN","ja-JP",
-                         "ko-KR","ru-RU","tr-TR","hi-IN","nl-NL","vi-VN","id-ID","pl-PL","th-TH","uk-UA","sv-SE"]
     private func t(_ key: String) -> String { language.dub(key) }
 
-    private func locale(_ name: String, _ value: Binding<String>) -> some View {
-        Picker(t(name), selection: value) {
-            ForEach(codes, id: \.self) { code in
-                Text(Locale(identifier: language.rawValue).localizedString(forIdentifier: code) ?? code).tag(code)
-            }
-        }
-    }
     private func apply(reset: Bool) {
         if reset {
             for i in project.cues.indices { project.cues[i].translation = "" }
@@ -129,8 +120,14 @@ struct DubLanguages: View {
             Form {
                 Section { TextField(t("Project name"), text: $project.title) }
                 Section {
-                    locale("Speech language", $project.source)
-                    locale("Output language", $project.target)
+                    DubLocalePicker(name: t("Speech language"), language: language, selection: $project.source)
+                    DubLocalePicker(name: t("Output language"), language: language, selection: $project.target)
+                    Picker(t("Transcribe"), selection: Binding(get: { project.recognition ?? DubRecognition.automatic.rawValue },
+                        set: { project.recognition = $0 })) {
+                        ForEach(DubRecognition.allCases, id: \.self) { mode in
+                            Text(mode == .automatic ? t("Default") : mode.rawValue).tag(mode.rawValue)
+                        }
+                    }
                 } footer: { Text(t("Select voices in the line editor.")) }
                 if DubAnalysis.canClean || DubAnalysis.canGroup {
                     Section {
@@ -197,6 +194,17 @@ struct DubLineEditor: View {
             Form {
                 Section(t("Original")) {
                     TextField(t("Source"), text: $cue.source, axis: .vertical).lineLimit(2...12)
+                    if let alternative = cue.alternative, alternative != cue.source {
+                        Text("OmniASR").font(.caption).foregroundStyle(.secondary)
+                        Text(alternative).textSelection(.enabled)
+                        Button(language.arabic ? "استخدام النص البديل" : "Use alternative") {
+                            cue.source = alternative
+                            cue.uncertain = nil
+                        }
+                    }
+                    if cue.uncertain == true {
+                        Button(language.arabic ? "تأكيد النص الحالي" : "Confirm current text") { cue.uncertain = nil }
+                    }
                 }
                 Section(t("Translation")) {
                     TextField(t("Translation"), text: $cue.translation, axis: .vertical).lineLimit(2...12)

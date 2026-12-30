@@ -1,0 +1,180 @@
+@preconcurrency import AVFoundation
+@preconcurrency import WhisperKit
+import Accelerate
+import CoreML
+import os
+
+struct DubLocalSpeech {
+    let project: DubProject
+    let audio: URL
+    let update: @Sendable (String, Double) -> Void
+
+    func run(_ mode: DubRecognition) async throws -> [DubCue] {
+        try DubLimits.check()
+        guard os_proc_available_memory() > (mode == .omni ? 1_300_000_000 : 2_150_000_000) else {
+            throw Issue("Free memory or select Apple Speech · حرّر الذاكرة أو اختر تفريغ Apple")
+        }
+        var rows: [DubCue]
+        if mode == .omni {
+            rows = try recognizeOmni()
+        } else {
+            rows = try await recognizeWhisper(review: mode == .review)
+            if mode == .review {
+                let uncertain = rows.indices.filter { rows[$0].uncertain == true }
+                if !uncertain.isEmpty {
+                    do { try review(&rows, indices: uncertain) }
+                    catch is CancellationError { throw CancellationError() }
+                    catch {
+                        try Task.checkCancellation()
+                        // Keep the primary transcript and its review flags if the optional pass fails.
+                        update("OmniASR · " + error.localizedDescription, 1)
+                    }
+                }
+            }
+        }
+        try Task.checkCancellation()
+        guard !rows.isEmpty else { throw Issue("No speech detected · لم يتم رصد كلام") }
+        return rows
+    }
+
+    private func read(_ file: AVAudioFile, start: Int, end: Int) throws -> [Float] {
+        try DubLimits.check()
+        guard os_proc_available_memory() > 240_000_000, file.processingFormat.sampleRate == 16000,
+              file.processingFormat.channelCount == 1, start >= 0, end > start, end - start <= 30000,
+              let pcm = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount((end - start) * 16))
+        else { throw Issue("Speech · Check PCM or available RAM · تحقّق من الصوت والذاكرة") }
+        file.framePosition = AVAudioFramePosition(start * 16)
+        try file.read(into: pcm)
+        guard let data = pcm.floatChannelData?[0], pcm.frameLength > 0 else { throw Issue("Speech · PCM") }
+        return Array(UnsafeBufferPointer(start: data, count: Int(pcm.frameLength)))
+    }
+
+    private func recognizeWhisper(review: Bool) async throws -> [DubCue] {
+        update("Whisper Large v3 · CPU + ANE", 0)
+        let root = DubPack.whisper.root
+        let config = WhisperKitConfig(modelFolder: root.path, tokenizerFolder: root,
+            computeOptions: ModelComputeOptions(melCompute: .cpuOnly, audioEncoderCompute: .cpuAndNeuralEngine,
+                                                textDecoderCompute: .cpuAndNeuralEngine),
+            verbose: false, prewarm: true, load: true, download: false)
+        let kit = try await WhisperKit(config)
+        do {
+            let file = try AVAudioFile(forReading: audio)
+            let duration = min(project.duration, Int(file.length / 16))
+            let options = DecodingOptions(language: DubRecognition.language(project.source),
+                temperatureFallbackCount: 3, skipSpecialTokens: true, wordTimestamps: true, concurrentWorkerCount: 1)
+            var cues = [DubCue]()
+            for cursor in stride(from: 0, to: duration, by: 26000) {
+                try DubLimits.check()
+                let region = cursor..<min(duration, cursor + 26000)
+                let start = max(0, cursor - 1000), end = min(duration, region.upperBound + 1000)
+                guard project.hasSignal(from: cursor, to: region.upperBound) else { continue }
+                let pcm = try read(file, start: start, end: end)
+                let results = try await kit.transcribe(audioArray: pcm, decodeOptions: options,
+                    callback: { _ in Task.isCancelled ? false : nil })
+                func time(_ value: Float) -> Int {
+                    guard value.isFinite else { return start }
+                    return min(end, start + Int(min(30, max(0, value)) * 1000))
+                }
+                for result in results {
+                    for part in result.segments {
+                        if part.noSpeechProb > 0.6 && part.avgLogprob < -1 { continue }
+                        let aligned = (part.words ?? []).map { DubWord(text: $0.word, start: time($0.start), end: time($0.end)) }
+                        let owned = DubRecognition.owned(aligned, in: region)
+                        if owned.isEmpty && (!aligned.isEmpty || !region.contains((time(part.start) + time(part.end)) / 2)) { continue }
+                        let phrase = (owned.isEmpty ? part.text : owned.map(\.text).joined()).trimmingCharacters(in: .whitespacesAndNewlines)
+                        let a = owned.first?.start ?? time(part.start), b = owned.last?.end ?? time(part.end)
+                        guard project.hasSignal(from: a, to: b), !phrase.isEmpty else { continue }
+                        let uncertain = part.avgLogprob < -0.8 || part.compressionRatio > 2.4 || part.noSpeechProb > 0.5
+                        DubRecognition.append(DubCue(start: a, end: b, source: phrase, words: owned, uncertain: uncertain), to: &cues)
+                    }
+                }
+                update(cues.last?.source ?? "Whisper", Double(region.upperBound) / Double(duration) * (review ? 0.85 : 1))
+            }
+            await kit.unloadModels()
+            return cues
+        } catch {
+            await kit.unloadModels()
+            throw error
+        }
+    }
+
+    private func recognizeOmni() throws -> [DubCue] {
+        update("OmniASR · CPU + ANE", 0)
+        let model = try OmniDecoder()
+        let file = try AVAudioFile(forReading: audio)
+        let duration = min(project.duration, Int(file.length / 16))
+        var lines = [DubCue]()
+        for cursor in stride(from: 0, to: duration, by: 9000) {
+            try DubLimits.check()
+            let region = cursor..<min(duration, cursor + 9000)
+            guard project.hasSignal(from: cursor, to: region.upperBound) else { continue }
+            let start = max(0, cursor - 500), end = min(duration, region.upperBound + 500)
+            let tokens = try model.decode(read(file, start: start, end: end), offset: start)
+            let owned = DubRecognition.owned(tokens, in: region)
+            let phrase = owned.map(\.text).joined().trimmingCharacters(in: .whitespaces)
+            if let a = owned.first?.start, let b = owned.last?.end, !phrase.isEmpty {
+                DubRecognition.append(DubCue(start: max(cursor, a - 100), end: min(region.upperBound, b + 200),
+                                              source: phrase, words: owned), to: &lines)
+                update(phrase, Double(region.upperBound) / Double(duration))
+            }
+        }
+        return lines
+    }
+    private func review(_ cues: inout [DubCue], indices: [Int]) throws {
+        try DubLimits.check()
+        guard os_proc_available_memory() > 1_300_000_000 else { throw Issue("RAM") }
+        let model = try OmniDecoder()
+        let file = try AVAudioFile(forReading: audio)
+        for (n, i) in indices.enumerated() {
+            let a = max(0, cues[i].start - 200), b = min(project.duration, cues[i].end + 200)
+            var tokens = [DubWord]()
+            for start in stride(from: a, to: b, by: 9000) {
+                let lo = max(a, start - 500), hi = min(b, start + 9500)
+                let pass = try model.decode(read(file, start: lo, end: hi), offset: lo)
+                tokens += DubRecognition.owned(pass, in: start..<min(b, start + 9000))
+            }
+            let alt = tokens.map(\.text).joined().trimmingCharacters(in: .whitespaces)
+            if !alt.isEmpty && alt != cues[i].source { cues[i].alternative = alt }
+            update("OmniASR · \(n + 1)/\(indices.count)", 0.85 + 0.15 * Double(n + 1) / Double(indices.count))
+        }
+    }
+}
+
+private struct OmniDecoder {
+    private let net: MLModel
+    private let vocab: [String]
+    init() throws {
+        let root = DubPack.omni.root
+        let config = MLModelConfiguration()
+        config.computeUnits = .cpuAndNeuralEngine
+        vocab = try JSONDecoder().decode([String].self, from: Data(contentsOf: root.appendingPathComponent("vocabulary.json")))
+        net = try MLModel(contentsOf: root.appendingPathComponent("OmniASR_CTC_1B_int8.mlmodelc"), configuration: config)
+        guard vocab.count == 9812, net.modelDescription.inputDescriptionsByName["audio"]?.multiArrayConstraint?.dataType == .float16
+        else { throw Issue("OmniASR · Model contract") }
+    }
+
+    func decode(_ pcm: [Float], offset: Int) throws -> [DubWord] {
+        try autoreleasepool {
+            guard pcm.count <= 160000 else { throw Issue("OmniASR · Window") }
+            let input = try MLMultiArray(shape: [1,160000], dataType: .float16)
+            let samples = input.dataPointer.assumingMemoryBound(to: Float16.self)
+            for i in 0..<160000 { samples[i] = i < pcm.count ? Float16(pcm[i]) : 0 }
+            let output = try net.prediction(from: MLDictionaryFeatureProvider(dictionary: ["audio":input]))
+            guard let scores = output.featureValue(for: "logits")?.multiArrayValue, scores.dataType == .float16,
+                  scores.shape.count == 3, scores.shape[0].intValue == 1, scores.shape[2].intValue == vocab.count,
+                  scores.strides[2].intValue == 1 else { throw Issue("OmniASR · Logits") }
+            let src = scores.dataPointer.assumingMemoryBound(to: Float16.self)
+            var ids = [Int]()
+            var row = [Float](repeating: 0, count: vocab.count)
+            for frame in 0..<min(scores.shape[1].intValue, (pcm.count + 319) / 320) {
+                try Task.checkCancellation()
+                let base = src.advanced(by: frame * scores.strides[1].intValue)
+                for i in row.indices { row[i] = Float(base[i]) }
+                var maximum: Float = 0, index: vDSP_Length = 0
+                vDSP_maxvi(row, 1, &maximum, &index, vDSP_Length(row.count))
+                ids.append(Int(index))
+            }
+            return DubRecognition.decode(ids, vocabulary: vocab, offset: offset, limit: offset + pcm.count / 16)
+        }
+    }
+}

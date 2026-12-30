@@ -1,9 +1,8 @@
-## Resona · Build 113
+## Resona · Build 114
 
-- Open Tools → Dubbing Studio to import a local movie or edit a standalone SRT, WebVTT or ASS subtitle project. Save timing, text, translations and speaker choices locally.
-- On supported devices, transcribe with Apple Speech, translate missing lines using Translation or opt into an available on-device Apple Intelligence model. Languages and voice downloads depend on iOS.
-- Use optional GTCRN cleanup and WeSpeaker or ECAPA speaker suggestions with installed models, correct labels manually, audition individual lines and optionally convert authorized voices with an installed X-VC model. Rust fits dialogue to time without conventional pitch shifting. Long lines may require an edit.
-- Export a movie with dialogue alone, smooth ducking, alternate audio tracks or burned subtitles. Compatible video is copied for audio-only edits. Additional container support depends on the codecs and device.
-- First device beta. Includes an adaptive two-column workspace at wider widths and a ProMotion opt-in. Check recognition, translated wording, voice, mix and sync before sharing. Speaker labels are estimates. For a voice-free mix import your own background stem. No built-in neural stem isolation. No music or voice model reinstall is required.
+- Open Tools → Dubbing Studio → AI models. Download full Whisper Large v3 (3.09 GB) or OmniASR CTC 1B INT8 (978 MB) separately. Background transfers support pause, resumable downloads when provided by iOS, SHA-256 verification and retry. No existing music or voice model needs reinstalling.
+- Auto uses installed Whisper for supported languages, otherwise Apple Speech. Select Whisper + OmniASR in project Languages for a second opinion on uncertain passages. Review suggestions before accepting them. Apple manages supported offline translation pairs.
+- Open Music Studio → ComfyUI Studio for local speech, translation, subtitle export and timed narration workflows. Inspect the output node to share SRT, WebVTT or ASS. Audio graph inputs are limited to five minutes. Use Dubbing Studio for long videos.
+- Resona speech nodes are local extensions. The app does not run Python, arbitrary plug-ins or remote ComfyUI jobs. Hardware scheduling, accuracy and background completion depend on the device. Physical-device validation is still required.
 
-Use SideStore to sign the unsigned IPA. See DUBBING.md for build requirements and limits.
+Use SideStore to sign the unsigned IPA. See DUBBING.md for installation and validation details.

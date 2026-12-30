@@ -3,11 +3,14 @@ import Foundation
 enum WorkflowValue:Sendable {
     case setting(WorkflowNode)
     case audio(URL)
+    case transcript(DubProject, URL?)
     case voice([URL])
     case condition(SongCondition)
     case latent(SongLatent)
 
     var url:URL? { if case .audio(let url) = self { return url }; return nil }
+    var transcript: DubProject? { if case .transcript(let value, _) = self { return value }; return nil }
+    var subtitles: URL? { if case .transcript(_, let file) = self { return file }; return nil }
     var voice:[URL]? { if case .voice(let refs) = self { return refs }; return nil }
     func setting() throws -> WorkflowNode {
         guard case .setting(let node) = self else { throw Issue("Input") }
@@ -15,6 +18,7 @@ enum WorkflowValue:Sendable {
     }
     var cost:Int {
         switch self {
+        case .transcript(let value, _):max(1024, value.cues.count * 2048)
         case .latent(let data):data.samples.count*4
         case .condition(let data):data.states.count*4
         default:1024
@@ -35,6 +39,8 @@ struct RunEvent:Sendable {
     var detail = ""
     var url:URL?
     var peaks:[Float] = []
+    var transcript: DubProject?
+    var subtitles: URL?
 }
 
 actor WorkflowExecutor {
@@ -157,6 +163,11 @@ actor WorkflowExecutor {
                 } else if node.kind == .voice {
                     external = try refs.map(fingerprint)
                     guard !external.isEmpty else { throw Issue("Select a voice · اختر ملفًا صوتيًا شخصيًا") }
+                } else if node.kind == .transcribe {
+                    let selected = DubRecognition(rawValue: node.text("Recognition")) ?? .automatic
+                    let mode = try selected.resolve(whisper: DubPack.whisper.installed, omni: DubPack.omni.installed,
+                                                    locale: node.text("Speech language"))
+                    external = [mode.rawValue, DubPack.omni.key, DubPack.whisper.key]
                 } else if node.kind == .conversion {
                     external = [assets.engine]
                 } else if node.kind == .model && !ACEPackage.installed {
@@ -170,14 +181,15 @@ actor WorkflowExecutor {
                 let signature = try WorkflowFingerprint(revision:ACEPackage.revision,kind:node.kind,values:node.values,
                                                         bypass:node.bypass,inputs:parents,external:external).key()
                 if let hit = cache[id],hit.signature == signature,
+                   hit.value.subtitles.map({ fm.fileExists(atPath:$0.path) }) ?? true,
                    hit.value.url.map({ fm.fileExists(atPath:$0.path) }) ?? true {
                     results[id] = hit
-                    report(RunEvent(id:id,state:"Cached",url:hit.value.url,peaks:hit.wave))
+                    report(RunEvent(id:id,state:"Cached",url:hit.value.url,peaks:hit.wave,transcript:hit.value.transcript,subtitles:hit.value.subtitles))
                     continue
                 }
                 let value: WorkflowValue
                 let mode = (try? deps[0]?.value.setting().text("Compute")) ?? ""
-                let reusable = ![StepKind.audio,.voice,.preview,.spectrum,.library,.reroute,.choose,.conversion].contains(node.kind)
+                let reusable = ![StepKind.audio,.voice,.preview,.spectrum,.library,.reroute,.choose,.conversion,.dub].contains(node.kind)
                     && [.audio,.latent,.conditioning].contains(node.kind.output)
                 let hit = reusable ? restore(node,key:signature,mode:mode) : nil
                 if let hit {
@@ -199,7 +211,7 @@ actor WorkflowExecutor {
                 let entry = Entry(signature:signature,value:value,wave:wave)
                 results[id] = entry
                 cache[id] = entry
-                report(RunEvent(id:id,state:node.bypass ? "Bypassed" : (hit == nil ? "Completed" : "Cached"),url:value.url,peaks:wave))
+                report(RunEvent(id:id,state:node.bypass ? "Bypassed" : (hit == nil ? "Completed" : "Cached"),url:value.url,peaks:wave,transcript:value.transcript,subtitles:value.subtitles))
                 if cache.values.reduce(0,{ $0+$1.value.cost }) > 64*1024*1024 {
                     cache = cache.filter { $0.value.value.cost <= 1024 || $0.key == id }
                 }
@@ -233,7 +245,7 @@ actor WorkflowExecutor {
         let url = directory.appendingPathComponent(UUID().uuidString+"."+ext)
         var keep = false
         defer { if !keep && FileManager.default.fileExists(atPath:url.path) { try? FileManager.default.removeItem(at:url) } }
-        if [.encode,.sample,.vaeEncode,.decode].contains(kind),previousVoice {
+        if [.encode,.sample,.vaeEncode,.decode,.transcribe].contains(kind),previousVoice {
             await assets.inference.reset()
             previousVoice = false
         }
@@ -250,6 +262,24 @@ actor WorkflowExecutor {
             resolved.values[destination] = text
         }
         switch kind {
+        case .transcribe:
+            ace.unload()
+            ace.discardEncodings()
+            let speech = try await WorkflowSpeech.transcribe(audio(0), node: node, report: progress)
+            return .transcript(speech, nil)
+        case .translate, .captions, .dub:
+            guard let transcript = input[0]?.transcript else { throw Issue("Connect transcript · صِل التفريغ") }
+            if kind == .translate {
+                return .transcript(try await WorkflowSpeech.translate(transcript, to: node.text("Target language"), report: progress), nil)
+            }
+            if kind == .captions {
+                guard let format = DubCaptionFormat.allCases.first(where: { $0.ext == node.text("Format") }) else { throw Issue("Format") }
+                let output = directory.appendingPathComponent(UUID().uuidString + "." + format.ext)
+                try DubCaptions.export(transcript.ordered, as: format).write(to: output, options: .atomic)
+                return .transcript(transcript, output)
+            }
+            ace.unload()
+            try await WorkflowSpeech.render(transcript, assets: assets, to: url, report: progress)
         case .model:
             guard ACEPackage.installed else { throw Issue("Download ACE-Step first · نزّل ACE-Step أولًا") }
             return .setting(node)

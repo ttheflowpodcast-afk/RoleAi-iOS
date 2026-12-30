@@ -6,7 +6,7 @@ extension WireType {
         switch self {
         case .model:.purple
         case .audio,.asset,.waveform,.segment:.green
-        case .string,.lyrics:.blue
+        case .string,.lyrics,.transcript:.blue
         case .conditioning,.embedding:.orange
         case .latent:.pink
         case .voice:.cyan

@@ -4,9 +4,10 @@ import CoreGraphics
 #endif
 
 enum WireType: String, Codable, Sendable {
-    case string, integer, float, boolean, audio, asset, segment, waveform, latent, conditioning, embedding, lyrics, model, voice, seed, scheduler, metadata
+    case transcript, string, integer, float, boolean, audio, asset, segment, waveform, latent, conditioning, embedding, lyrics, model, voice, seed, scheduler, metadata
     var symbol: String {
         switch self {
+        case .transcript: "captions.bubble"
         case .model: "cpu"
         case .audio,.asset,.segment: "waveform"
         case .string,.lyrics: "text.alignleft"
@@ -34,11 +35,14 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case bpm, duration, key, language, scalar, toggle
     case pitch, stretch, equalizer, spectrum, gain, trim, delay, reverb, lowPass, compressor, limiter, normalize, width, mix, join, crossfade, reroute, choose
     case audioMerge, silence, leftChannel, rightChannel, stereo
+    case transcribe, translate, dub, captions
     case preview, wav, aac, alac, library
     var id:Self { self }
     var category:String {
         switch self {
         case .silence,.prompt,.lyrics,.details,.seed,.audio,.bpm,.duration,.key,.language,.scalar,.toggle: "Inputs"
+        case .transcribe,.translate,.dub: "Dubbing"
+        case .captions: "Outputs"
         case .voice,.conversion: "Voice"
         case .model: "Models"
         case .encode,.vaeEncode: "Conditioning"
@@ -50,6 +54,10 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     }
     var title:String {
         switch self {
+        case .transcribe:"Transcribe speech"
+        case .translate:"Translate subtitles"
+        case .dub:"Render dialogue"
+        case .captions:"Export subtitles"
         case .audioMerge:"Audio merge"
         case .silence:"Silence"
         case .leftChannel:"Left channel"
@@ -97,6 +105,7 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .sample:return [model,NodePort("Conditioning",.conditioning),NodePort("Seed",.seed),NodePort("Schedule",.scheduler),NodePort("Source",.latent,true)]
         case .decode:return [model,NodePort("Latent",.latent)]
         case .vaeEncode:return [model,source]
+        case .translate,.captions,.dub:return [NodePort("Transcript",.transcript)]
         case .conversion:return [source,NodePort("Voice",.voice)]
         case .stereo,.audioMerge,.mix,.join,.crossfade:return [source,NodePort("B",.audio)]
         default:return [source]
@@ -104,6 +113,7 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     }
     var output: WireType {
         switch self {
+        case .transcribe,.translate,.captions:.transcript
         case .bpm,.duration:.integer
         case .toggle:.boolean
         case .scalar:.float
@@ -121,6 +131,9 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     }
     var symbol:String {
         switch self {
+        case .transcribe:"waveform"
+        case .translate:"translate"
+        case .dub:"person.wave.2"
         case .sample:"music.note"
         case .preview:"play.circle"
         case .details:"slider.horizontal.3"
@@ -132,6 +145,9 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     var bypassable: Bool { inputs.first?.type == output && category != "Outputs" }
     var defaults:[String:String] {
         switch self {
+        case .transcribe:["Recognition":"Auto","Speech language":"en-US"]
+        case .translate:["Target language":"ar-SA"]
+        case .captions:["Format":"srt"]
         case .silence:["Seconds":"1"]
         case .audioMerge:["Operation":"mean"]
         case .bpm:["BPM":"108"]
@@ -289,6 +305,12 @@ struct WorkflowGraph: Codable, Equatable, Identifiable, Sendable {
             for (key,range) in StepKind.ranges where node.kind.defaults[key] != nil {
                 guard let v = Double(node.text(key)),range.contains(v) else { throw Issue("Invalid value · قيمة غير صالحة · "+key) }
             }
+            if node.kind == .transcribe {
+                guard DubRecognition(rawValue: node.text("Recognition")) != nil,
+                      DubRecognition.locales.contains(node.text("Speech language")) else { throw Issue("Speech settings · إعدادات التفريغ") }
+            }
+            if node.kind == .translate && !DubRecognition.locales.contains(node.text("Target language")) { throw Issue("Translation language · لغة الترجمة") }
+            if node.kind == .captions && !["srt","vtt","ass"].contains(node.text("Format")) { throw Issue("Subtitle format · صيغة الترجمة") }
             if node.kind == .audioMerge && !["add","subtract","multiply","mean"].contains(node.text("Operation")) { throw Issue("Operation") }
             if node.kind == .silence && node.number("Seconds") <= 0 { throw Issue("Seconds") }
             if node.kind == .model && !StepKind.compute.contains(node.text("Compute")) { throw Issue("Compute") }

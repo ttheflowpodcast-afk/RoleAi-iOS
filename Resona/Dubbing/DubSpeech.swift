@@ -10,6 +10,20 @@ struct DubSpeech: DubRecognizer {
     @concurrent
     #endif
     func transcribe(_ project: DubProject, update: @escaping @Sendable (String, Double) -> Void) async throws -> [DubCue] {
+        try await DubDownloads.shared.acquire()
+        do {
+            let lines = try await recognize(project, update: update)
+            await DubDownloads.shared.release()
+            return lines
+        } catch {
+            await DubDownloads.shared.release()
+            throw error
+        }
+    }
+
+    private func recognize(_ project: DubProject, update: @escaping @Sendable (String, Double) -> Void) async throws -> [DubCue] {
+        let mode = try (DubRecognition(rawValue: project.recognition ?? "") ?? .automatic)
+            .resolve(whisper: DubPack.whisper.installed, omni: DubPack.omni.installed, locale: project.source)
         let clean = project.denoise == true && DubAnalysis.canClean
         let group = project.groupSpeakers == true && DubAnalysis.canGroup
         let cleaned = project.folder.appendingPathComponent("Clean.caf")
@@ -22,7 +36,9 @@ struct DubSpeech: DubRecognizer {
         let audio = clean ? cleaned : project.analysis
         let locale = Locale(identifier: project.source)
         let lines: [DubCue]
-        if SpeechTranscriber.isAvailable, let language = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
+        if mode != .apple {
+            lines = try await DubLocalSpeech(project: project, audio: audio, update: update).run(mode)
+        } else if SpeechTranscriber.isAvailable, let language = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
             let module = SpeechTranscriber(locale: language, transcriptionOptions: [],
                 reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
             lines = try await listen(module, project, audio, update, text: { $0.text })

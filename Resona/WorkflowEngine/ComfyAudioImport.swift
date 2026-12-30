@@ -5,12 +5,14 @@ import Foundation
 enum ComfyAudioImport {
     typealias Object = [String:Any]
     static let mapping:[String:StepKind] = [
+        "ResonaTranscribe":.transcribe,"ResonaTranslate":.translate,"ResonaDialogue":.dub,"ResonaSubtitles":.captions,
         "LoadAudio":.audio,"RecordAudio":.audio,"PreviewAudio":.preview,
         "TrimAudioDuration":.trim,"AudioAdjustVolume":.gain,"AudioConcat":.join,
         "AudioMerge":.audioMerge,"EmptyAudio":.silence,"JoinAudioChannels":.stereo,
         "SplitAudioChannels":.leftChannel,"Reroute":.reroute
     ]
     static let widgets = [
+        "ResonaTranscribe":["Recognition","Speech language"],"ResonaTranslate":["Target language"],"ResonaSubtitles":["Format"],
         "TrimAudioDuration":["start_index","duration"],"AudioAdjustVolume":["volume"],
         "AudioConcat":["direction"],"AudioMerge":["merge_method"],
         "EmptyAudio":["duration","sample_rate","channels"],"LoadAudio":["audio"]
@@ -93,6 +95,15 @@ enum ComfyAudioImport {
             node.note = (raw["_meta"] as? Object)?["title"] as? String ?? name
             var ports = ["audio"]
             switch kind {
+            case .transcribe,.translate,.captions,.dub:
+                ports = kind == .transcribe ? ["audio"] : ["transcript"]
+                guard Set(input.keys).isSubset(of: Set(ports + Array(kind.defaults.keys))) else { throw invalid }
+                for property in kind.defaults.keys {
+                    if let setting = input[property] {
+                        guard let value = setting as? String else { throw invalid }
+                        node.values[property] = value
+                    }
+                }
             case .audio:ports = []
             case .stereo:ports = ["audio_left","audio_right"]
             case .audioMerge:
@@ -151,6 +162,11 @@ enum ComfyAudioImport {
             var inputs = Object()
             if node.bypass || node.kind == .reroute { outputs[node.id] = try source(0); continue }
             switch node.kind {
+            case .transcribe,.translate,.captions,.dub:
+                guard let kind = mapping.first(where: { $0.value == node.kind })?.key else { throw invalid }
+                name = kind
+                inputs[node.kind == .transcribe ? "audio" : "transcript"] = try source(0)
+                for key in node.kind.defaults.keys { inputs[key] = node.text(key) }
             case .audio:
                 name = "LoadAudio"
                 inputs["audio"] = "input-"+id+".wav"
@@ -205,8 +221,9 @@ extension ComfyAudioImport {
                 guard let pair = values[key] as? [Any],pair.count == 2,let src = pair[0] as? String,
                       let parent = Int(src),let slot = pair[1] as? Int else { continue }
                 let link = links.count+1
-                links.append([link,parent,slot,id,inputs.count,"AUDIO"])
-                inputs.append(["name":key,"type":"AUDIO","link":link])
+                let wire = key == "transcript" ? "RESONA_TRANSCRIPT" : "AUDIO"
+                links.append([link,parent,slot,id,inputs.count,wire])
+                inputs.append(["name":key,"type":wire,"link":link])
                 connections[parent,default:[:]][slot,default:[]].append(link)
             }
             let parameters = (widgets[name] ?? []).compactMap { values[$0] }
@@ -216,8 +233,9 @@ extension ComfyAudioImport {
         }
         for i in rows.indices {
             let split = rows[i]["type"] as? String == "SplitAudioChannels"
+            let wire = order[i].kind.output == .transcript ? "RESONA_TRANSCRIPT" : "AUDIO"
             let outputs:[Object] = (0..<(split ? 2 : 1)).map { slot in
-                ["name":"AUDIO","type":"AUDIO","links":connections[i+1]?[slot] ?? [],"slot_index":slot]
+                ["name":wire,"type":wire,"links":connections[i+1]?[slot] ?? [],"slot_index":slot]
             }
             rows[i]["outputs"] = outputs
         }

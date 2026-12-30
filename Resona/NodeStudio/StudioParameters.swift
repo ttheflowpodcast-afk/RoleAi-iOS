@@ -11,7 +11,7 @@ struct SimpleMusicView:View {
             VStack(alignment:.leading,spacing:18) {
                 Text(p.t(p.graph.name)).font(.largeTitle.weight(.semibold))
                     .fixedSize(horizontal:false,vertical:true)
-                ForEach(simple.filter { [.prompt,.lyrics,.details,.audio,.voice].contains($0.kind) }) { node in
+                ForEach(simple.filter { [.prompt,.lyrics,.details,.audio,.voice,.transcribe,.translate,.captions].contains($0.kind) }) { node in
                     section(node)
                 }
                 if let encoder = p.graph.nodes.first(where:{$0.kind == .encode}),
@@ -21,7 +21,7 @@ struct SimpleMusicView:View {
                         .frame(minHeight:44)
                 }
                 DisclosureGroup(p.t("Advanced settings")) {
-                    ForEach(simple.filter { ![.prompt,.lyrics,.details,.audio,.voice].contains($0.kind) }) { node in
+                    ForEach(simple.filter { ![.prompt,.lyrics,.details,.audio,.voice,.transcribe,.translate,.captions].contains($0.kind) }) { node in
                         section(node)
                     }
                     Button(p.t("All workflow nodes")+" · \(p.graph.nodes.count)") { p.panel = .list }
@@ -103,15 +103,31 @@ struct StudioParameters:View {
     let node:WorkflowNode
     @ObservedObject var audio:AudioStudio
     @State private var importing = false
+    @State private var models = false
 
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
+            if node.kind == .transcribe || node.kind == .translate {
+                Button(p.t("AI models"),systemImage:"cpu") { models = true }
+                    .frame(minHeight:44)
+                    .sheet(isPresented:$models) {
+                        DubModelsView(language:p.language,
+                            source:p.graph.nodes.first(where:{ $0.kind == .transcribe })?.text("Speech language") ?? "en-US",
+                            target:p.graph.nodes.first(where:{ $0.kind == .translate })?.text("Target language") ?? "ar-SA")
+                    }
+            }
             ForEach(node.kind.defaults.keys.sorted(),id:\.self) { key in
                 let binding = p.bind(node.id,key)
                 if let slot = node.kind.inputs.firstIndex(where:{ $0.name == key || ($0.name == "Switch" && key == "Input") }),
                    let id = p.graph.upstream(node.id,slot),let linked = p.graph.node(id),let parameter = linked.kind.parameter {
                     LabeledContent(p.t(key),value:linked.text(parameter))
                     Label(p.t(linked.kind.title),systemImage:"link").font(.caption).foregroundStyle(.secondary)
+                } else if key == "Recognition" {
+                    picker(key,DubRecognition.allCases.map(\.rawValue),binding)
+                } else if key == "Speech language" || key == "Target language" {
+                    DubLocalePicker(name:p.t(key),language:p.language,selection:binding)
+                } else if key == "Format" {
+                    picker(key,["srt","vtt","ass"],binding)
                 } else if key == "Compute" { picker(key,StepKind.compute,binding) }
                 else if key == "Operation" { picker(key,["add","subtract","multiply","mean"],binding) }
                 else if key == "Input" { picker(key,["A","B"],binding) }
@@ -236,7 +252,7 @@ struct StudioPanel:View {
                 section("Favorites",p.favorites.compactMap(StepKind.init(rawValue:)).filter { p.compatible($0) })
                 section("Recent",p.recent.compactMap(StepKind.init(rawValue:)).filter { p.compatible($0) })
             }
-            ForEach(["Inputs","Models","Music","Voice","Conditioning","Audio effects","Utilities","Outputs"],id:\.self) { category in
+            ForEach(["Inputs","Models","Music","Dubbing","Voice","Conditioning","Audio effects","Utilities","Outputs"],id:\.self) { category in
                 section(category,matches.filter { $0.category == category })
             }
         }.studioScrollFade().searchable(text:$query).navigationTitle(p.t("Add node"))
@@ -350,6 +366,23 @@ struct StudioPanel:View {
                         }
                     }
                     Button(p.t("Connect output")) { p.pending = MusicPort(id:id);p.panel = .library }
+                }
+                if let file = p.subtitleFiles[id] {
+                    ShareLink(item:file) { Label(p.t("Export subtitles"),systemImage:"square.and.arrow.up") }
+                }
+                if let transcript = p.transcripts[id] {
+                    Section(p.t("Transcript")) {
+                        ForEach(transcript.cues) { cue in
+                            VStack(alignment:.leading,spacing:6) {
+                                Text(DubCue.timestamp(cue.start)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                Text(cue.source)
+                                if !cue.translation.isEmpty { Text(cue.translation).foregroundStyle(.tint) }
+                                if let alternate = cue.alternative {
+                                    Text("OmniASR · " + alternate).font(.footnote).foregroundStyle(.secondary)
+                                }
+                            }.textSelection(.enabled)
+                        }
+                    }
                 }
                 if let url = p.results[id] { StudioPlayer(audio:p.audio,url:url,wave:[],language:p.language) }
                 Button(p.t("Run branch"),systemImage:"play") { p.panel = nil;p.enqueue(id) }.disabled(p.installing)

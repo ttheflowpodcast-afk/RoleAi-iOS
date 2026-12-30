@@ -9,11 +9,16 @@ final class StudioOrientation:NSObject,UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey:Any]? = nil) -> Bool {
         StudioActivity.register()
+        DubDownloads.shared.restore()
         return true
     }
 
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
                      completionHandler: @escaping () -> Void) {
+        if identifier == DubDownloads.identifier {
+            DubDownloads.shared.reconnect(completionHandler)
+            return
+        }
         guard identifier == ModelTransfers.identifier else { completionHandler(); return }
         ModelTransfers.shared.reconnect(completionHandler)
     }

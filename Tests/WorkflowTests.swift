@@ -140,3 +140,27 @@ let adapted = try settings.song("a")
 precondition(adapted.nodes.first(where:{$0.kind == .details})?.number("Duration") == 12)
 precondition(adapted.nodes.first(where:{$0.kind == .lyrics})?.text("Language") == "ar")
 print("Visual export, foreign metadata retention and ACE-Step control transfer passed")
+
+for template in [StudioTemplate.narrator, .dubbing] {
+    let graph = template.graph()
+    for data in try [ComfyAudioImport.visualExport(graph), ComfyAudioImport.export(graph)] {
+        let restored = try ComfyAudioImport.read(data)
+        let sequence = try restored.ordered(outputs: restored.nodes.filter { $0.kind == .preview }.map(\.id))
+        precondition(sequence.map(\.kind) == graph.nodes.map(\.kind))
+        precondition(sequence[1].text("Recognition") == "Auto")
+        precondition(!template.needsACE)
+    }
+}
+var subtitleGraph = StudioTemplate.narrator.graph()
+subtitleGraph.nodes.removeLast()
+subtitleGraph.links.removeLast()
+subtitleGraph.nodes[2] = WorkflowNode(.captions)
+subtitleGraph.links[1] = NodeConnection(from: subtitleGraph.nodes[1].id, to: subtitleGraph.nodes[2].id, slot: 0)
+let subtitles = try ComfyAudioImport.read(ComfyAudioImport.visualExport(subtitleGraph))
+precondition(subtitles.nodes.last?.text("Format") == "srt")
+subtitleGraph.nodes[2].values["Format"] = "../tmp"
+precondition((try? subtitleGraph.ordered()) == nil)
+subtitleGraph.nodes[2].values["Format"] = "ass"
+subtitleGraph.links[1] = NodeConnection(from: subtitleGraph.nodes[0].id, to: subtitleGraph.nodes[2].id, slot: 0)
+precondition((try? subtitleGraph.ordered()) == nil)
+print("Speech graph types, templates, ComfyUI visual/API round trips and invalid wiring passed")

@@ -14,6 +14,8 @@ struct DubCue: Identifiable, Codable, Sendable, Equatable {
     var translation = ""
     var speaker = "A"
     var words: [DubWord] = []
+    var alternative: String?
+    var uncertain: Bool?
 
     var script: String { translation.isEmpty ? source : translation }
     var valid: Bool {
@@ -45,6 +47,7 @@ struct DubProject: Identifiable, Codable, Sendable, Equatable {
     var cues: [DubCue] = []
     var peaks: [Float] = []
     var revision = 1
+    var recognition: String?
     var denoise: Bool?
     var groupSpeakers: Bool?
 
@@ -65,6 +68,7 @@ struct DubProject: Identifiable, Codable, Sendable, Equatable {
         if let i = cues.firstIndex(where: { $0.id == line.id }) {
             let old = cues[i]
             if old.source != line.source || old.start != line.start || old.end != line.end { line.words = [] }
+            if old.source != line.source { line.alternative = nil; line.uncertain = nil }
             if old.source != line.source && old.translation == line.translation { line.translation = "" }
             cues[i] = line
         } else { cues.append(line) }

@@ -1,5 +1,9 @@
 enum MusicCopy {
     static let ar:[String:String] = [
+        "Dubbing":"الدبلجة","Speech language":"لغة الكلام","Target language":"لغة الترجمة","Format":"الصيغة",
+        "Recognition":"المحرّك","Transcript":"التفريغ","transcript":"النص الموقّت","AI models":"نماذج الذكاء الاصطناعي",
+        "Transcribe speech":"تفريغ الكلام","Translate subtitles":"ترجمة الجمل","Render dialogue":"إنشاء الدبلجة",
+        "Export subtitles":"تصدير الترجمة","Speech to narration":"تفريغ وإعادة نطق","Translate and dub":"الترجمة والدبلجة",
         "Render cache":"ذاكرة النتائج","Clear rendered files":"مسح النتائج المخزنة",
         "Audio merge":"دمج الإشارات","Operation":"العملية","Silence":"صمت",
         "Left channel":"القناة اليسرى","Right channel":"القناة اليمنى","Join channels":"تجميع القنوات",

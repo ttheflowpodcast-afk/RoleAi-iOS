@@ -13,11 +13,15 @@ enum StudioTemplate:String,CaseIterable,Identifiable {
     case mastering = "Audio mastering"
     case arrangement = "Reference arrangement"
     case mixing = "Vocal and instrumental mix"
+    case narrator = "Speech to narration"
+    case dubbing = "Translate and dub"
     case conversion = "Voice conversion"
     var id:Self { self }
-    var needsACE:Bool { ![.mastering,.mixing,.conversion].contains(self) }
+    var needsACE:Bool { ![.mastering,.mixing,.conversion,.narrator,.dubbing].contains(self) }
     var summary:String {
         switch self {
+        case .narrator:"Audio → Transcribe → Speech"
+        case .dubbing:"Audio → Transcribe → Translate → Speech"
         case .mastering:"Compressor → Normalize → Limiter"
         case .mixing:"Audio A + B → Mixer → Limiter"
         case .conversion:"Voice profile + recording → X-VC / Classic"
@@ -40,6 +44,8 @@ enum StudioTemplate:String,CaseIterable,Identifiable {
         }
         let result:UUID
         switch self {
+        case .narrator: result = add(.dub,[add(.transcribe,[add(.audio)])])
+        case .dubbing: result = add(.dub,[add(.translate,[add(.transcribe,[add(.audio)])])])
         case .mastering: result = add(.limiter,[add(.normalize,[add(.compressor,[add(.audio)])])])
         case .mixing: result = add(.limiter,[add(.mix,[add(.audio),add(.audio)])])
         case .conversion: result = add(.conversion,[add(.audio),add(.voice)])

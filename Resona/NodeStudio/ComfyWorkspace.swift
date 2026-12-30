@@ -17,6 +17,7 @@ private struct WorkflowJSON:FileDocument {
 struct ComfyWorkspace:View {
     @Bindable var p:MusicProject
     @State private var importing = false
+    @State private var models = false
     @State private var exporting = false
     @State private var output:WorkflowJSON?
     @State private var document:ComfyDocument?
@@ -30,6 +31,28 @@ struct ComfyWorkspace:View {
 
     var body:some View {
         List {
+            Section {
+                Button(p.t("Translate and dub"), systemImage:"translate") { open(StudioTemplate.dubbing.graph()) }
+                Button(p.t("Speech to narration"), systemImage:"waveform") { open(StudioTemplate.narrator.graph()) }
+                Button(p.t("Export subtitles"), systemImage:"captions.bubble") {
+                    var graph = StudioTemplate.dubbing.graph()
+                    graph.name = "Export subtitles"
+                    graph.nodes.removeAll { $0.kind == .preview }
+                    graph.links.removeAll { edge in !graph.nodes.contains { $0.id == edge.to } }
+                    if let i = graph.nodes.firstIndex(where: { $0.kind == .dub }) {
+                        graph.nodes[i].kind = .captions
+                        graph.nodes[i].values = StepKind.captions.defaults
+                    }
+                    graph.layout()
+                    open(graph)
+                }
+                Button(p.t("AI models"), systemImage:"cpu") { models = true }
+                    .sheet(isPresented:$models) { DubModelsView(language:p.language,source:"en-US",target:"ar-SA") }
+            } header: { Text("ComfyUI AI · Resona") }
+            footer: {
+                Text(ar ? "تعمل عقد التفريغ والترجمة والدبلجة محليًا داخل Resona. افتح عقدة الإخراج بعد التشغيل لمراجعة النص أو مشاركته." :
+                    "Resona speech nodes run locally. Open the output node after execution to review or share subtitles. These custom nodes require Resona.")
+            }
             Section {
                 Button { p.advanced = true;p.panel = nil } label: {
                     HStack(spacing:14) {

@@ -1,0 +1,138 @@
+import SwiftUI
+import Translation
+
+struct DubLocalePicker: View {
+    let name: String
+    let language: Language
+    @Binding var selection: String
+    var body: some View {
+        Picker(name, selection: $selection) {
+            ForEach(DubRecognition.locales, id: \.self) { code in
+                Text(Locale(identifier: language.rawValue).localizedString(forIdentifier: code) ?? code).tag(code)
+            }
+        }
+    }
+}
+
+struct DubModelsView: View {
+    let language: Language
+    @State var source: String
+    @State var target: String
+    @ObservedObject private var downloads = DubDownloads.shared
+    @State private var removing: DubPack?
+    @State private var request: TranslationSession.Configuration?
+    @State private var availability: LanguageAvailability.Status?
+    @State private var failure: String?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    init(language: Language, source: String, target: String) {
+        self.language = language
+        _source = State(initialValue: source)
+        _target = State(initialValue: target)
+    }
+
+    private var ar: Bool { language.arabic }
+    private var pair: String { source + ">" + target }
+    private func size(_ bytes: Int) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    }
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(DubPack.allCases) { pack in
+                        row(pack, downloads.status[pack] ?? .init())
+                    }
+                } header: { Text(language.dub("Transcribe")) }
+                footer: {
+                    Text(ar ? "يستخدم الوضع التلقائي Whisper بعد تنزيله، وإلا يستخدم Apple. للمراجعة بنموذج ثانٍ، نزّل الحزمتين واخترهما معًا في لغات المشروع." :
+                        "Auto uses Whisper when installed, otherwise Apple. For second-pass review, download both packs and select the combined option in project languages.")
+                }
+                Section {
+                    DubLocalePicker(name: language.dub("From"), language: language, selection: $source)
+                    DubLocalePicker(name: language.dub("To"), language: language, selection: $target)
+                    if request != nil || availability == nil {
+                        ProgressView(ar ? "جارٍ تجهيز اللغات" : "Preparing languages")
+                    } else if availability == .installed {
+                        Label(ar ? "متاحة دون اتصال" : "Available offline", systemImage: "checkmark.circle.fill").foregroundStyle(.tint)
+                    } else if availability == .supported {
+                        Button(ar ? "تنزيل لغات الترجمة" : "Download translation languages", systemImage: "arrow.down.circle") {
+                            failure = nil
+                            request = .init(source: Locale.Language(identifier: source), target: Locale.Language(identifier: target))
+                        }
+                    } else {
+                        Text(ar ? "لا يدعم النظام الترجمة بين هاتين اللغتين." : "This language pair is unavailable on this device.")
+                            .foregroundStyle(.secondary)
+                    }
+                    if let failure { Text(failure).font(.footnote).foregroundStyle(.red) }
+                } header: { Text("Apple · " + language.dub("Offline translation")) }
+                footer: {
+                    Text(ar ? "يدير iOS حزم الترجمة. لا يغيّر التنزيل لغات مشروعك. تُعالَج الوسائط محليًا." :
+                        "iOS manages translation packs. Downloading does not change the project languages. Media stays on this device.")
+                }.disabled(request != nil)
+            }
+            .scrollContentBackground(scheme == .dark ? .hidden : .visible)
+            .background(scheme == .dark ? Color.black : Color(uiColor: .systemGroupedBackground))
+            .navigationTitle(ar ? "نماذج الذكاء الاصطناعي" : "AI models")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button(language.dub("Done")) { dismiss() } }
+            }
+            .task(id: pair) {
+                downloads.restore()
+                availability = nil
+                failure = nil
+                let status = await LanguageAvailability().status(from: Locale.Language(identifier: source), to: Locale.Language(identifier: target))
+                if !Task.isCancelled { availability = status }
+            }
+            .translationTask(request) { session in
+                guard request != nil else { return }
+                defer { request = nil }
+                do {
+                    try await session.prepareTranslation()
+                    availability = .installed
+                } catch { if !Task.isCancelled { failure = error.localizedDescription } }
+            }
+            .confirmationDialog(ar ? "حذف ملفات النموذج؟" : "Remove model files?", isPresented: Binding(
+                get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { pack in
+                Button(language.dub("Delete"), role: .destructive) { downloads.remove(pack) }
+            }
+        }.tint(.teal)
+    }
+
+    private func row(_ pack: DubPack, _ state: DubDownloads.Status) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Image(systemName: pack == .whisper ? "waveform" : "text.magnifyingglass")
+                    .font(.title2).foregroundStyle(.tint).frame(width: 32).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(pack.title).font(.headline)
+                    Text("Core ML · CPU + ANE · " + size(pack.bytes)).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 2)
+                if state.ready { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).accessibilityLabel(ar ? "مثبّت" : "Installed") }
+            }
+            if state.received > 0 && !state.ready || state.running {
+                ProgressView(value: Double(state.received), total: Double(pack.bytes))
+                Text(size(state.received) + " / " + size(pack.bytes) + (state.checking ? " · SHA-256" : ""))
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            if let problem = state.problem { Text(problem).font(.footnote).foregroundStyle(.red) }
+            HStack {
+                if state.stopping { ProgressView() }
+                else if state.running {
+                    Button(ar ? "إيقاف مؤقت" : "Pause", systemImage: "pause") { downloads.pause(pack) }
+                } else if !state.ready {
+                    Button(state.received > 0 || state.problem != nil ? (ar ? "استئناف" : "Resume") : (ar ? "تنزيل" : "Download"),
+                           systemImage: "arrow.down.circle") { downloads.start(pack) }
+                }
+                Spacer()
+                if !state.running && !state.stopping && FileManager.default.fileExists(atPath: pack.root.path) {
+                    Button(role: .destructive) { removing = pack } label: {
+                        Image(systemName: "trash").frame(width: 44, height: 44)
+                    }.accessibilityLabel(language.dub("Delete")).disabled(downloads.recognizing)
+                }
+            }.frame(minHeight: 44).buttonStyle(.borderless)
+        }.padding(.vertical, 6)
+    }
+}

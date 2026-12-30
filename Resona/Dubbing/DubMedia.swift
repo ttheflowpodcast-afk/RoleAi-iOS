@@ -158,7 +158,7 @@ enum DubPCM {
 }
 
 // Keep PTS gaps and priming offsets. The waveform stores one RMS value per 50 ms.
-private final class DubPCMWriter {
+final class DubPCMWriter {
     private let file: AVAudioFile
     private let buffer: AVAudioPCMBuffer
     private var frames = 0
