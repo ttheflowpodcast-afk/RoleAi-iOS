@@ -73,7 +73,7 @@ struct Welcome: View {
 
     var body: some View {
         ZStack(alignment:.top) {
-            TimelineView(.animation(minimumInterval:1/60.0,paused:reduced || phase != .active)) { tick in
+            TimelineView(.animation(minimumInterval:nil,paused:reduced || phase != .active)) { tick in
                 let t = reduced ? 5 : max(0, tick.date.timeIntervalSince(start ?? tick.date))
                 stage(Optics(time:t))
             }
@@ -99,7 +99,7 @@ struct Welcome: View {
                         .foregroundStyle(Color(uiColor:.systemBackground))
                 }.buttonStyle(CapturePress()).padding(.top,10).disabled(account.working)
             }
-            .padding(.horizontal,30).padding(.bottom,12)
+            .frame(maxWidth:540).padding(.horizontal,30).padding(.bottom,12)
         }
         .background(Color(uiColor:.systemBackground).ignoresSafeArea())
         .environment(\.layoutDirection,language.arabic ? .rightToLeft : .leftToRight)
@@ -162,14 +162,14 @@ struct Welcome: View {
     @ScaledMetric(relativeTo:.title) private var pointSize: CGFloat = 29
     private func message(_ scene: Optics) -> some View {
         VStack(spacing:0) {
-            Text(language.text("Discover"))
-            Text(language.text("your voice"))
+            Text(language.text("Your voice."))
+            Text(language.text("Your videos."))
             ZStack {
                 let part = scene.split
-                Text(language.text("in every detail."))
+                Text(language.text("Dub in your language."))
                     .opacity(max(0,1-2*part)).blur(radius:part*6).offset(y:-14*part)
                     .accessibilityHidden(part > 0.5)
-                Text(language.text("in a new light."))
+                Text(language.text("On your device."))
                     .opacity(max(0,2*part-1)).blur(radius:(1-part)*6).offset(y:14*(1-part))
                     .accessibilityHidden(part <= 0.5)
             }

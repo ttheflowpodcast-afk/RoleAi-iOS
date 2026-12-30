@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <math.h>
 #include <string.h>
+#include "VideoTranscode.h"
 
 typedef struct {
     AVCodecContext *decoder;
@@ -85,6 +86,7 @@ int resona_remux(const char *input, const char *output, DubCallback callback, vo
     AVPacket *packet = av_packet_alloc();
     AVIOContext *file = NULL;
     SpeechStream speech = {0};
+    VideoTranscode convert = {0};
     AVDictionary *opts = NULL;
     int result = 4, err, seen = 0;
     if (!input || !output || !packet || !in) goto end;
@@ -109,14 +111,17 @@ int resona_remux(const char *input, const char *output, DubCallback callback, vo
     int a = av_find_best_stream(in, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
     if (v < 0) { result = 2; goto end; }
     enum AVCodecID id = in->streams[v]->codecpar->codec_id;
-    if (id != AV_CODEC_ID_H264 && id != AV_CODEC_ID_HEVC && id != AV_CODEC_ID_PRORES &&
-        id != AV_CODEC_ID_AV1 && id != AV_CODEC_ID_VP9 && id != AV_CODEC_ID_MPEG4) { result = 2; goto end; }
-    if (avformat_alloc_output_context2(&out, NULL, "mov", output) < 0) goto end;
+    int copy = id == AV_CODEC_ID_H264 || id == AV_CODEC_ID_HEVC || id == AV_CODEC_ID_AV1 ||
+               id == AV_CODEC_ID_PRORES || id == AV_CODEC_ID_MPEG4;
+    if (avformat_alloc_output_context2(&out, NULL, id == AV_CODEC_ID_AV1 ? "mp4" : "mov", output) < 0) goto end;
     AVStream *video = avformat_new_stream(out, NULL), *audio = NULL;
-    if (!video || avcodec_parameters_copy(video->codecpar, in->streams[v]->codecpar) < 0) goto end;
-    video->time_base = in->streams[v]->time_base;
-    video->avg_frame_rate = in->streams[v]->avg_frame_rate;
-    video->codecpar->codec_tag = id == AV_CODEC_ID_HEVC ? MKTAG('h','v','c','1') : 0;
+    if (!video) goto end;
+    if (copy) {
+        if (avcodec_parameters_copy(video->codecpar, in->streams[v]->codecpar) < 0) goto end;
+        video->time_base = in->streams[v]->time_base;
+        video->avg_frame_rate = in->streams[v]->avg_frame_rate;
+        video->codecpar->codec_tag = id == AV_CODEC_ID_HEVC ? MKTAG('h','v','c','1') : 0;
+    } else if (!setup_video(&convert, in, in->streams[v], video)) { result = 2; goto end; }
     if (a >= 0) {
         AVStream *src = in->streams[a];
         audio = avformat_new_stream(out, NULL);
@@ -139,7 +144,10 @@ int resona_remux(const char *input, const char *output, DubCallback callback, vo
                 progress = (packet->pts * av_q2d(src->time_base) * AV_TIME_BASE - start) / in->duration;
             }
             if (callback && callback(progress, ctx)) { result = 1; goto end; }
-            if (i == a && speech.decoder) {
+            if (i == v && !copy) {
+                seen = 1;
+                if (!transcode_video(&convert, out, src, video, packet)) { result = 2; goto end; }
+            } else if (i == a && speech.decoder) {
                 if (!pcm(&speech, out, src, audio, packet)) { result = 3; goto end; }
             } else {
                 if (i == v) seen = 1;
@@ -152,11 +160,13 @@ int resona_remux(const char *input, const char *output, DubCallback callback, vo
         av_packet_unref(packet);
     }
     if (err != AVERROR_EOF || !seen) goto end;
+    if (!copy && (!transcode_video(&convert, out, in->streams[v], video, NULL) || !convert.frames)) { result = 2; goto end; }
     if (speech.decoder && !pcm(&speech, out, in->streams[a], audio, NULL)) { result = 3; goto end; }
     if (av_write_trailer(out) == 0 && out->pb->error == 0) result = 0;
 end:
     if (out) { if (out->pb && avio_closep(&out->pb) < 0) result = 4; avformat_free_context(out); }
     av_dict_free(&opts);
+    dispose_video(&convert);
     av_channel_layout_uninit(&speech.layout);
     swr_free(&speech.swr);
     av_frame_free(&speech.frame);

@@ -45,6 +45,7 @@ struct DubStudio: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Namespace private var projectTransition
     @State private var model = DubSession()
     @State private var importing = false
     @State private var settings = false
@@ -69,6 +70,7 @@ struct DubStudio: View {
             }
             .disabled(model.busy)
             .background(surface.ignoresSafeArea())
+            .foregroundStyle(scheme == .dark ? Color(white: 237/255.0) : Color.primary, Color.secondary)
             .navigationTitle(model.editing ? project.title : t("Dubbing Studio"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -146,7 +148,7 @@ struct DubStudio: View {
                         .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     Button { pick() } label: {
                         Label(t("Import video or subtitles"), systemImage: "square.and.arrow.down")
-                            .frame(maxWidth: .infinity, minHeight: 36)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     }.buttonStyle(.glassProminent)
                     Button(t("New subtitles")) { model.create(title: t("New subtitles")) }.frame(minHeight: 44)
                 }.padding(.vertical, 18).frame(maxWidth: .infinity)
@@ -160,7 +162,10 @@ struct DubStudio: View {
                                     Text(entry.title).lineLimit(2).foregroundStyle(.primary)
                                     Text(entry.modified, style: .relative).font(.caption).foregroundStyle(.secondary)
                                 }
-                            } icon: { Image(systemName: "film.stack") }
+                            } icon: {
+                                Image(systemName: "film.stack")
+                                    .matchedGeometryEffect(id: entry.id, in: projectTransition)
+                            }
                         }
                         .swipeActions { Button(t("Delete"), role: .destructive) { deleting = entry } }
                         .listRowBackground(panel)
@@ -180,16 +185,38 @@ struct DubStudio: View {
         importing = true
     }
 
+    @ViewBuilder private func monitor(height: CGFloat) -> some View {
+        VideoPlayer(player: model.player)
+            .frame(height: height)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        DubTimeline(player: model.player, project: project, language: language, elapsed: $elapsed)
+    }
+
     private var workspace: some View {
+        GeometryReader { geo in
+            let wide = geo.size.width >= 700 && project.movie != nil
+            HStack(alignment: .top, spacing: 0) {
+                if wide {
+                    ScrollView {
+                        VStack(spacing: 14) {
+                            monitor(height: max(150, min(geo.size.width * 0.33, geo.size.height - 155)))
+                        }.padding(.leading, 18)
+                    }.frame(width: geo.size.width * 0.51)
+                }
+                scriptList(inline: !wide)
+            }
+        }
+    }
+
+    private func scriptList(inline: Bool) -> some View {
         List {
             Section {
-                if project.movie != nil {
-                    VideoPlayer(player: model.player)
-                        .frame(height: 208).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    DubTimeline(player: model.player, project: project, language: language, elapsed: $elapsed)
-                }
+                if inline && project.movie != nil { monitor(height: 208) }
                 Button { settings = true } label: {
                     HStack {
+                        Image(systemName: "film.stack")
+                            .matchedGeometryEffect(id: project.id, in: projectTransition)
+                            .accessibilityHidden(true)
                         Text(project.source).font(.body.monospacedDigit())
                         Image(systemName: "arrow.forward").foregroundStyle(.secondary)
                         Text(project.target).font(.body.monospacedDigit())
@@ -273,7 +300,7 @@ struct DubStudio: View {
                 .glassEffect().accessibilityLabel(t("Import"))
             if project.cues.isEmpty && !project.peaks.isEmpty {
                 Button { model.transcribe() } label: {
-                    Label(t("Transcribe"), systemImage: "waveform").frame(maxWidth: .infinity, minHeight: 36)
+                    Label(t("Transcribe"), systemImage: "waveform").frame(maxWidth: .infinity, minHeight: 44)
                 }.buttonStyle(.glassProminent)
             } else {
                 Menu {
@@ -282,7 +309,7 @@ struct DubStudio: View {
                         Button(t("Context · Apple Intelligence"), systemImage: "apple.intelligence") { model.interpret() }
                     }
                 } label: {
-                    Label(t("Translate"), systemImage: "translate").frame(maxWidth: .infinity, minHeight: 36)
+                    Label(t("Translate"), systemImage: "translate").frame(maxWidth: .infinity, minHeight: 44)
                 }.buttonStyle(.glassProminent)
                 .disabled(!project.needsTranslation || project.source == project.target)
             }
@@ -336,6 +363,6 @@ struct DubStudio: View {
             }
             Button { model.cancel() } label: { Image(systemName: "stop.fill").frame(width: 44, height: 44) }
                 .accessibilityLabel(t("Cancel"))
-        }.padding(16).glassEffect(.regular, in: .rect(cornerRadius: 26))
+        }.padding(16).glassEffect(.regular, in: .rect(cornerRadius: 26)).frame(maxWidth: 580)
     }
 }

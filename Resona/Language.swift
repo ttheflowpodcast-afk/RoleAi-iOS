@@ -77,6 +77,10 @@ Save|حفظ|Enregistrer|保存|Guardar|Salvar|Speichern|保存
 Delete|حذف|Supprimer|删除|Eliminar|Excluir|Löschen|削除
 Rename|إعادة التسمية|Renommer|重命名|Renombrar|Renomear|Umbenennen|名前を変更
 Home|الرئيسية|Accueil|主页|Inicio|Início|Start|ホーム
+Your voice.|صوتك.|Votre voix.|你的声音。|Tu voz.|Sua voz.|Deine Stimme.|あなたの声。
+Your videos.|فيديوهاتك.|Vos vidéos.|你的视频。|Tus vídeos.|Seus vídeos.|Deine Videos.|あなたの動画。
+Dub in your language.|دبلجها بلغتك.|Doublez dans votre langue.|用你的语言配音。|Dobla en tu idioma.|Duble no seu idioma.|In deiner Sprache vertont.|自分の言葉で吹き替え。
+On your device.|على جهازك.|Sur votre appareil.|在你的设备上。|En tu dispositivo.|No seu dispositivo.|Auf deinem Gerät.|すべてデバイス上で。
 Discover|اكتشف|Découvrez|发现|Descubre|Descubra|Entdecke|見つけよう
 your voice|صوتك|votre voix|你的声音|tu voz|sua voz|deine Stimme|あなたの声を
 in every detail.|بكل تفاصيله.|dans chaque détail.|聆听每个细节|en cada detalle.|em cada detalhe.|in jedem Detail.|細部まで鮮明に
