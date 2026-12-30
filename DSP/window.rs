@@ -1,4 +1,5 @@
 //! Streaming reference scoring for 16 kHz mono audio.
+mod dub;
 fn costs(input: &[f32], result: &mut [f32]) {
     for (chunk, out) in input.chunks_exact(320).zip(result) {
         let mut bad = 0u32;

@@ -1,8 +1,9 @@
-## Resona · Build 112
+## Resona · Build 113
 
-- Apply the ACE-Step SFT adaptive projected guidance algorithm to streamed and compiled sampling. Keep the full model, seed, step count and project settings.
-- Blend aligned stereo VAE windows over 80 ms. Leave quiet renders alone and reduce excessive peaks equally on both channels before WAV conversion.
-- Recompute affected audio on the next run without deleting older renders or reinstalling the model.
-- Taper the background material behind the top and bottom bars. Restore native list edges and remove the extra masks from editors and the node canvas.
+- Open Tools → Dubbing Studio to import a local movie or edit a standalone SRT, WebVTT or ASS subtitle project. Save timing, text, translations and speaker choices locally.
+- On supported devices, transcribe with Apple Speech, translate missing lines using Translation or opt into an available on-device Apple Intelligence model. Languages and voice downloads depend on iOS.
+- Assign speakers manually, audition individual lines and optionally convert authorized voices with an installed X-VC model. Rust fits dialogue to time without conventional pitch shifting. Long lines may require an edit.
+- Export a movie with dialogue alone, smooth ducking, alternate audio tracks or burned subtitles. Compatible video is copied for audio-only edits. Additional container support depends on the codecs and device.
+- First device beta. Check recognition, translated wording, voice, mix and sync before sharing. No automatic speaker identification or neural stem isolation. No music or voice model reinstall is required.
 
-Use SideStore to sign the unsigned IPA. Existing verified models need no download. Re-run the project to hear the new render. Device listening and visual checks remain necessary.
+Use SideStore to sign the unsigned IPA. See DUBBING.md for build requirements and limits.

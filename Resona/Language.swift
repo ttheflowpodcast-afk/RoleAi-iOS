@@ -18,6 +18,7 @@ enum Language: String, CaseIterable {
         let table = """
 Customize Resona|تخصيص Resona|Personnaliser Resona|自定 Resona|Personalizar Resona|Personalizar Resona|Resona anpassen|Resonaをカスタマイズ
 ComfyUI Studio|استوديو ComfyUI|Studio ComfyUI|ComfyUI 工作室|Estudio ComfyUI|Estúdio ComfyUI|ComfyUI-Studio|ComfyUIスタジオ
+Dubbing Studio|استوديو الدبلجة|Studio de doublage|配音工作室|Estudio de doblaje|Estúdio de dublagem|Synchronstudio|吹替スタジオ
 Music Studio|استوديو الموسيقى|Studio musical|音乐工作室|Estudio musical|Estúdio musical|Musikstudio|音楽スタジオ
 Audio|الصوت|Audio|音频|Audio|Áudio|Audio|オーディオ
 Export and sharing|التصدير والمشاركة|Export et partage|导出与共享|Exportar y compartir|Exportar e compartilhar|Export und Teilen|書き出しと共有

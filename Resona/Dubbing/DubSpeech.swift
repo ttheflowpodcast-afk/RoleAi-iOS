@@ -1,0 +1,95 @@
+@preconcurrency import AVFoundation
+import Speech
+
+protocol DubRecognizer: Sendable {
+    func transcribe(_ project: DubProject, update: @escaping @Sendable (String, Double) -> Void) async throws -> [DubCue]
+}
+
+struct DubSpeech: DubRecognizer {
+    #if compiler(>=6.2)
+    @concurrent
+    #endif
+    func transcribe(_ project: DubProject, update: @escaping @Sendable (String, Double) -> Void) async throws -> [DubCue] {
+        let locale = Locale(identifier: project.source)
+        if SpeechTranscriber.isAvailable, let language = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
+            let module = SpeechTranscriber(locale: language, transcriptionOptions: [],
+                reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
+            return try await listen(module, project, update, text: { $0.text })
+        }
+        if let language = await DictationTranscriber.supportedLocale(equivalentTo: locale) {
+            let module = DictationTranscriber(locale: language, contentHints: [],
+                transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
+            return try await listen(module, project, update, text: { $0.text })
+        }
+        throw Issue("Speech language unavailable on this device · لغة التفريغ غير متاحة على هذا الجهاز")
+    }
+
+    // Reuse the validated local Silero weights when installed. Bound working PCM to 32 s.
+    private func speechActivity(_ url: URL) throws -> [Float] {
+        guard FileManager.default.fileExists(atPath: Inference.root.appendingPathComponent("SpeechGate.mlmodelc").path),
+              let detector = try? SpeechDetector(root: Inference.root) else { return [] }
+        let file = try AVAudioFile(forReading: url)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 512000) else { return [] }
+        var scores = [Float]()
+        while file.framePosition < file.length {
+            try DubLimits.check()
+            try file.read(into: buffer)
+            guard buffer.frameLength > 0, let samples = buffer.floatChannelData?[0] else { break }
+            let chunk = Array(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength)))
+            let result = try detector.analyze(chunk) { _ in }
+            scores += result.isEmpty ? Array(repeating: 0, count: (chunk.count + 511) / 512) : result
+        }
+        return scores
+    }
+
+    private func listen<M: SpeechModule>(_ module: M, _ project: DubProject,
+        _ update: @escaping @Sendable (String, Double) -> Void,
+        text: (M.Result) -> AttributedString) async throws -> [DubCue] {
+        let modules: [any SpeechModule] = [module]
+        let gate = try speechActivity(project.analysis)
+        if let request = try await AssetInventory.assetInstallationRequest(supporting: modules) {
+            try await request.downloadAndInstall()
+        }
+        try DubLimits.check()
+        let analyzer = SpeechAnalyzer(modules: modules)
+        return try await withTaskCancellationHandler {
+            do {
+                try await analyzer.start(inputAudioFile: AVAudioFile(forReading: project.analysis), finishAfterFile: true)
+                var cues: [DubCue] = []
+                for try await item in module.results {
+                    try DubLimits.check()
+                    let range = item.range
+                    guard range.isValid, range.start.seconds.isFinite, range.end.seconds.isFinite else { continue }
+                    let value = text(item)
+                    let phrase = String(value.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+                    let a = max(0, Int(range.start.seconds * 1000))
+                    let b = min(project.duration, Int(range.end.seconds * 1000))
+                    guard !phrase.isEmpty, project.hasSignal(from: a, to: b) else { continue }
+                    if !gate.isEmpty, a / 32 < gate.count {
+                        let span = gate[(a / 32)..<min(gate.count, (b + 31) / 32)]
+                        if span.allSatisfy({ $0 > 0.024 }) { continue }
+                    }
+                    update(phrase, min(1, Double(b) / Double(project.duration)))
+                    guard item.isFinal else { continue }
+                    var words = [DubWord]()
+                    for run in value.runs {
+                        guard let time = run.audioTimeRange, time.start.seconds.isFinite, time.end.seconds.isFinite else { continue }
+                        let part = String(value[run.range].characters)
+                        let first = max(a, Int(time.start.seconds * 1000))
+                        let last = min(b, Int(time.end.seconds * 1000))
+                        if last > first { words.append(DubWord(text: part, start: first, end: last)) }
+                    }
+                    cues.append(DubCue(start: a, end: b, source: phrase, words: words))
+                }
+                try Task.checkCancellation()
+                guard !cues.isEmpty else { throw Issue("No speech detected · لم يتم رصد كلام") }
+                return cues
+            } catch {
+                await analyzer.cancelAndFinishNow()
+                throw error
+            }
+        } onCancel: {
+            Task { await analyzer.cancelAndFinishNow() }
+        }
+    }
+}

@@ -1,0 +1,320 @@
+import SwiftUI
+import AVKit
+import Translation
+import UniformTypeIdentifiers
+
+extension Language {
+    func dub(_ text: String) -> String {
+        arabic ? Self.dubArabic[text] ?? self.text(text) : self.text(text)
+    }
+    private static let dubArabic = [
+        "Open":"فتح", "Save":"حفظ", "Delete":"حذف", "Import":"استيراد", "Export":"تصدير", "Translate":"ترجمة",
+        "Transcribe":"تفريغ الكلام", "Dub":"دبلجة", "Projects":"المشاريع", "Close":"إغلاق", "Cancel":"إلغاء",
+        "Add line":"إضافة جملة", "Edit":"تعديل", "Share":"مشاركة", "Speaker":"المتحدث", "Source":"الأصل",
+        "Translation":"الترجمة", "Start":"البداية", "End":"النهاية", "Play":"تشغيل", "Jump to line":"انتقل إلى الجملة",
+        "Languages":"اللغات", "From":"من", "To":"إلى", "Project":"المشروع", "New subtitles":"ترجمة مستقلة",
+        "Import video or subtitles":"استيراد فيديو أو ترجمة", "Import subtitles":"استيراد ترجمة", "Attach video":"إرفاق فيديو",
+        "Replace existing lines?":"استبدال الجمل الحالية؟", "Replace":"استبدال", "Delete project?":"حذف المشروع وملفاته المحلية؟",
+        "Voice":"الصوت", "Default":"تلقائي", "Preview dialogue":"معاينة الدبلجة", "Re-dub line":"إعادة دبلجة الجملة",
+        "Voice only":"الدبلجة فقط", "Lower original during speech":"خفض الصوت الأصلي أثناء الكلام",
+        "Two audio tracks":"مساران صوتيان", "Burn subtitles":"دمج الترجمة بالصورة", "No lines yet":"لا توجد جمل بعد",
+        "Offline translation":"ترجمة محلية", "Context · Apple Intelligence":"ترجمة سياقية · ذكاء Apple",
+        "Translate missing lines":"ترجمة الأسطر المتبقية", "System voice":"صوت النظام", "Original":"النص الأصلي",
+        "Use only authorized voices":"استخدم الأصوات المصرّح بها فقط", "Seconds":"بالثواني", "Timeline":"المخطط الزمني",
+        "Video, voice and subtitles stay on this device. Language packs may need a download.":
+        "تبقى مقاطع الفيديو والأصوات والترجمة على جهازك. قد تحتاج إلى تنزيل حزم اللغة.",
+        "Changing languages clears existing translations and voice choices.":
+        "تغيير اللغات يمسح الترجمات الحالية واختيارات الأصوات.",
+        "This line may need more time.":"قد تحتاج هذه الجملة إلى وقت أطول.", "Review":"مراجعة",
+        "Movements":"الحركة", "Done":"تم", "Error":"خطأ", "OK":"حسنًا", "Project name":"اسم المشروع",
+        "Use translation":"استخدم الترجمة", "Save changes":"حفظ التعديلات", "Change languages?":"تغيير اللغات؟",
+        "Speech language":"لغة الكلام", "Output language":"لغة الدبلجة", "New project":"مشروع جديد",
+        "Replace the current project’s lines with this transcript?":"استبدال الجمل الحالية بالتفريغ الجديد؟",
+        "Adjust voices":"تخصيص الأصوات", "Selection":"التحديد", "Video":"فيديو", "Subtitles":"الترجمة النصية",
+        "Audio and video":"الصوت والفيديو", "Select voices in the line editor.":"اختر صوت كل متحدث من محرّر الجملة.",
+        "Translate and dub":"ترجم الفيديو ودبلجه"
+    ]
+}
+
+struct DubStudio: View {
+    let audio: AudioStudio
+    let language: Language
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var model = DubSession()
+    @State private var importing = false
+    @State private var settings = false
+    @State private var edit: DubCue?
+    @State private var deleting: DubStore.Entry?
+    @State private var replace = false
+    @State private var picked: URL?
+    @State private var elapsed = 0
+    @State private var pickerTypes: [UTType] = [.data]
+    private var project: DubProject { model.project }
+    private var surface: Color { scheme == .dark ? .black : Color(uiColor: .systemBackground) }
+    private var panel: Color { scheme == .dark ? Color(white: 18/255.0) : Color(uiColor: .secondarySystemBackground) }
+    private func t(_ key: String) -> String { language.dub(key) }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if model.editing { workspace }
+                else { library }
+            }
+            .disabled(model.busy)
+            .background(surface.ignoresSafeArea())
+            .navigationTitle(model.editing ? project.title : t("Dubbing Studio"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        if model.editing { model.close(); elapsed = 0 } else { dismiss() }
+                    } label: {
+                        Label(t(model.editing ? "Projects" : "Close"), systemImage: model.editing ? "chevron.backward" : "xmark")
+                    }.disabled(model.busy)
+                }
+                if model.editing {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { settings = true } label: { Label(t("Languages"), systemImage: "translate") }
+                            .disabled(model.busy)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) { exportMenu.disabled(model.busy || project.cues.isEmpty) }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if model.busy { progress.padding(.horizontal, 14).padding(.bottom, 6) }
+                else if model.editing { controls.padding(.horizontal, 14).padding(.bottom, 6) }
+            }
+            .animation(reduced ? nil : .snappy(duration: 0.26), value: model.editing)
+            .translationTask(model.translation) { session in await model.translate(session) }
+            .fileImporter(isPresented: $importing, allowedContentTypes: pickerTypes) { result in
+                switch result {
+                case .success(let url):
+                    if model.editing && !project.cues.isEmpty && ["ass","srt","vtt"].contains(url.pathExtension.lowercased()) {
+                        picked = url
+                        replace = true
+                    } else { model.importing(url) }
+                case .failure(let error): model.issue = error.localizedDescription
+                }
+            }
+            .sheet(item: $edit) { cue in
+                DubLineEditor(project: project, cue: cue, profiles: audio.profiles.keys.sorted(), language: language) {
+                    model.commit($0)
+                }
+            }
+            .sheet(isPresented: $settings) {
+                DubLanguages(project: project, language: language) { model.commit($0) }
+            }
+            .alert(t("Error"), isPresented: Binding(get: { model.issue != nil }, set: { if !$0 { model.issue = nil } })) {
+                Button(t("OK")) { model.issue = nil }
+            } message: { Text(model.issue ?? "") }
+            .confirmationDialog(t("Replace existing lines?"), isPresented: $replace, titleVisibility: .visible) {
+                Button(t("Replace"), role: .destructive) {
+                    if let picked { model.importing(picked) } else { model.transcribe() }
+                    picked = nil
+                }
+                Button(t("Cancel"), role: .cancel) { picked = nil }
+            }
+            .confirmationDialog(t("Delete project?"), isPresented: Binding(get: { deleting != nil },
+                set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { item in
+                Button(t("Delete"), role: .destructive) { model.remove(item.id) }
+            }
+        }
+        .task { await model.loadList() }
+        .onDisappear { model.cancel(); model.stopPlayback() }
+    }
+
+    private var library: some View {
+        List {
+            Section {
+                VStack(spacing: 16) {
+                    Image(systemName: "captions.bubble").font(.system(size: 46, weight: .light))
+                        .foregroundStyle(.tint).accessibilityHidden(true)
+                    Text(t("Translate and dub")).font(.title2.weight(.semibold))
+                    Text(t("Video, voice and subtitles stay on this device. Language packs may need a download."))
+                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Button { pick() } label: {
+                        Label(t("Import video or subtitles"), systemImage: "square.and.arrow.down")
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                    }.buttonStyle(.glassProminent)
+                    Button(t("New subtitles")) { model.create(title: t("New subtitles")) }.frame(minHeight: 44)
+                }.padding(.vertical, 18).frame(maxWidth: .infinity)
+            }.listRowBackground(Color.clear)
+            if !model.entries.isEmpty {
+                Section(t("Projects")) {
+                    ForEach(model.entries) { entry in
+                        Button { model.open(entry.id) } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(entry.title).lineLimit(2).foregroundStyle(.primary)
+                                    Text(entry.modified, style: .relative).font(.caption).foregroundStyle(.secondary)
+                                }
+                            } icon: { Image(systemName: "film.stack") }
+                        }
+                        .swipeActions { Button(t("Delete"), role: .destructive) { deleting = entry } }
+                        .listRowBackground(panel)
+                    }
+                }
+            }
+        }.scrollContentBackground(.hidden)
+    }
+
+    private func pick(video: Bool = false) {
+        if !model.editing { pickerTypes = [.data] }
+        else {
+            let extensions = video ? ["mkv","avi","wmv","webm","flv","mpeg","ts","vob","m4v"] : ["srt","ass","vtt"]
+            pickerTypes = (video ? [.movie] : []) + extensions.compactMap { UTType(filenameExtension: $0) }
+        }
+        importing = true
+    }
+
+    private var workspace: some View {
+        List {
+            Section {
+                if project.movie != nil {
+                    VideoPlayer(player: model.player)
+                        .frame(height: 208).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    DubTimeline(player: model.player, project: project, language: language, elapsed: $elapsed)
+                }
+                Button { settings = true } label: {
+                    HStack {
+                        Text(project.source).font(.body.monospacedDigit())
+                        Image(systemName: "arrow.forward").foregroundStyle(.secondary)
+                        Text(project.target).font(.body.monospacedDigit())
+                        Spacer()
+                        Text(t("Languages")).font(.subheadline)
+                    }.frame(minHeight: 44)
+                }
+                if let shared = model.shared {
+                    ShareLink(item: shared) { Label(t("Share") + " · " + shared.lastPathComponent, systemImage: "square.and.arrow.up") }
+                }
+            }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+            if project.cues.isEmpty {
+                Section {
+                    Label(t("No lines yet"), systemImage: "text.line.first.and.arrowtriangle.forward")
+                        .foregroundStyle(.secondary).listRowBackground(Color.clear)
+                }
+            } else {
+                Section(t("Subtitles") + " · " + String(project.cues.count)) {
+                    ForEach(project.cues) { cue in row(cue) }
+                }
+            }
+        }.scrollContentBackground(.hidden)
+    }
+
+    private func row(_ cue: DubCue) -> some View {
+        HStack(alignment: .top) {
+            Button {
+                model.stopPlayback()
+                elapsed = cue.start
+                model.player.seek(to: CMTime(value: Int64(cue.start), timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero)
+            } label: {
+                Text(String(DubCue.timestamp(cue.start).prefix(8))).font(.caption.monospacedDigit())
+                    .environment(\.layoutDirection, .leftToRight).frame(minHeight: 44)
+            }.accessibilityLabel(t("Jump to line") + " " + DubCue.timestamp(cue.start))
+            Button { model.stopPlayback(); edit = cue } label: {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(cue.speaker).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(cue.source).foregroundStyle(.primary)
+                    if !cue.translation.isEmpty { Text(cue.translation).foregroundStyle(.tint) }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5).contentShape(Rectangle())
+            }
+            Menu {
+                Button(t("Edit"), systemImage: "pencil") { edit = cue }
+                Button(t("Preview dialogue"), systemImage: "play.fill") {
+                    model.preview(cue, assets: audio.workflowAssets(), refresh: false)
+                }
+                Button(t("Re-dub line"), systemImage: "waveform") {
+                    model.preview(cue, assets: audio.workflowAssets(), refresh: true)
+                }
+                Button(t("Delete"), systemImage: "trash", role: .destructive) { deletingLine(cue) }
+            } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+            .accessibilityLabel(t("Edit"))
+        }.buttonStyle(.borderless).listRowBackground(panel)
+    }
+
+    private func deletingLine(_ cue: DubCue) {
+        var next = project
+        next.cues.removeAll { $0.id == cue.id }
+        model.commit(next)
+    }
+
+    private var controls: some View {
+        HStack(spacing: 12) {
+            Menu {
+                if project.movie == nil { Button(t("Attach video"), systemImage: "film") { pick(video: true) } }
+                Button(t("Import subtitles"), systemImage: "text.bubble") { pick() }
+                if !project.peaks.isEmpty {
+                    Button(t("Transcribe"), systemImage: "waveform") {
+                        picked = nil
+                        if project.cues.isEmpty { model.transcribe() } else { replace = true }
+                    }
+                }
+            } label: { Image(systemName: "square.and.arrow.down").frame(width: 48, height: 48) }
+                .glassEffect().accessibilityLabel(t("Import"))
+            if project.cues.isEmpty && !project.peaks.isEmpty {
+                Button { model.transcribe() } label: {
+                    Label(t("Transcribe"), systemImage: "waveform").frame(maxWidth: .infinity, minHeight: 36)
+                }.buttonStyle(.glassProminent)
+            } else {
+                Menu {
+                    Button(t("Offline translation"), systemImage: "translate") { model.beginTranslation() }
+                    if DubLocalInterpreter.available {
+                        Button(t("Context · Apple Intelligence"), systemImage: "apple.intelligence") { model.interpret() }
+                    }
+                } label: {
+                    Label(t("Translate"), systemImage: "translate").frame(maxWidth: .infinity, minHeight: 36)
+                }.buttonStyle(.glassProminent)
+                .disabled(project.pending.isEmpty || project.source == project.target)
+            }
+            Button {
+                let a = project.movie == nil ? project.length : min(elapsed, max(0, project.duration - 1000))
+                edit = DubCue(start: a, end: min(a + 3000, project.movie == nil ? 86400000 : project.duration), source: "")
+            } label: { Image(systemName: "plus").frame(width: 48, height: 48) }
+                .glassEffect().accessibilityLabel(t("Add line"))
+        }
+    }
+
+    private var exportMenu: some View {
+        Menu {
+            if project.movie != nil {
+                Section(t("Video")) {
+                    Button(t("Voice only")) { model.export(.voice, assets: audio.workflowAssets()) }
+                    if !project.peaks.isEmpty {
+                        Button(t("Lower original during speech")) { model.export(.mix, assets: audio.workflowAssets()) }
+                        Button(t("Two audio tracks")) { model.export(.alternate, assets: audio.workflowAssets()) }
+                    }
+                    Button(t("Burn subtitles")) { model.export(.subtitles, assets: audio.workflowAssets()) }
+                }
+            }
+            Section(t("Subtitles")) {
+                ForEach(DubCaptionFormat.allCases) { format in
+                    Button(format.ext.uppercased()) { model.export(format) }
+                }
+            }
+        } label: { Label(t("Export"), systemImage: "square.and.arrow.up") }
+    }
+
+    private var progress: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(t(model.stage)).font(.headline)
+                    if let value = model.fraction {
+                        Spacer()
+                        Text(value, format: .percent.precision(.fractionLength(0))).font(.caption.monospacedDigit())
+                    }
+                }
+                if !model.provisional.isEmpty {
+                    Text(model.provisional).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                        .contentTransition(.opacity)
+                }
+                if let value = model.fraction { ProgressView(value: value) }
+                else { ProgressView().progressViewStyle(.linear) }
+            }
+            Button { model.cancel() } label: { Image(systemName: "stop.fill").frame(width: 44, height: 44) }
+                .accessibilityLabel(t("Cancel"))
+        }.padding(16).glassEffect(.regular, in: .rect(cornerRadius: 26))
+    }
+}

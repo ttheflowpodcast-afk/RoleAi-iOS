@@ -66,3 +66,7 @@ static inline int resona_unpack_float(const uint8_t *mask, size_t groups,
     return count == 0;
 }
 #endif
+
+#include <stdint.h>
+ptrdiff_t resona_captions(const uint8_t *data, size_t count, uint32_t format, uint8_t *output, size_t capacity);
+int32_t resona_dialogue(const float *input, size_t count, float *output, size_t frames);

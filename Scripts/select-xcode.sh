@@ -20,3 +20,5 @@ PY
 sudo xcode-select --switch "$developer"
 xcodebuild -version
 xcrun --sdk iphoneos --show-sdk-version
+# Resolve the generated local Swift package before Xcode enumerates the schemes.
+if [[ -n "${GITHUB_ACTIONS:-}" ]]; then bash Scripts/ffmpeg.sh; fi
