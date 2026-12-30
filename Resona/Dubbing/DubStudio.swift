@@ -26,7 +26,10 @@ extension Language {
         "Changing languages clears existing translations and voice choices.":
         "تغيير اللغات يمسح الترجمات الحالية واختيارات الأصوات.",
         "This line may need more time.":"قد تحتاج هذه الجملة إلى وقت أطول.", "Review":"مراجعة",
-        "Movements":"الحركة", "Done":"تم", "Error":"خطأ", "OK":"حسنًا", "Project name":"اسم المشروع",
+        "Add background stem":"إضافة مسار خلفية معزول", "Mix with background stem":"المزج مع مسار الخلفية المعزول",
+        "Reduce noise":"تقليل الضوضاء", "Suggest speakers":"اقتراح المتحدثين",
+        "For the next transcript. Review speaker labels before dubbing.":"للتفريغ القادم. راجع أسماء المتحدثين قبل الدبلجة.",
+        "Delete line?":"حذف الجملة؟", "Done":"تم", "Error":"خطأ", "OK":"حسنًا", "Project name":"اسم المشروع",
         "Use translation":"استخدم الترجمة", "Save changes":"حفظ التعديلات", "Change languages?":"تغيير اللغات؟",
         "Speech language":"لغة الكلام", "Output language":"لغة الدبلجة", "New project":"مشروع جديد",
         "Replace the current project’s lines with this transcript?":"استبدال الجمل الحالية بالتفريغ الجديد؟",
@@ -47,9 +50,11 @@ struct DubStudio: View {
     @State private var settings = false
     @State private var edit: DubCue?
     @State private var deleting: DubStore.Entry?
+    @State private var deleteCue: DubCue?
     @State private var replace = false
     @State private var picked: URL?
     @State private var elapsed = 0
+    @State private var pickingBacking = false
     @State private var pickerTypes: [UTType] = [.data]
     private var project: DubProject { model.project }
     private var surface: Color { scheme == .dark ? .black : Color(uiColor: .systemBackground) }
@@ -91,7 +96,8 @@ struct DubStudio: View {
             .fileImporter(isPresented: $importing, allowedContentTypes: pickerTypes) { result in
                 switch result {
                 case .success(let url):
-                    if model.editing && !project.cues.isEmpty && ["ass","srt","vtt"].contains(url.pathExtension.lowercased()) {
+                    if pickingBacking { model.attachBacking(url) }
+                    else if model.editing && !project.cues.isEmpty && ["ass","srt","vtt"].contains(url.pathExtension.lowercased()) {
                         picked = url
                         replace = true
                     } else { model.importing(url) }
@@ -115,6 +121,10 @@ struct DubStudio: View {
                     picked = nil
                 }
                 Button(t("Cancel"), role: .cancel) { picked = nil }
+            }
+            .confirmationDialog(t("Delete line?"), isPresented: Binding(get: { deleteCue != nil },
+                set: { if !$0 { deleteCue = nil } }), titleVisibility: .visible, presenting: deleteCue) { item in
+                Button(t("Delete"), role: .destructive) { deletingLine(item) }
             }
             .confirmationDialog(t("Delete project?"), isPresented: Binding(get: { deleting != nil },
                 set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { item in
@@ -161,6 +171,7 @@ struct DubStudio: View {
     }
 
     private func pick(video: Bool = false) {
+        pickingBacking = false
         if !model.editing { pickerTypes = [.data] }
         else {
             let extensions = video ? ["mkv","avi","wmv","webm","flv","mpeg","ts","vob","m4v"] : ["srt","ass","vtt"]
@@ -228,7 +239,7 @@ struct DubStudio: View {
                 Button(t("Re-dub line"), systemImage: "waveform") {
                     model.preview(cue, assets: audio.workflowAssets(), refresh: true)
                 }
-                Button(t("Delete"), systemImage: "trash", role: .destructive) { deletingLine(cue) }
+                Button(t("Delete"), systemImage: "trash", role: .destructive) { deleteCue = cue }
             } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
             .accessibilityLabel(t("Edit"))
         }.buttonStyle(.borderless).listRowBackground(panel)
@@ -244,6 +255,13 @@ struct DubStudio: View {
         HStack(spacing: 12) {
             Menu {
                 if project.movie == nil { Button(t("Attach video"), systemImage: "film") { pick(video: true) } }
+                if project.movie != nil && project.backing == nil {
+                    Button(t("Add background stem"), systemImage: "waveform.badge.plus") {
+                        pickingBacking = true
+                        pickerTypes = [.audio]
+                        importing = true
+                    }
+                }
                 Button(t("Import subtitles"), systemImage: "text.bubble") { pick() }
                 if !project.peaks.isEmpty {
                     Button(t("Transcribe"), systemImage: "waveform") {
@@ -266,7 +284,7 @@ struct DubStudio: View {
                 } label: {
                     Label(t("Translate"), systemImage: "translate").frame(maxWidth: .infinity, minHeight: 36)
                 }.buttonStyle(.glassProminent)
-                .disabled(project.pending.isEmpty || project.source == project.target)
+                .disabled(!project.needsTranslation || project.source == project.target)
             }
             Button {
                 let a = project.movie == nil ? project.length : min(elapsed, max(0, project.duration - 1000))
@@ -284,6 +302,9 @@ struct DubStudio: View {
                     if !project.peaks.isEmpty {
                         Button(t("Lower original during speech")) { model.export(.mix, assets: audio.workflowAssets()) }
                         Button(t("Two audio tracks")) { model.export(.alternate, assets: audio.workflowAssets()) }
+                    }
+                    if project.backing != nil {
+                        Button(t("Mix with background stem")) { model.export(.backing, assets: audio.workflowAssets()) }
                     }
                     Button(t("Burn subtitles")) { model.export(.subtitles, assets: audio.workflowAssets()) }
                 }

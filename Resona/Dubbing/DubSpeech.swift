@@ -10,18 +10,33 @@ struct DubSpeech: DubRecognizer {
     @concurrent
     #endif
     func transcribe(_ project: DubProject, update: @escaping @Sendable (String, Double) -> Void) async throws -> [DubCue] {
+        let clean = project.denoise == true && DubAnalysis.canClean
+        let group = project.groupSpeakers == true && DubAnalysis.canGroup
+        let cleaned = project.folder.appendingPathComponent("Clean.caf")
+        if clean && !FileManager.default.fileExists(atPath: cleaned.path) {
+            let temp = project.folder.appendingPathComponent(UUID().uuidString + ".caf")
+            defer { try? FileManager.default.removeItem(at: temp) }
+            try DubAnalysis.clean(project.analysis, to: temp) { update("GTCRN", $0) }
+            try FileManager.default.moveItem(at: temp, to: cleaned)
+        }
+        let audio = clean ? cleaned : project.analysis
         let locale = Locale(identifier: project.source)
+        let lines: [DubCue]
         if SpeechTranscriber.isAvailable, let language = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
             let module = SpeechTranscriber(locale: language, transcriptionOptions: [],
                 reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
-            return try await listen(module, project, update, text: { $0.text })
-        }
-        if let language = await DictationTranscriber.supportedLocale(equivalentTo: locale) {
+            lines = try await listen(module, project, audio, update, text: { $0.text })
+        } else if let language = await DictationTranscriber.supportedLocale(equivalentTo: locale) {
             let module = DictationTranscriber(locale: language, contentHints: [],
                 transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
-            return try await listen(module, project, update, text: { $0.text })
+            lines = try await listen(module, project, audio, update, text: { $0.text })
+        } else {
+            throw Issue("Speech language unavailable on this device · لغة التفريغ غير متاحة على هذا الجهاز")
         }
-        throw Issue("Speech language unavailable on this device · لغة التفريغ غير متاحة على هذا الجهاز")
+        if group {
+            return try DubAnalysis.speakers(lines, input: audio) { update("Speaker · المتحدث", $0) }
+        }
+        return lines
     }
 
     // Reuse the validated local Silero weights when installed. Bound working PCM to 32 s.
@@ -42,19 +57,25 @@ struct DubSpeech: DubRecognizer {
         return scores
     }
 
-    private func listen<M: SpeechModule>(_ module: M, _ project: DubProject,
+    private func listen<M: SpeechModule>(_ module: M, _ project: DubProject, _ audio: URL,
         _ update: @escaping @Sendable (String, Double) -> Void,
         text: (M.Result) -> AttributedString) async throws -> [DubCue] {
         let modules: [any SpeechModule] = [module]
-        let gate = try speechActivity(project.analysis)
         if let request = try await AssetInventory.assetInstallationRequest(supporting: modules) {
-            try await request.downloadAndInstall()
+            let observation = request.progress.observe(\.fractionCompleted, options: [.initial, .new]) { progress, _ in
+                if !progress.isIndeterminate { update("Speech · حزمة اللغة", progress.fractionCompleted) }
+            }
+            defer { observation.invalidate() }
+            try await withTaskCancellationHandler {
+                try await request.downloadAndInstall()
+            } onCancel: { request.progress.cancel() }
         }
         try DubLimits.check()
+        let gate = try speechActivity(audio)
         let analyzer = SpeechAnalyzer(modules: modules)
         return try await withTaskCancellationHandler {
             do {
-                try await analyzer.start(inputAudioFile: AVAudioFile(forReading: project.analysis), finishAfterFile: true)
+                try await analyzer.start(inputAudioFile: AVAudioFile(forReading: audio), finishAfterFile: true)
                 var cues: [DubCue] = []
                 for try await item in module.results {
                     try DubLimits.check()

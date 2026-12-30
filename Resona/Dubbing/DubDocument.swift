@@ -37,6 +37,7 @@ struct DubProject: Identifiable, Codable, Sendable, Equatable {
     var id = UUID()
     var title = ""
     var video: String?
+    var backing: String?
     var duration = 0
     var source = "en-US"
     var target = "ar-SA"
@@ -44,13 +45,16 @@ struct DubProject: Identifiable, Codable, Sendable, Equatable {
     var cues: [DubCue] = []
     var peaks: [Float] = []
     var revision = 1
+    var denoise: Bool?
+    var groupSpeakers: Bool?
 
     var folder: URL { Self.root.appendingPathComponent(id.uuidString, isDirectory: true) }
     static var root: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Dubbing", isDirectory: true) }
     var movie: URL? { video.map { folder.appendingPathComponent($0) } }
+    var backgroundTrack: URL? { backing.map { folder.appendingPathComponent($0) } }
     var analysis: URL { folder.appendingPathComponent("Speech.caf") }
     var length: Int { video == nil ? cues.map(\.end).max() ?? 0 : duration }
-    var pending: [DubCue] { cues.filter { $0.translation.isEmpty } }
+    var needsTranslation: Bool { cues.contains { $0.translation.isEmpty } }
     var ordered: [DubCue] { cues.sorted { $0.start < $1.start } }
 
     mutating func edit(_ item: DubCue) throws {
@@ -155,21 +159,39 @@ actor DubStore {
     }
     func save(_ project: DubProject) throws {
         try prepare(project)
-        let data = try JSONEncoder().encode(project)
+        var document = project
+        if !document.peaks.isEmpty {
+            let envelope = project.folder.appendingPathComponent("Envelope.f32")
+            if !fm.fileExists(atPath: envelope.path) {
+                try project.peaks.withUnsafeBytes { try Data($0).write(to: envelope, options: .atomic) }
+            }
+            document.peaks = []
+        }
+        let data = try JSONEncoder().encode(document)
         try data.write(to: project.folder.appendingPathComponent("project.json"), options: .atomic)
     }
     func open(_ id: UUID) throws -> DubProject {
         let url = DubProject.root.appendingPathComponent(id.uuidString).appendingPathComponent("project.json")
-        let project = try JSONDecoder().decode(DubProject.self, from: Data(contentsOf: url))
+        var project = try JSONDecoder().decode(DubProject.self, from: Data(contentsOf: url))
         guard project.id == id, project.revision == 1,
+              project.backing.map({ $0.hasPrefix("Background-") && !$0.contains("/") }) ?? true,
               project.video.map({ $0.hasPrefix("Source.") && !$0.contains("/") }) ?? true else { throw Issue("Project format") }
+        let envelope = project.folder.appendingPathComponent("Envelope.f32")
+        if project.peaks.isEmpty && project.video != nil && fm.fileExists(atPath: envelope.path) {
+            let data = try Data(contentsOf: envelope, options: .mappedIfSafe)
+            guard data.count % 4 == 0 && data.count < 8_000_000 else { throw Issue("Waveform") }
+            project.peaks = data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+        }
         return project
     }
     func list() throws -> [Entry] {
         if !fm.fileExists(atPath: DubProject.root.path) { return [] }
         let folders = try fm.contentsOfDirectory(at: DubProject.root, includingPropertiesForKeys: nil)
         return folders.compactMap { url -> Entry? in
-            guard let id = UUID(uuidString: url.lastPathComponent), let project = try? open(id) else { return nil }
+            struct Title: Decodable { let title: String }
+            guard let id = UUID(uuidString: url.lastPathComponent),
+                  let data = try? Data(contentsOf: url.appendingPathComponent("project.json"), options: .mappedIfSafe),
+                  let project = try? JSONDecoder().decode(Title.self, from: data) else { return nil }
             let date = try? url.appendingPathComponent("project.json").resourceValues(forKeys: [.contentModificationDateKey])
             return Entry(id: id, title: project.title, modified: date?.contentModificationDate ?? .distantPast)
         }.sorted { $0.modified > $1.modified }

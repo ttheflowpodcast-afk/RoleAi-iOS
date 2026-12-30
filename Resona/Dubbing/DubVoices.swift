@@ -21,6 +21,7 @@ private final class DubCapture: @unchecked Sendable {
     }
 
     func cancel() { lock.withLock { finish(CancellationError()) } }
+    func expire() { lock.withLock { finish(Issue("System voice timed out · انتهت مهلة صوت النظام")) } }
 
     private func finish(_ error: Error?) {
         done = true
@@ -62,9 +63,21 @@ private final class DubSpeaker {
                                           : AVSpeechSynthesisVoice(identifier: voice) else {
             throw Issue("Install an iOS voice · نزّل صوت اللغة من إعدادات iOS")
         }
-        line.voice = selected
+        if selected.language.prefix(2) != locale.prefix(2) {
+            guard let local = AVSpeechSynthesisVoice(language: locale) else {
+                throw Issue("Choose a voice for this language · اختر صوتًا لهذه اللغة")
+            }
+            line.voice = local
+        } else { line.voice = selected }
         let capture = DubCapture(url: url)
         defer { if synth.isSpeaking { synth.stopSpeaking(at: .immediate) } }
+        let timeout = Task {
+            do {
+                try await Task.sleep(for: .seconds(90))
+                capture.expire()
+            } catch {}
+        }
+        defer { timeout.cancel() }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (waiter: CheckedContinuation<Void, Error>) in
                 guard capture.begin(waiter) else { return }

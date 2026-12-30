@@ -2,7 +2,7 @@
 import QuartzCore
 import CoreText
 
-enum DubOutput { case voice, mix, alternate, subtitles }
+enum DubOutput { case voice, mix, alternate, subtitles, backing }
 
 private func dubTime(_ ms: Int) -> CMTime { CMTime(value: Int64(ms), timescale: 1000) }
 
@@ -43,21 +43,27 @@ enum DubExport {
         let original = try await asset.loadTracks(withMediaType: .audio).first
         var params: [AVAudioMixInputParameters] = []
         var lanes = [(AVMutableCompositionTrack, Int)]()
-        if mode == .mix || mode == .alternate {
-            guard let original, let track = timeline.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+        if mode == .mix || mode == .alternate || mode == .backing {
+            let bed: AVAssetTrack?
+            if mode == .backing, let file = project.backgroundTrack {
+                let stem = AVURLAsset(url: file)
+                bed = try await stem.loadTracks(withMediaType: .audio).first
+            } else { bed = original }
+            guard let original = bed, let track = timeline.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
             else { throw Issue("No audio track · لا يوجد مسار صوتي") }
             let range = try await original.load(.timeRange).intersection(CMTimeRange(start: .zero, duration: duration))
             try track.insertTimeRange(range, of: original, at: range.start)
             let gain = AVMutableAudioMixInputParameters(track: track)
+            let lowered: Float = mode == .backing ? 0.32 : 0.12
             gain.setVolume(0.92, at: .zero)
             for segment in DubProject.speechRanges(takes.map { $0.start..<$0.end }, duration: project.duration) {
                 let a = segment.lowerBound, b = segment.upperBound
                 if a > 0 {
-                    gain.setVolumeRamp(fromStartVolume: 0.92, toEndVolume: 0.12,
+                    gain.setVolumeRamp(fromStartVolume: 0.92, toEndVolume: lowered,
                         timeRange: CMTimeRange(start: dubTime(max(0, a - 110)), end: dubTime(a)))
-                } else { gain.setVolume(0.12, at: .zero) }
+                } else { gain.setVolume(lowered, at: .zero) }
                 if b < project.duration {
-                    gain.setVolumeRamp(fromStartVolume: 0.12, toEndVolume: 0.92,
+                    gain.setVolumeRamp(fromStartVolume: lowered, toEndVolume: 0.92,
                         timeRange: CMTimeRange(start: dubTime(b), end: dubTime(min(project.duration, b + 270))))
                 }
             }
@@ -219,8 +225,9 @@ enum DubExport {
         guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality)
         else { throw Issue("Video encoder") }
         session.videoComposition = edit
+        let states = session.states(updateInterval: 0.35)
         let watch = Task {
-            for await state in session.states(updateInterval: 0.35) {
+            for await state in states {
                 if case .exporting(let current) = state { progress(current.fractionCompleted) }
             }
         }

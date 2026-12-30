@@ -20,6 +20,47 @@ enum DubLimits {
 actor DubMedia {
     private let fm = FileManager.default
 
+    private func copy(_ url: URL, to native: URL, progress: DubProgress) throws {
+        let src = try FileHandle(forReadingFrom: url)
+        defer { try? src.close() }
+        let size = try src.seekToEnd()
+        try src.seek(toOffset: 0)
+        guard size > 0, fm.createFile(atPath: native.path, contents: nil) else { throw Issue("Media · Storage") }
+        let dst = try FileHandle(forWritingTo: native)
+        defer { try? dst.close() }
+        var bytes: UInt64 = 0
+        while let block = try src.read(upToCount: 1024 * 1024), !block.isEmpty {
+            try DubLimits.check()
+            try dst.write(contentsOf: block)
+            bytes += UInt64(block.count)
+            progress(Double(bytes) / Double(size))
+        }
+        guard bytes == size else { throw Issue("Incomplete file · الملف غير مكتمل") }
+    }
+
+    func backing(_ url: URL, project: DubProject, progress: @escaping DubProgress) async throws -> DubProject {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        let name = "Background-" + UUID().uuidString + "." + String(url.pathExtension.prefix(10))
+        let destination = project.folder.appendingPathComponent(name)
+        do {
+            try copy(url, to: destination, progress: progress)
+            let asset = AVURLAsset(url: destination)
+            let seconds = try await asset.load(.duration).seconds
+            guard seconds.isFinite, abs(seconds * 1000 - Double(project.duration)) <= 500,
+                  try await asset.load(.isPlayable), !(try await asset.loadTracks(withMediaType: .audio)).isEmpty else {
+                throw Issue("Choose background audio matching the full video length · اختر خلفية بطول الفيديو بالكامل")
+            }
+            try Task.checkCancellation()
+            var next = project
+            next.backing = name
+            return next
+        } catch {
+            try? fm.removeItem(at: destination)
+            throw error
+        }
+    }
+
     func importing(_ url: URL, into project: DubProject, progress: @escaping DubProgress) async throws -> DubProject {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
@@ -48,21 +89,7 @@ actor DubMedia {
         let input = AVURLAsset(url: url)
         if (try? await input.load(.isPlayable)) == true,
            let tracks = try? await input.loadTracks(withMediaType: .video), !tracks.isEmpty {
-            let src = try FileHandle(forReadingFrom: url)
-            defer { try? src.close() }
-            let size = try src.seekToEnd()
-            try src.seek(toOffset: 0)
-            guard size > 0, fm.createFile(atPath: native.path, contents: nil) else { throw Issue("Video · Storage") }
-            let dst = try FileHandle(forWritingTo: native)
-            defer { try? dst.close() }
-            var bytes: UInt64 = 0
-            while let block = try src.read(upToCount: 1024 * 1024), !block.isEmpty {
-                try DubLimits.check()
-                try dst.write(contentsOf: block)
-                bytes += UInt64(block.count)
-                progress(0.4 * Double(bytes) / Double(size))
-            }
-            guard bytes == size else { throw Issue("Incomplete file · الملف غير مكتمل") }
+            try copy(url, to: native) { progress(0.4 * $0) }
         } else {
             output = project.folder.appendingPathComponent("Source.mov")
             try DubRemux.copy(url, to: output) { progress(0.4 * $0) }

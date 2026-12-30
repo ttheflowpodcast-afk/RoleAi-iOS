@@ -144,6 +144,18 @@ final class DubSession {
         }
     }
 
+    func attachBacking(_ url: URL) {
+        run("Import") { [self] in
+            let next = try await media.backing(url, project: project, progress: reporter())
+            do { try await store.save(next) }
+            catch {
+                if let url = next.backgroundTrack { try? FileManager.default.removeItem(at: url) }
+                throw error
+            }
+            show(next)
+        }
+    }
+
     func importing(_ url: URL) {
         run("Import") { [self] in
             let fresh = !editing
@@ -180,7 +192,7 @@ final class DubSession {
     }
 
     func beginTranslation() {
-        guard !busy, !project.pending.isEmpty else { return }
+        guard !busy, project.needsTranslation else { return }
         stopPlayback()
         translating = true
         stage = "Translate"
@@ -217,7 +229,7 @@ final class DubSession {
                 cursor += batch.count
                 fraction = Double(cursor) / Double(missing.count)
             }
-            guard project.pending.isEmpty else { throw Issue("Retry untranslated lines · أعد محاولة ترجمة الأسطر المتبقية") }
+            guard !project.needsTranslation else { throw Issue("Retry untranslated lines · أعد محاولة ترجمة الأسطر المتبقية") }
             Touch.tap()
         } catch { if !Task.isCancelled && id == generation { issue = error.localizedDescription } }
     }

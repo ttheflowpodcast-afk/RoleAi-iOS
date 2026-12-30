@@ -132,6 +132,17 @@ struct DubLanguages: View {
                     locale("Speech language", $project.source)
                     locale("Output language", $project.target)
                 } footer: { Text(t("Select voices in the line editor.")) }
+                if DubAnalysis.canClean || DubAnalysis.canGroup {
+                    Section {
+                        if DubAnalysis.canClean {
+                            Toggle(t("Reduce noise") + " · GTCRN", isOn: Binding(get: { project.denoise == true }, set: { project.denoise = $0 }))
+                        }
+                        if DubAnalysis.canGroup {
+                            Toggle(t("Suggest speakers"), isOn: Binding(get: { project.groupSpeakers == true }, set: { project.groupSpeakers = $0 }))
+                        }
+                    } header: { Text(t("Transcribe")) }
+                    footer: { Text(t("For the next transcript. Review speaker labels before dubbing.")) }
+                }
             }.navigationTitle(t("Languages")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(t("Cancel")) { dismiss() } }
