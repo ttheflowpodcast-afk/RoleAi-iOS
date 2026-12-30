@@ -85,19 +85,30 @@ struct DubModelsView: View {
                 let status = await LanguageAvailability().status(from: Locale.Language(identifier: source), to: Locale.Language(identifier: target))
                 if !Task.isCancelled { availability = status }
             }
-            .translationTask(request) { session in
+            .translationTask(request, action: Self.prepare { error in
                 guard request != nil else { return }
-                defer { request = nil }
-                do {
-                    try await session.prepareTranslation()
-                    availability = .installed
-                } catch { if !Task.isCancelled { failure = error.localizedDescription } }
-            }
+                request = nil
+                failure = error
+                if error == nil { availability = .installed }
+            })
             .confirmationDialog(ar ? "حذف ملفات النموذج؟" : "Remove model files?", isPresented: Binding(
                 get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { pack in
                 Button(language.dub("Delete"), role: .destructive) { downloads.remove(pack) }
             }
         }.tint(.teal)
+    }
+
+    // Translation owns this non-Sendable session. Never capture it in view state or a separate task.
+    nonisolated private static func prepare(_ finish: @escaping @MainActor @Sendable (String?) -> Void)
+        -> @Sendable (TranslationSession) async -> Void {
+        { session in
+            do {
+                try await session.prepareTranslation()
+                await finish(nil)
+            } catch {
+                await finish(error.localizedDescription)
+            }
+        }
     }
 
     private func row(_ pack: DubPack, _ state: DubDownloads.Status) -> some View {
