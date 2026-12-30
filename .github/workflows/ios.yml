@@ -27,7 +27,8 @@ jobs:
           bash Scripts/select-xcode.sh
           echo "XCODE_BUILD=$(xcodebuild -version | awk '/Build version/{print $3}')" >> "$GITHUB_ENV"
       - name: Reuse the matching local video framework
-        uses: actions/cache@v4
+        id: video-cache
+        uses: actions/cache/restore@v4
         with:
           path: MediaBridge/LocalAV.xcframework
           key: ios-video-${{ runner.arch }}-${{ env.XCODE_BUILD }}-${{ hashFiles('MediaBridge/Container.c', 'MediaBridge/VideoTranscode.h', 'MediaBridge/include/**', 'Scripts/ffmpeg.sh', 'Scripts/av-options.sh') }}
@@ -38,6 +39,12 @@ jobs:
             xcodebuild -downloadComponent MetalToolchain
           fi
           xcodebuild -list -project Resona.xcodeproj
+      - name: Save the verified video framework for subsequent builds
+        if: steps.video-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: MediaBridge/LocalAV.xcframework
+          key: ${{ steps.video-cache.outputs.cache-primary-key }}
       - name: Test and cross-compile Rust reference scoring
         run: bash Scripts/rust.sh
       - name: Compile Swift and link the iPhone executable

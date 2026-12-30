@@ -201,6 +201,12 @@ final class DubSession {
                             target: Locale.Language(identifier: project.target))
     }
 
+    // Snapshot only Sendable values from the editor. Build a fresh, disconnected
+    // request array for one transfer into the Translation framework.
+    nonisolated private static func requests(_ rows: [(Int, String)]) -> sending [TranslationSession.Request] {
+        rows.map { TranslationSession.Request(sourceText: $0.1, clientIdentifier: String($0.0)) }
+    }
+
     // The TranslationSession stays inside the lifetime of SwiftUI's translation task.
     func translate(_ session: TranslationSession) async {
         guard translating else { return }
@@ -214,9 +220,8 @@ final class DubSession {
                 guard id == generation else { return }
                 try DubLimits.check()
                 let batch = missing[cursor..<min(cursor + DubLimits.batch, missing.count)]
-                let requests = batch.map { TranslationSession.Request(sourceText: project.cues[$0].source,
-                                                                       clientIdentifier: String($0)) }
-                let answers = try await session.translations(from: requests)
+                let rows = batch.map { ($0, project.cues[$0].source) }
+                let answers = try await session.translations(from: Self.requests(rows))
                 try Task.checkCancellation()
                 guard id == generation else { return }
                 for answer in answers {
