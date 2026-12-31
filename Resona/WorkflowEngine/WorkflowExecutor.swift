@@ -32,6 +32,7 @@ struct WorkflowAssets: Sendable {
     let inference:Inference
     let engine:String
     var dubbing: DubProject?
+    var protectedAudio = Set<URL>()
 }
 
 struct RunEvent:Sendable {
@@ -139,9 +140,9 @@ actor WorkflowExecutor {
             hashes[file] = hash
             return hash
         }
-        _ = try graph.ordered()
         let outputs = target.map { [$0] } ?? graph.nodes.filter { $0.kind.category == "Outputs" }.map(\.id)
-        let plan = try graph.ordered(outputs:outputs)
+        let execution = try graph.executionPlan(outputs: outputs)
+        let plan = execution.nodes
         let usesACE = plan.contains { $0.kind == .model }
         if usesACE {
             try ACEPackage.access.acquire()
@@ -151,13 +152,12 @@ actor WorkflowExecutor {
             if usesACE { ace.unload(); ACEPackage.access.release() }
         }
         var results = [UUID:Entry]()
-        let incoming = Dictionary(grouping:graph.links,by: \.to)
-        let planned = Set(plan.map(\.id))
-        var uses = [UUID:Int]()
-        for link in graph.links where planned.contains(link.to) {
-            uses[link.from,default:0] += 1
-        }
-        cache = cache.filter { graph.node($0.key) != nil }
+        let incoming = execution.incoming
+        var uses = execution.uses
+        let graphIDs = Set(graph.nodes.map(\.id))
+        cache = cache.filter { graphIDs.contains($0.key) }
+        let keep = assets.protectedAudio.union(cache.values.compactMap { $0.value.url })
+        try RenderScratch.reclaim(in: directory, protecting: keep)
         for n in plan { report(RunEvent(id:n.id,state:"Waiting")) }
         for node in plan {
             let id = node.id
@@ -183,8 +183,13 @@ actor WorkflowExecutor {
                     guard !external.isEmpty else { throw Issue("Select a voice · اختر ملفًا صوتيًا شخصيًا") }
                 } else if node.kind == .projectLines {
                     guard let project = assets.dubbing else { throw Issue("Open Dubbing Studio · افتح استوديو الدبلجة") }
-                    external = [project.id.uuidString, project.source, project.target, project.recognition ?? "Auto",
-                                String(DubPack.whisper.installed)]
+                    external = [try WorkflowFingerprint.dialogue(project)]
+                    if project.video != nil {
+                        external.append((try? MovieMemo.stamp(project.analysis)) ?? "missing")
+                    }
+                    if project.cues.isEmpty {
+                        external += [String(DubPack.whisper.installed), String(DubPack.omni.installed), String(DubPack.qwen.installed)]
+                    }
                 } else if node.kind == .dubMovie {
                     external = [assets.engine]
                 } else if node.kind == .transcribe {

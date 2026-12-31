@@ -1,8 +1,10 @@
-## Resona · Build 120
+## Resona · Build 121
 
-- Reuse compatible speech components independently, including completed Whisper loads that outlive a timeout. Keep one heavy speech family at a time and use fresh state for each inference.
-- Centralize local Core ML loading and compilation. Add exclusive memory reuse for eligible voice, lab and music networks. Invalidate idle handles on memory pressure or backgrounding.
-- Include compute plan inspections, full offline voice conversion and app-visible storage changes during Apple translation. Private system service caches remain outside the sandbox.
-- Compare before and after sizes in Settings → Storage → Model storage activity. Large cache increases on a failed load or repeated cumulative growth pause the affected cold load. Review and resume from the same screen.
-- Reuse verified video exports when inputs are unchanged. Replace per-node temporary output files and finish cleanup after cancelled jobs.
-- No model reinstall is required. Storage measurements are estimates for the listed folders. They cannot report physical flash writes or control system-owned caches. Verify on iPhone after signing the unsigned IPA.
+- Run the selected audio branch and its actual inputs. Unused model branches no longer load their weights. Inserting a node on a connection now takes one undo action.
+- Index links during automatic layout. Preserve authored graph positions and the existing workflow format.
+- Coordinate render storage across Music and Dubbing, avoid rewriting identical tensors and repair corrupted intermediates without double-counting space. Reclaim superseded temporary audio between jobs while preserving current previews.
+- Invalidate dialogue results after edits to text, timing, speaker settings or analysis audio.
+- Use bounded, cancellable delay and reverb buffers. Check time, pitch and combined clip bounds before expensive processing.
+- Expand automated checks for voice matching, local adaptation, subtitles, storage and graph execution.
+
+No model download or project migration is required. The unsigned IPA requires personal signing. Device-specific performance, audio routes, background execution and Core ML specialization need verification on a physical iPhone.

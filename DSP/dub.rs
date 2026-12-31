@@ -222,6 +222,43 @@ mod tests {
         assert!(captions("00:01.00 --> 00:61.00\ninvalid",0).is_none());
     }
     #[test]
+    fn captions_reject_invalid_buffers_and_times() {
+        let input = "00:00.000 --> 00:01.050\nسلام".as_bytes();
+        let mut short = [0x5au8; 3];
+        unsafe {
+            assert!(resona_captions(input.as_ptr(), input.len(), 0, std::ptr::null_mut(), 0) > 3);
+            assert_eq!(resona_captions(input.as_ptr(), input.len(), 0, short.as_mut_ptr(), short.len()), -1);
+            assert_eq!(short, [0x5a; 3]);
+            assert_eq!(resona_captions([0xff].as_ptr(), 1, 0, std::ptr::null_mut(), 0), -1);
+            assert_eq!(resona_captions(std::ptr::null(), 0, 0, std::ptr::null_mut(), 0), -1);
+        }
+        for bad in [
+            "00:00.000 --> 24:00:00.001\nx", "00:00.000 --> 00:00.000\nx",
+            "00:00.000 --> 00:00.0020\nx", "Dialogue: 0,0:00:01.00",
+        ] {
+            assert!(captions(bad, 0).is_none());
+        }
+    }
+
+    #[test]
+    fn dialogue_rejects_nonfinite_and_handles_short_tails() {
+        for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let mut dst = [3.0f32; 1];
+            assert_eq!(unsafe { resona_dialogue([value].as_ptr(), 1, dst.as_mut_ptr(), 1) }, 0);
+            assert_eq!(dst[0], 3.0);
+        }
+        for frames in [2880, 2881, 3839, 3840, 3841, 4799] {
+            for count in [frames + 1, frames * 16 / 10] {
+                let src = vec![0.0f32; count];
+                let mut dst = vec![1.0f32; frames + 1];
+                assert_eq!(unsafe { resona_dialogue(src.as_ptr(), count, dst.as_mut_ptr(), frames) }, 1);
+                assert!(dst[..frames].iter().all(|x| *x == 0.0));
+                assert_eq!(dst[frames], 1.0);
+            }
+        }
+    }
+
+    #[test]
     fn time_and_pitch() {
         let src: Vec<_> = (0..48000).map(|i| (i as f32 * 440.0 * std::f32::consts::TAU / 48000.0).sin()).collect();
         let mut dst = vec![0.0; 36000];

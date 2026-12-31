@@ -283,6 +283,30 @@ struct WorkflowGraph: Codable, Equatable, Identifiable, Sendable {
         self = copy
     }
 
+    /// Commit a node and both sides of an optional splice as one undoable edit.
+    mutating func insert(_ node: WorkflowNode, at anchor: UUID?, slot: Int?) throws {
+        var draft = self
+        draft.nodes.append(node)
+        let invalid = Issue("Incompatible ports · منافذ غير متوافقة")
+        if let anchor {
+            guard let endpoint = self.node(anchor) else { throw invalid }
+            if let slot {
+                if let prior = upstream(anchor, slot) {
+                    guard let source = self.node(prior),
+                          let input = node.kind.inputs.firstIndex(where: { $0.type == source.kind.output }) else { throw invalid }
+                    try draft.connect(prior, node.id, input)
+                }
+                try draft.connect(node.id, anchor, slot)
+            } else {
+                guard let input = node.kind.inputs.firstIndex(where: { $0.type == endpoint.kind.output }) else { throw invalid }
+                try draft.connect(anchor, node.id, input)
+            }
+        } else {
+            _ = try draft.ordered()
+        }
+        self = draft
+    }
+
     mutating func connect(_ from:UUID,_ to:UUID,_ slot:Int) throws {
         guard upstream(to,slot) != from else { throw Issue("Already connected · متصل بالفعل") }
         let previous = links
@@ -318,8 +342,16 @@ struct WorkflowGraph: Codable, Equatable, Identifiable, Sendable {
             if done.contains(id) { return }
             guard visiting.insert(id).inserted,let node = index[id] else { throw Issue("Cycle or missing node · حلقة أو عقدة مفقودة") }
             guard abs(node.position.x)<1e8,abs(node.position.y)<1e8, !node.bypass || node.kind.bypassable else { throw Issue(node.kind.title) }
-            for (key,range) in StepKind.ranges where node.kind.defaults[key] != nil {
-                guard let v = Double(node.text(key)),range.contains(v) else { throw Issue("Invalid value · قيمة غير صالحة · "+key) }
+            // Validate the handful of parameters declared by this kind. Building
+            // every defaults dictionary once per global range dominated layout.
+            for (key, fallback) in node.kind.defaults {
+                guard let range = StepKind.ranges[key] else { continue }
+                guard let value = Double(node.values[key] ?? fallback), value.isFinite, range.contains(value) else {
+                    throw Issue("Invalid value · قيمة غير صالحة · " + key)
+                }
+            }
+            if node.kind == .choose || node.kind == .toggle {
+                guard ["A", "B"].contains(node.text("Input")) else { throw Issue("Select A or B · اختر A أو B") }
             }
             if node.kind == .transcribe {
                 guard DubRecognition(rawValue: node.text("Recognition")) != nil,
@@ -352,6 +384,46 @@ struct WorkflowGraph: Codable, Equatable, Identifiable, Sendable {
         return result
     }
 
+    struct ExecutionPlan: Sendable {
+        let nodes: [WorkflowNode]
+        let incoming: [UUID: [NodeConnection]]
+        let uses: [UUID: Int]
+    }
+
+    /// Validate the entire document, including inactive branches. Only the
+    /// selected audio path supplies inputs, signatures and lifetime counts.
+    func executionPlan(outputs: [UUID]) throws -> ExecutionPlan {
+        let topology = try ordered()
+        let index = Dictionary(uniqueKeysWithValues: topology.map { ($0.id, $0) })
+        guard !outputs.isEmpty else { throw Issue("Add an output · أضف مخرجًا") }
+        guard outputs.allSatisfy({ index[$0] != nil }) else { throw Issue("Missing node · عقدة مفقودة") }
+        let all = Dictionary(grouping: links, by: \.to)
+        var needed = Set(outputs)
+        var incoming = [UUID: [NodeConnection]]()
+        var uses = [UUID: Int]()
+        for node in topology.reversed() where needed.contains(node.id) {
+            let edges = all[node.id] ?? []
+            var selection: Int?
+            if node.bypass {
+                selection = 0
+            } else if node.kind == .choose {
+                let control = edges.first { $0.slot == 2 }.flatMap { index[$0.from] }
+                selection = (control ?? node).text("Input") == "B" ? 1 : 0
+            }
+            for (slot, port) in node.kind.inputs.enumerated() {
+                if let selection, slot != selection && (node.bypass || slot != 2) { continue }
+                guard let edge = edges.first(where: { $0.slot == slot }) else {
+                    if port.optional { continue }
+                    throw Issue("Connect · صِل " + node.kind.title + " ← " + port.name)
+                }
+                incoming[node.id, default: []].append(edge)
+                needed.insert(edge.from)
+                uses[edge.from, default: 0] += 1
+            }
+        }
+        return ExecutionPlan(nodes: topology.filter { needed.contains($0.id) }, incoming: incoming, uses: uses)
+    }
+
     // A short one-input dialogue chain is easier to read down a phone screen.
     // Branching layouts, manual edits and imported positions keep their geometry.
     var dialogueChain: Bool {
@@ -380,11 +452,15 @@ struct WorkflowGraph: Codable, Equatable, Identifiable, Sendable {
             }
             return
         }
+        let positions = Dictionary(uniqueKeysWithValues: nodes.indices.map { (nodes[$0].id, $0) })
+        let outgoing = Dictionary(grouping: links, by: \.from)
         var columns = [UUID:Int](), rows = [Int:CGFloat]()
         for n in order {
-            let col = (links.filter { $0.to == n.id }.compactMap { columns[$0.from] }.max() ?? -1)+1
-            columns[n.id] = col
-            guard let i = nodes.firstIndex(where:{ $0.id == n.id }) else { continue }
+            let col = columns[n.id] ?? 0
+            for edge in outgoing[n.id] ?? [] {
+                columns[edge.to] = max(columns[edge.to] ?? 0, col + 1)
+            }
+            guard let i = positions[n.id] else { continue }
             nodes[i].position = CGPoint(x:CGFloat(col)*310,y:rows[col,default:0])
             rows[col,default:0] += n.height+38
         }

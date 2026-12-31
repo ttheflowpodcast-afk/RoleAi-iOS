@@ -51,6 +51,10 @@ jobs:
           key: ${{ steps.video-cache.outputs.cache-primary-key }}
       - name: Test and cross-compile Rust reference scoring
         run: bash Scripts/rust.sh
+      - name: Verify Swift and Rust subtitle and audio interoperability
+        run: bash Scripts/test-dubbing.sh
+      - name: Verify Accelerate retrieval and voice adaptation
+        run: bash Scripts/test-voice-bank.sh
       - name: Compile Swift and link the iPhone executable
         run: |
           set -o pipefail
@@ -108,7 +112,11 @@ jobs:
           sha256sum -c SHA256SUMS
           unzip -tq Resona-unsigned.ipa
           tag="resona-v$(awk '/^MARKETING_VERSION = /{print $3}' Resources/Resona.xcconfig)-beta.${GITHUB_RUN_NUMBER}"
+          # Include both deliverables in the draft checksum manifest.
           git archive --format=zip --prefix=Resona/ -o Resona-Xcode.zip HEAD
+          unzip -tq Resona-Xcode.zip
+          sha256sum Resona-Xcode.zip >> SHA256SUMS
+          sha256sum -c SHA256SUMS
           gh release create "$tag" --draft Resona-Xcode.zip Resona-unsigned.ipa SHA256SUMS --prerelease \
             --target "$GITHUB_SHA" --title "Resona for iPhone · $tag" --notes-file .github/release-ios.md
   preview:

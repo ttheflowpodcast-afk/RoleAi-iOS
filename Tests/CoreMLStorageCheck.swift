@@ -50,9 +50,14 @@ struct CoreMLStorageCheck {
     static func main() async throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let trace = ModelStorageTrace(support: root)
+        var failures = [String]()
         for name in ["MelSpectrogram", "TextDecoder", "AudioEncoder"] {
             do { try await test(name, root: root, trace: trace) }
-            catch { print("StorageProbe unavailable", name, error.localizedDescription) }
+            catch {
+                failures.append(name)
+                print("StorageProbe unavailable", name, error.localizedDescription)
+            }
         }
+        guard failures.isEmpty else { throw Issue("Incomplete storage probe: " + failures.joined(separator: ", ")) }
     }
 }

@@ -16,6 +16,13 @@ run_test() {
     swift -swift-version 6 -strict-concurrency=complete -warnings-as-errors "$tmp/$test.swift"
 }
 run_test AudioReadPlanTests AudioReadPlan
+run_test ReferencePathTests AudioReadPlan ReferencePath
+run_test SpeechContextTests AudioReadPlan SpeechContext
+run_test DynamicsTests Expression DotPose
+run_test VoiceReviewTests AudioReadPlan ReferencePath VoiceReview
+run_test MatchTests AudioReadPlan MatchNetwork MatchWeights MatchProfile VoiceReview RenderSelection
+run_test TemporalTests AudioReadPlan TemporalWeights TemporalMatcher Portrait VoiceActivity
+run_test ContextFitTests AudioReadPlan MatchNetwork MatchWeights TemporalWeights TemporalMatcher TemporalFit
 run_test StorageBudgetTests AudioReadPlan StorageBudget IdleModelPool
 run_test StreamTests ConversionLayout ReferenceSpan StreamBuffer SpeechDSP
 run_test XVCTransferTests XVCTransfer
@@ -32,6 +39,7 @@ run_test InterfacePolicyTests InterfacePolicy
 
 run_test WorkflowTests AudioReadPlan StorageBudget ModelDigest Dubbing/DubDocument Dubbing/DubRecognition Dubbing/DubCatalog WorkflowEngine/DubWorkflow WorkflowEngine/WorkflowMemo WorkflowEngine/AudioRouting WorkflowEngine/WorkflowGraph WorkflowEngine/WorkflowTemplates WorkflowEngine/ComfyAudioImport WorkflowEngine/ComfyDocument
 run_test StudioProgressTests StudioProgress
+run_test StudioEchoTests AudioReadPlan WorkflowEngine/StudioEcho
 run_test ACEQualityTests AudioReadPlan WorkflowEngine/ACEQuality
 run_test DubDocumentTests AudioReadPlan Dubbing/DubDocument Dubbing/DubGrouping
 run_test DubRecognitionTests AudioReadPlan ModelDigest Dubbing/DubDocument Dubbing/DubRecognition Dubbing/DubCatalog Dubbing/DubReviewRules Dubbing/DubTextCodec

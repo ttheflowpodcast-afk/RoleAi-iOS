@@ -23,7 +23,7 @@ jobs:
           swiftc -O -swift-version 6 -strict-concurrency=complete -target "$(uname -m)-apple-macosx15.0" \
             Resona/{AudioReadPlan,ConverterSource,ComputeReport,ModelDigest,StorageBudget,ModelStorageTrace,IdleModelPool,LocalModelStore}.swift \
             Resona/Dubbing/{DubDocument,DubRecognition}.swift \
-            Resona/WorkflowEngine/{WorkflowGraph,AudioRouting,ACE*,StudioPCM,StudioEffects}.swift Tests/ACECheck.swift \
+            Resona/WorkflowEngine/{WorkflowGraph,AudioRouting,ACE*,StudioPCM,StudioEcho,StudioEffects}.swift Tests/ACECheck.swift \
             -o "$RUNNER_TEMP/ace-check"
       - name: Verify model installation and six-second audio round trip
         run: |

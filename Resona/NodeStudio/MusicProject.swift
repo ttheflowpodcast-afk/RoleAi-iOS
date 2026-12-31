@@ -308,23 +308,20 @@ final class MusicProject {
     }
     func add(_ kind:StepKind) {
         guard graph.nodes.count < 512 else { error = "512"; return }
-        snapshot()
         var n = WorkflowNode(kind)
         n.position = CGPoint(x:graph.camera.center.x-112,y:graph.camera.center.y-n.height/2)
         while graph.nodes.contains(where:{ hypot($0.position.x-n.position.x,$0.position.y-n.position.y)<45 }) {
             n.position.y += 70
         }
-        graph.nodes.append(n)
-        if let pending,let source = graph.node(pending.id) {
-            if let slot = pending.slot {
-                if let previous = graph.upstream(source.id,slot),let old = graph.node(previous),
-                   let index = kind.inputs.firstIndex(where:{$0.type == old.kind.output}) {
-                    try? graph.connect(previous,n.id,index)
-                }
-                port(MusicPort(id:n.id))
-            } else if let i = kind.inputs.firstIndex(where:{$0.type == source.kind.output}) {
-                port(MusicPort(id:n.id,slot:i))
-            }
+        do {
+            var next = graph
+            try next.insert(n, at: pending?.id, slot: pending?.slot)
+            snapshot()
+            graph = next
+            cursor = nil
+        } catch {
+            self.error = error.localizedDescription
+            return
         }
         recent = Array(([kind.rawValue]+recent.filter { $0 != kind.rawValue }).prefix(6))
         UserDefaults.standard.set(recent,forKey:"NodeRecent")
@@ -395,6 +392,9 @@ final class MusicProject {
         let (request,target) = jobs.removeFirst()
         var snapshot = audio.workflowAssets()
         snapshot.dubbing = dubbing
+        snapshot.protectedAudio = Set(results.values)
+        if let preview { snapshot.protectedAudio.insert(preview) }
+        if let playing = audio.active { snapshot.protectedAudio.insert(playing) }
         let assets = snapshot
         started = Date(); detail = ""; states = [:]; stopReason = nil
         if activity == nil {

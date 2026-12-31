@@ -7,6 +7,7 @@ struct StudioPCM {
     static func read(_ url:URL,referenceWindow:Bool = false) throws -> Self {
         let file = try AVAudioFile(forReading:url)
         let format = file.processingFormat
+        guard format.sampleRate.isFinite, (1...768000).contains(format.sampleRate) else { throw Issue("PCM") }
         let frames = referenceWindow ? min(file.length,Int64(30*format.sampleRate)) : file.length
         let plan = try AudioReadPlan(frames:frames,rate:format.sampleRate,reference:false)
         guard let stereo = AVAudioFormat(standardFormatWithSampleRate:48000,channels:2),
@@ -86,6 +87,12 @@ struct StudioPCM {
             return
         }
         let mix = Float(node.number("Mix"))
+        if node.kind == .delay || node.kind == .reverb {
+            for c in 0...1 {
+                try StudioEcho.process(&channels[c], channel: c, delay: node.kind == .delay, mix: mix)
+            }
+            return
+        }
         let threshold = pow(Float(10),Float(node.number("Threshold (dB)"))/20)
         var gain = pow(Float(10),Float(node.number("Gain (dB)"))/20)
         if node.kind == .normalize {
@@ -117,7 +124,10 @@ struct StudioPCM {
                     x += Array(repeating:0,count:max(0,y.count-x.count))
                     for i in x.indices { x[i] = x[i]*(1-mix)+(i<y.count ? y[i]*mix : 0) }
                 } else {
-                    let n = min(x.count,y.count,Int(node.number("Seconds")*48000))
+                    let seconds = node.kind == .crossfade ? node.number("Seconds") : 0
+                    guard (0...20).contains(seconds) else { throw Issue("Crossfade") }
+                    let n = min(x.count, y.count, Int(seconds * 48000))
+                    guard x.count + y.count - n <= 301*48000 else { throw Issue("PCM · 5 min") }
                     for i in 0..<n {
                         let t = Float(i)/Float(n)
                         let index = x.count-n+i
@@ -134,18 +144,6 @@ struct StudioPCM {
                     envelope += (level-envelope)*(level>envelope ? 0.01 : 0.0003)
                     if envelope > threshold { x[i] *= pow(threshold/envelope,0.75) }
                 }
-            case .delay,.reverb:
-                let taps = node.kind == .delay ? [14400] : [1423+c*83,1777+c*97,1987+c*113,2137+c*131]
-                var wet = [Float](repeating:0,count:x.count)
-                for tap in taps where x.count > tap {
-                    var ring = [Float](repeating:0,count:tap)
-                    for i in x.indices {
-                        let echo = ring[i%tap]
-                        ring[i%tap] = x[i]+echo*(taps.count == 1 ? 0.35 : 0.72)
-                        wet[i] += echo/Float(taps.count)
-                    }
-                }
-                for i in x.indices { x[i] = (1-mix)*x[i]+mix*wet[i] }
             case .equalizer: Self.equalize(&x,node)
             case .lowPass:
                 let alpha = Float(1-exp(-2*Double.pi*node.number("Hz")/48000))

@@ -8,6 +8,8 @@ extension StudioPCM {
         let player = AVAudioPlayerNode()
         let effect = AVAudioUnitTimePitch()
         let rate = node.kind == .stretch ? Float(node.number("Rate")) : 1
+        let pitch = node.kind == .pitch ? Float(node.number("Semitones")*100) : 0
+        guard (0.5...2).contains(rate), (-1200...1200).contains(pitch) else { throw Issue("Time / pitch") }
         let expected = Int(Double(count)/Double(rate))
         guard expected > 0,expected <= 300*48000,
               let format = AVAudioFormat(standardFormatWithSampleRate:48000,channels:2),
@@ -18,7 +20,7 @@ extension StudioPCM {
             channels[c].withUnsafeBufferPointer { data[c].update(from:$0.baseAddress!,count:count) }
         }
         effect.rate = rate
-        effect.pitch = Float(node.number("Semitones")*100)
+        effect.pitch = pitch
         engine.attach(player)
         engine.attach(effect)
         engine.connect(player,to:effect,format:format)

@@ -223,3 +223,130 @@ do {
     precondition(!memo.matches(output, key: "original"))
     print("Verified movie metadata reuse and invalidation passed")
 }
+
+do {
+    let costly = WorkflowNode(.decode), clip = WorkflowNode(.silence), control = WorkflowNode(.toggle)
+    let selector = WorkflowNode(.choose), sink = WorkflowNode(.preview)
+    var g = WorkflowGraph()
+    g.nodes = [sink, selector, control, costly, clip]
+    g.nodes[2].values["Input"] = "B"
+    try g.connect(costly.id, selector.id, 0)
+    try g.connect(clip.id, selector.id, 1)
+    try g.connect(control.id, selector.id, 2)
+    try g.connect(selector.id, sink.id, 0)
+    let selected = try g.executionPlan(outputs: [sink.id])
+    precondition(selected.nodes.map(\.id) == [clip.id, control.id, selector.id, sink.id])
+    precondition(selected.incoming[selector.id]?.map(\.slot) == [1, 2] && selected.uses[costly.id] == nil)
+    precondition((try? g.executionPlan(outputs: [])) == nil)
+    precondition((try? g.executionPlan(outputs: [UUID()])) == nil)
+    precondition((try? g.executionPlan(outputs: [sink.id, costly.id])) == nil)
+    var cyclic = g
+    cyclic.nodes[3].kind = .gain
+    cyclic.links.append(NodeConnection(from: selector.id, to: costly.id, slot: 0))
+    precondition((try? cyclic.executionPlan(outputs: [sink.id])) == nil)
+    g.nodes[2].values["Input"] = "C"
+    precondition((try? g.executionPlan(outputs: [sink.id])) == nil)
+    g.nodes[2].values["Input"] = "A"
+    precondition((try? g.executionPlan(outputs: [sink.id])) == nil)
+    try g.connect(clip.id, selector.id, 0)
+    g.nodes[1].bypass = true
+    let bypass = try g.executionPlan(outputs: [sink.id])
+    precondition(bypass.nodes.map(\.id) == [clip.id, selector.id, sink.id])
+    precondition(bypass.incoming[selector.id]?.map(\.slot) == [0])
+    let gain = WorkflowNode(.gain)
+    try g.insert(gain, at: sink.id, slot: 0)
+    precondition(g.upstream(sink.id, 0) == gain.id && g.upstream(gain.id, 0) == selector.id)
+    let previous = g
+    do { try g.insert(WorkflowNode(.seed), at: sink.id, slot: 0); fatalError("Invalid splice") } catch {}
+    precondition(g == previous)
+    let other = WorkflowNode(.preview)
+    try g.insert(other, at: clip.id, slot: nil)
+    let shared = try g.executionPlan(outputs: [sink.id, other.id])
+    precondition(shared.uses[clip.id] == 2)
+    print("Branch selection, shared dependencies, bypass, hidden cycles and atomic insertion passed")
+}
+
+for template in StudioTemplate.allCases {
+    var g = template.graph()
+    if g.dialogueChain { continue }
+    g.nodes.reverse()
+    g.layout()
+    var columns = [UUID: Int](), rows = [Int: CGFloat]()
+    for node in try g.ordered() {
+        let col = (g.links.filter { $0.to == node.id }.compactMap { columns[$0.from] }.max() ?? -1) + 1
+        precondition(node.position == CGPoint(x: CGFloat(col) * 310, y: rows[col, default: 0]))
+        columns[node.id] = col
+        rows[col, default: 0] += node.height + 38
+    }
+}
+print("Indexed layout agrees with reference traversal across reversed templates")
+
+do {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    var music = WorkflowMemo(root: root), dubbing = WorkflowMemo(root: root)
+    music.limit = 80
+    dubbing.limit = 80
+    try music.prepare()
+    try dubbing.prepare()
+    let input: [Float] = [1, -0.2, 0]
+    try music.store(input, frames: 1, key: "x")
+    let file = root.appendingPathComponent("x.tensor")
+    let stamp = try MovieMemo.stamp(file)
+    try dubbing.store(input, frames: 1, key: "x")
+    let repeated = try MovieMemo.stamp(file)
+    precondition(repeated == stamp && dubbing.used == 80)
+    try dubbing.store(input, frames: 1, key: "y")
+    precondition(dubbing.tensor("y") == nil)
+    try Data(repeating: 1, count: 8).write(to: file)
+    precondition(music.tensor("x") == nil)
+    try music.store(input, frames: 1, key: "x")
+    precondition(music.used == 80 && music.tensor("x")?.samples == input)
+    try music.store([1], frames: 2, key: "x")
+    try dubbing.prepare()
+    precondition(dubbing.used == 72 && dubbing.tensor("x")?.frames == 2)
+    try dubbing.purge()
+    try music.prepare()
+    try music.store([.nan], frames: 3, key: "x")
+    for invalid in [-1, 0, Int.max] { try music.store([0], frames: invalid, key: "x") }
+    precondition(music.used == 0 && music.tensor("x") == nil)
+    print("Shared quota, no-write reuse, repair at capacity, purge and invalid tensor rejection passed")
+}
+
+do {
+    let key = try WorkflowFingerprint.dialogue(dialogue)
+    var display = dialogue
+    display.title = "Renamed"
+    display.peaks = [0.5]
+    let unchanged = try WorkflowFingerprint.dialogue(display)
+    precondition(unchanged == key)
+    for index in 0..<5 {
+        var copy = dialogue
+        switch index {
+        case 0: copy.cues[0].source += "!"
+        case 1: copy.cues[0].translation = "Translation"
+        case 2: copy.cues[0].start += 1
+        case 3: copy.voices["A"] = DubVoice(identifier: "voice")
+        default: copy.denoise = true
+        }
+        let edited = try WorkflowFingerprint.dialogue(copy)
+        precondition(edited != key)
+    }
+    print("Dialogue, timing, voice and recognition settings invalidate stale results")
+}
+
+do {
+    let fm = FileManager.default
+    let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: dir) }
+    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    func file(_ ext: String) -> URL { dir.appendingPathComponent(UUID().uuidString + "." + ext) }
+    let playing = file("wav"), obsolete = file("wav"), alias = file("m4a")
+    let retained = [playing, file("mov"), file("tensor"), dir.appendingPathComponent("take.wav")]
+    for file in retained + [obsolete] { try Data([1]).write(to: file) }
+    try fm.createSymbolicLink(at: alias, withDestinationURL: playing)
+    try RenderScratch.reclaim(in: dir, protecting: [playing])
+    precondition(!fm.fileExists(atPath: obsolete.path))
+    precondition((retained + [alias]).allSatisfy { fm.fileExists(atPath: $0.path) })
+    print("Scratch cleanup preserves playback, unowned audio, symbolic links and non-audio output")
+}
