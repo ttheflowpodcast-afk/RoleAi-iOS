@@ -76,7 +76,7 @@ final class DubQwen {
 
     init(report: @Sendable (String) -> Void) async throws {
         report("Qwen3-ASR · Tokenizer")
-        try DubNeural.check(headroom: 1980)
+        try DubNeural.check(headroom: DubNeural.fullyLoaded(.qwen) ? 800 : 1980)
         let root = DubPack.qwen.root
         codec = try DubTextCodec(folder: root, speech: true)
         embedding = try Data(contentsOf: root.appendingPathComponent("embeddings.bin"), options: .alwaysMapped)

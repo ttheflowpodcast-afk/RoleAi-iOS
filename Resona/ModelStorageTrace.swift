@@ -22,7 +22,7 @@ final class ModelStorageTrace: @unchecked Sendable {
             return caches + temporary
         }
     }
-    enum Outcome: Sendable { case reused, completed, failed, cancelled }
+    enum Outcome: Sendable { case reused, completed, failed, cancelled, blocked }
     struct Entry: Identifiable, Sendable {
         let id = UUID()
         let date = Date()
@@ -30,6 +30,7 @@ final class ModelStorageTrace: @unchecked Sendable {
         let outcome: Outcome
         let before: Snapshot?
         let after: Snapshot?
+        var summary = false
     }
     private let lock = NSLock()
     private let support: URL
@@ -38,6 +39,8 @@ final class ModelStorageTrace: @unchecked Sendable {
     private var history = [Entry]()
     private static let alertKey = "ModelStorage.Growth.v1"
     static let threshold: Int64 = 512 * 1_048_576
+    private static let rebuildKey = "ModelStorage.Rebuilds.v1"
+    private var rebuilds: [String: Int]
     private var alerts: [String: Int64]
     var entries: [Entry] { lock.withLock { history } }
     var paused: [String] { lock.withLock { alerts.filter { $0.value < 0 }.keys.sorted() } }
@@ -46,6 +49,7 @@ final class ModelStorageTrace: @unchecked Sendable {
          temporary: URL = FileManager.default.temporaryDirectory, preferences: UserDefaults = .standard) {
         self.support = support
         self.preferences = preferences
+        rebuilds = preferences.dictionary(forKey: Self.rebuildKey) as? [String: Int] ?? [:]
         alerts = (preferences.dictionary(forKey: Self.alertKey) as? [String: NSNumber] ?? [:]).mapValues(\.int64Value)
         folders = [
             .speech: support.appendingPathComponent("SpeechModels"),
@@ -74,25 +78,25 @@ final class ModelStorageTrace: @unchecked Sendable {
     func resume(_ stage: String) {
         lock.withLock {
             alerts.removeValue(forKey: stage)
+            rebuilds.removeValue(forKey: stage)
+            preferences.set(rebuilds, forKey: Self.rebuildKey)
             preferences.set(alerts, forKey: Self.alertKey)
         }
     }
 
-    /// Persist a single high-water mark only after a large increase. A first
-    /// specialization can be legitimate. A second, cumulative increase pauses
-    /// future cold opens of this configuration. Warm handles remain usable.
+    /// Guard both cumulative growth and repeated rebuilding after purges.
+    /// Write counters only on a large increase. Warm handles remain usable.
     func observe(_ stage: String, before: Snapshot, after: Snapshot, failed: Bool = false) {
         guard let start = before.scratch, let end = after.scratch,
               end - start >= Self.threshold else { return }
         lock.withLock {
-            if failed {
-                // Never retry another compute configuration automatically after
-                // an unsuccessful native open has already left a large cache.
-                alerts[stage] = -1
-            } else if let previous = alerts[stage] {
-                guard previous >= 0, end - previous >= Self.threshold else { return }
-                alerts[stage] = -1
-            } else { alerts[stage] = end }
+            let previous = alerts[stage]
+            guard (previous ?? 0) >= 0 else { return }
+            let repeats = min(3, max(0, rebuilds[stage] ?? (previous == nil ? 0 : 1))) + 1
+            rebuilds[stage] = repeats
+            let cumulative = previous.map { end - $0 >= Self.threshold } ?? false
+            alerts[stage] = failed || cumulative || repeats >= 3 ? -1 : (previous ?? end)
+            preferences.set(rebuilds, forKey: Self.rebuildKey)
             preferences.set(alerts, forKey: Self.alertKey)
         }
     }
@@ -111,7 +115,7 @@ final class ModelStorageTrace: @unchecked Sendable {
     func finish(_ stage: String, from start: Snapshot, outcome: Outcome, cold: Bool = false) {
         let end = snapshot()
         if cold { observe(stage, before: start, after: end, failed: outcome == .failed) }
-        append(Entry(stage: stage, outcome: outcome, before: start, after: end))
+        append(Entry(stage: stage, outcome: outcome, before: start, after: end, summary: !cold))
     }
 
     /// SwiftUI translation sessions must stay on their originating actor.
@@ -137,19 +141,20 @@ final class ModelStorageTrace: @unchecked Sendable {
         }
     }
 
-    func beginColdOpen(_ stage: String) throws -> Snapshot {
+    func beginColdOpen(_ stage: String, minimumFree: Int64 = StorageBudget.reserve) throws -> Snapshot {
         if paused.contains(stage) {
             throw ModelStoragePause(stage: stage)
         }
         let start = snapshot()
-        if let free = start.free, free < StorageBudget.reserve {
-            throw ModelStoragePause(stage: stage, lowSpace: true)
+        if let free = start.free, free < minimumFree {
+            append(Entry(stage: stage, outcome: .blocked, before: start, after: start))
+            throw ModelStoragePause(stage: stage, required: minimumFree, available: free)
         }
         return start
     }
 
-    func open<T>(_ stage: String, _ operation: () throws -> T) throws -> T {
-        let start = try beginColdOpen(stage)
+    func open<T>(_ stage: String, minimumFree: Int64 = StorageBudget.reserve, _ operation: () throws -> T) throws -> T {
+        let start = try beginColdOpen(stage, minimumFree: minimumFree)
         do {
             let value = try operation()
             finish(stage, from: start, outcome: .completed, cold: true)
@@ -167,9 +172,15 @@ final class ModelStorageTrace: @unchecked Sendable {
 
 struct ModelStoragePause: LocalizedError, Sendable {
     let stage: String
-    var lowSpace = false
+    var required: Int64?
+    var available: Int64?
     var errorDescription: String? {
-        if lowSpace { return stage + " · Keep 4 GB free · اترك ٤ غيغابايت فارغة لفتح النموذج" }
+        if let required, let available {
+            let needed = required.formatted(.byteCount(style: .file))
+            let free = available.formatted(.byteCount(style: .file))
+            return stage + " · Free now " + free + " · Required " + needed +
+                " · المساحة الفارغة الآن " + free + " · المطلوب " + needed + " · توقف الفتح قبل تحميل المكوّن"
+        }
         return stage + " · Large cache increase. Review Settings → Storage before retrying. · زاد التخزين المؤقت بشكل كبير. راجع الإعدادات ← مساحة التخزين قبل إعادة المحاولة."
     }
 }

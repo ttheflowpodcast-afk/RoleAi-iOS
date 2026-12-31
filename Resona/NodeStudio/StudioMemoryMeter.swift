@@ -2,7 +2,10 @@ import Darwin
 import os
 import SwiftUI
 
-private extension StudioMemory {
+struct StudioMemoryReading {
+    let footprint: StudioMemory
+    let resident: UInt64
+
     static func current() -> Self? {
         var info = task_vm_info_data_t()
         let capacity = MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size
@@ -12,8 +15,10 @@ private extension StudioMemory {
                 task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
             }
         }
-        guard status == KERN_SUCCESS else { return nil }
-        return Self(footprint: UInt64(info.phys_footprint), physical: ProcessInfo.processInfo.physicalMemory)
+        guard status == KERN_SUCCESS,
+              let footprint = StudioMemory(footprint: UInt64(info.phys_footprint),
+                                           physical: ProcessInfo.processInfo.physicalMemory) else { return nil }
+        return Self(footprint: footprint, resident: UInt64(info.resident_size))
     }
 }
 
@@ -25,7 +30,7 @@ struct StudioMemoryMeter: View {
     var body: some View {
         if phase == .active {
             TimelineView(.periodic(from: .now, by: active ? 1 : 5)) { _ in
-                meter(StudioMemory.current())
+                meter(StudioMemoryReading.current()?.footprint)
             }
         } else {
             meter(nil)

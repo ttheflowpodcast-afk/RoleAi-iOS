@@ -36,7 +36,7 @@ struct DubSpeech: DubRecognizer {
               input.processingFormat.channelCount == 1 else { throw Issue("Check input audio · تحقق من ملف الصوت") }
         let mode = try (DubRecognition(rawValue: project.recognition ?? "") ?? .automatic)
             .resolve(whisper: DubPack.whisper.installed, omni: DubPack.omni.installed, locale: project.source, qwen: DubPack.qwen.installed)
-        if mode == .apple { DubNeural.releaseMemory() }
+        if mode == .apple { DubNeural.releaseIfNeeded() }
         else if let pending = DubModelGate.shared.current {
             update(DubUpdate("Finishing previous load · " + pending, loading: true))
             try await DubModelGate.shared.waitUntilIdle(limit: .seconds(12))

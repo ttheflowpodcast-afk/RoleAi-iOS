@@ -23,7 +23,7 @@ enum LocalModelStore {
     static func plan(_ url: URL, mode: String, configuration: MLModelConfiguration) async throws -> MLComputePlan {
         let label = "MLComputePlan · " + url.deletingPathExtension().lastPathComponent + " · " + mode
         let trace = ModelStorageTrace.shared
-        let before = try trace.beginColdOpen(label)
+        let before = try trace.beginColdOpen(label, minimumFree: StorageBudget.openingReserve(weightBytes: StorageBudget.modelWeights(url)))
         var outcome = ModelStorageTrace.Outcome.failed
         defer { trace.finish(label, from: before, outcome: outcome, cold: true) }
         let plan = try await MLComputePlan.load(contentsOf: url, configuration: configuration)
@@ -41,14 +41,36 @@ enum LocalModelStore {
         return try MLModel(contentsOf: cache, configuration: configuration)
     }
 
+    static func whisperContract(_ model: MLModel, name: String) -> Bool {
+        let contract: (String, [Int])
+        switch name {
+        case "TextDecoder.mlmodelc": contract = ("logits", [1, 1, 51866])
+        case "AudioEncoder.mlmodelc": contract = ("encoder_output_embeds", [1, 1280, 1, 1500])
+        case "MelSpectrogram.mlmodelc": contract = ("melspectrogram_features", [1, 128, 1, 3000])
+        default: return false
+        }
+        let output = model.modelDescription.outputDescriptionsByName[contract.0]
+        return output?.multiArrayConstraint?.shape.map(\.intValue) == contract.1
+    }
+
+    static var shouldTrim: Bool {
+        #if os(iOS)
+        let state = ProcessInfo.processInfo.thermalState
+        return state == .critical || os_proc_available_memory() < 640 * 1_048_576
+        #else
+        return false
+        #endif
+    }
+
     static var canRetain: Bool {
         #if os(iOS)
-        ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue &&
-            os_proc_available_memory() >= 1024 * 1_048_576
+        !shouldTrim
         #else
         true
         #endif
     }
+
+    static var idleCount: Int { Network.pool.count }
 
     static func releaseIdle() {
         Network.pool.clear()
@@ -57,7 +79,7 @@ enum LocalModelStore {
     /// Exclusive leases for the voice, lab and music workers. Returning a
     /// network never shares live prediction buffers between two jobs.
     final class Network {
-        fileprivate static let pool = IdleModelPool<Handle>(limit: 512 * 1_048_576)
+        fileprivate static let pool = IdleModelPool<Handle>(limit: ModelRetention.poolLimit(physical: ProcessInfo.processInfo.physicalMemory))
         fileprivate struct Handle: @unchecked Sendable { let model: MLModel }
         private let handle: Handle
         private let lease: IdleModelPool<Handle>.Lease?
@@ -82,14 +104,16 @@ enum LocalModelStore {
                 handle = Handle(model: try MLModel(contentsOf: url, configuration: configuration))
                 return
             }
-            let mayReuse = reuse && LocalModelStore.canRetain
-            let request = mayReuse ? Self.pool.checkout(url, variant: stage) : nil
+            // Try a compatible handle before considering a new specialization.
+            let request = reuse ? Self.pool.checkout(url, variant: stage) : nil
+            if LocalModelStore.shouldTrim { Self.pool.clear() }
             lease = request?.lease
             if let hit = request?.value {
                 trace.reuse(stage)
                 handle = hit
             } else {
-                handle = try trace.open(stage) {
+                let reserve = StorageBudget.openingReserve(weightBytes: StorageBudget.modelWeights(url))
+                handle = try trace.open(stage, minimumFree: reserve) {
                     Handle(model: try MLModel(contentsOf: url, configuration: configuration))
                 }
             }

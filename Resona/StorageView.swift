@@ -2,6 +2,7 @@ import SwiftUI
 
 private struct StorageReport: Sendable {
     var free: Int64?
+    var important: Int64?
     var packs = [DubPack: Int64]()
     var music: Int64 = 0
     var derived: Int64 = 0
@@ -18,6 +19,7 @@ private actor StorageReader {
         var report = StorageReport()
         let support = URL.applicationSupportDirectory
         report.free = StorageBudget.free(at: .temporaryDirectory)
+        report.important = StorageBudget.importantCapacity(at: .temporaryDirectory)
         let folders = FileManager.default.fileExists(atPath: support.path)
             ? try FileManager.default.contentsOfDirectory(at: support, includingPropertiesForKeys: nil) : []
         for folder in folders {
@@ -91,13 +93,17 @@ struct ResonaStorageView: View {
             if let report {
                 if let free = report.free {
                     Section {
-                        LabeledContent(arabic ? "المتاح على الجهاز" : "Free on device", value: size(free))
+                        LabeledContent(arabic ? "فارغ الآن" : "Free now", value: size(free))
                             .font(.headline.monospacedDigit())
+                        if let important = report.important, important > free {
+                            LabeledContent(arabic ? "متاح للملفات المهمة" : "Available for important files", value: size(important))
+                        }
                     } footer: {
-                        Text(arabic ? "المساحات تقديرية وقد تتشارك بعض الملفات المساحة نفسها. لا تقيس هذه الأرقام إجمالي الكتابة على شريحة التخزين." :
-                            "These estimates can include shared blocks. They do not measure lifetime writes to flash storage.")
+                        Text(arabic ? "قد يحتسب iOS مساحة يمكنه استعادتها. يعتمد فتح النماذج على المساحة الفارغة فعليًا. لا تقيس هذه الأرقام الكتابة على شريحة التخزين." :
+                            "iOS may include reclaimable space. Model checks use immediately free space. These estimates do not measure flash writes.")
                     }
                 }
+                ModelMemorySection(arabic: arabic)
                 Section(arabic ? "نماذج الدبلجة" : "Dubbing models") {
                     ForEach(DubPack.allCases) { pack in
                         LabeledContent(pack.title, value: size(report.packs[pack] ?? 0))
@@ -158,6 +164,37 @@ struct ResonaStorageView: View {
     }
 }
 
+private struct ModelMemorySection: View {
+    let arabic: Bool
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        Section {
+            if phase == .active {
+                TimelineView(.periodic(from: .now, by: 2)) { _ in
+                    VStack(spacing: 12) {
+                        if let reading = StudioMemoryReading.current() {
+                            LabeledContent(arabic ? "بصمة التطبيق" : "App footprint",
+                                           value: Int64(reading.footprint.bytes).formatted(.byteCount(style: .memory)))
+                            LabeledContent(arabic ? "الذاكرة المقيمة" : "Resident memory",
+                                           value: Int64(reading.resident).formatted(.byteCount(style: .memory)))
+                        }
+                        let count = DubNeural.retainedCount + LocalModelStore.idleCount
+                        LabeledContent(arabic ? "مكوّنات جاهزة لإعادة الاستخدام" : "Reusable model components",
+                                       value: count.formatted())
+                    }
+                    .monospacedDigit()
+                }
+            }
+        } header: {
+            Text(arabic ? "ذاكرة التطبيق" : "App memory")
+        } footer: {
+            Text(arabic ? "تشمل الذاكرة المقيمة صفحات الملفات المحمّلة في RAM. يتحكّم iOS في بقائها. لا تجمع الرقمين. عند إنهاء التطبيق تتحرّر ذاكرته." :
+                "Resident memory includes mapped pages in RAM. iOS controls their lifetime. The figures overlap. Terminating the app releases its memory.")
+        }
+    }
+}
+
 private struct ModelStorageHistory: View {
     let arabic: Bool
     @State private var entries: [ModelStorageTrace.Entry] = []
@@ -201,6 +238,7 @@ private struct ModelStorageHistory: View {
         case .reused: arabic ? "إعادة استخدام من RAM" : "Reused from RAM"
         case .completed: arabic ? "اكتمل" : "Completed"
         case .cancelled: arabic ? "أُلغي" : "Cancelled"
+        case .blocked: arabic ? "توقف قبل الفتح" : "Stopped before opening"
         case .failed: arabic ? "فشل" : "Failed"
         }
     }
@@ -232,6 +270,8 @@ private struct ModelStorageHistory: View {
                     LabeledContent(name(area), value: difference(b.change(from: a, in: area)))
                 }
                 if let old = a.free, let new = b.free {
+                    LabeledContent(arabic ? "فارغ قبل العملية" : "Free before", value: size(old))
+                    LabeledContent(arabic ? "فارغ بعد العملية" : "Free after", value: size(new))
                     LabeledContent(arabic ? "تغيّر المساحة الحرة للجهاز" : "Change in device free space",
                                    value: difference(new - old))
                 }
@@ -264,8 +304,8 @@ private struct ModelStorageHistory: View {
                     }
                 } header: { Text(arabic ? "حماية التخزين" : "Storage protection") }
                 footer: {
-                    Text(arabic ? "أوقفنا الفتح من القرص بعد زيادة بمقدار 512 MiB أو أكثر رافقت فشل التحميل أو تكررت وتراكمت. لم تُحذَف ملفاتك." :
-                        "Cold loading paused after a cache increase of at least 512 MiB during a failed load or two cumulative increases of that size. All files are preserved.")
+                    Text(arabic ? "أوقفنا الفتح من القرص بعد زيادة بمقدار 512 MiB أو أكثر رافقت فشل التحميل أو تراكمت مرتين أو تكرّرت ثلاث مرات حتى بعد تفريغ الذاكرة المؤقتة. لم تُحذَف ملفاتك." :
+                        "Cold loading paused after a cache increase of at least 512 MiB during a failed load, two cumulative increases or three rebuilds of that size. All files are preserved.")
                 }
             }
             Section {
@@ -273,7 +313,13 @@ private struct ModelStorageHistory: View {
                     Text(arabic ? "شغّل نموذجًا ثم ارجع هنا لمقارنة المساحة." : "Run a model and return to compare storage.")
                         .foregroundStyle(.secondary)
                 }
-                ForEach(entries) { entry in row(entry) }
+                ForEach(entries.filter { !$0.summary }) { entry in row(entry) }
+                let summaries = entries.filter { $0.summary }
+                if !summaries.isEmpty {
+                    DisclosureGroup(arabic ? "ملخّصات متداخلة" : "Overlapping job totals") {
+                        ForEach(summaries) { entry in row(entry) }
+                    }
+                }
             } header: { Text(arabic ? "الجلسة الحالية" : "Current session") }
             footer: {
                 Text(arabic ? "يعرض كل سطر تغيّر حجم المجلدات المقاسة أثناء العملية. قد تتداخل المراحل، فلا تجمع الأرقام. تتأثر المساحة الحرة بتطبيقات أخرى أيضًا. هذه القياسات لا تحصي الكتابة الفعلية على شريحة التخزين." :

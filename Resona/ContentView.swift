@@ -490,8 +490,12 @@ struct ContentView: View {
             audio.memoryPressure()
         }
         .onChange(of: phase) { _, state in
-            if state == .background { LocalModelStore.releaseIdle(); DubNeural.releaseMemory() }
-            if state == .background && !audio.busy && !audio.recording && !streaming &&
+            // A scene transition alone is not a memory warning. Preserve warm
+            // handles through suspension, but never keep them under pressure.
+            guard state == .background, LocalModelStore.shouldTrim else { return }
+            LocalModelStore.releaseIdle()
+            DubNeural.releaseMemory()
+            if !audio.busy && !audio.recording && !streaming &&
                 audio.active == nil && !audio.playingPreview && !musicStudio {
                 audio.releaseCache()
             }
@@ -508,7 +512,7 @@ struct ContentView: View {
         .confirmationDialog(tr("اخفض مستوى صوت الهاتف لتجنّب الصدى. السماعات أفضل للبث.", "Lower phone volume to prevent feedback. Headphones are recommended."), isPresented: $confirmSpeaker, titleVisibility: .visible) {
             Button(tr("بدء البث عبر المكبّر","Start on speaker")) { beginLive() }
         }
-        .fullScreenCover(isPresented:$dubStudio, onDismiss: { DubNeural.releaseMemory() }) {
+        .fullScreenCover(isPresented:$dubStudio, onDismiss: { DubNeural.releaseIfNeeded() }) {
             DubStudio(audio:audio,language:language)
                 .environment(\.layoutDirection,english ? .leftToRight : .rightToLeft)
         }

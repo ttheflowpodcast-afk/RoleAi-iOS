@@ -133,7 +133,7 @@ final class ACEStep {
         if mode == "CPU + ANE" || mode == "CPU" {
             report("Qwen3 · CPU · 0/28")
             let url = ACEPackage.root.appendingPathComponent("text_encoder.mlpackage/Data/com.apple.CoreML/weights/weight.bin")
-            let encoder = try ModelStorageTrace.shared.open("ACE-Step · Qwen3 · CPU") { try ACEText(url:url) }
+            let encoder = try ModelStorageTrace.shared.open("ACE-Step · Qwen3 · CPU", minimumFree: 0) { try ACEText(url:url) }
             states = try encoder.encode(textIDs) { layer in
                 report("Qwen3 · CPU · \(layer)/28")
             }
@@ -246,7 +246,7 @@ final class ACEStep {
         let velocity:([Float],Float,Int,(Int,Int,Int)->Void) throws -> [Float]
         if Self.streamsDiT(mode) {
             let file = ACEPackage.root.appendingPathComponent("dit.mlpackage/Data/com.apple.CoreML/weights/weight.bin")
-            let dit = try ModelStorageTrace.shared.open("ACE-Step · DiT · CPU") {
+            let dit = try ModelStorageTrace.shared.open("ACE-Step · DiT · CPU", minimumFree: 0) {
                 try ACEDiT(url:file,states:condition.states,empty:empty,guidance:guidance)
             }
             velocity = { latent,t,step,report in

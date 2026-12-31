@@ -22,6 +22,33 @@ enum StorageBudget {
         return bytes.int64Value
     }
 
+    // Disk preflight for *existing* model bundles. Installation, new
+    // compilation and media writes still reserve 4 GB in addition to the file.
+    static func openingReserve(weightBytes: Int64?) -> Int64 {
+        guard let bytes = weightBytes, bytes > 0, bytes < reserve else { return reserve }
+        // Allow for a second packed representation and transient compiler data.
+        return min(reserve, max(512_000_000, bytes * 2 + 256_000_000))
+    }
+
+    static func modelWeights(_ url: URL) -> Int64? {
+        let name = url.pathExtension == "mlpackage"
+            ? "Data/com.apple.CoreML/weights/weight.bin" : "weights/weight.bin"
+        let file = url.appendingPathComponent(name)
+        guard let metadata = try? FileManager.default.attributesOfItem(atPath: file.path) else { return nil }
+        return (metadata[.size] as? NSNumber)?.int64Value
+    }
+
+    // iOS may count purgeable space as available for important files. Report
+    // it separately. Never allocate a model cache against those estimates.
+    static func importantCapacity(at folder: URL) -> Int64? {
+        #if os(iOS)
+        return try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+            .volumeAvailableCapacityForImportantUsage
+        #else
+        return nil
+        #endif
+    }
+
     static func allows(free: Int64, additional: Int, pending: Int = 0) -> Bool {
         guard free >= reserve, additional >= 0, pending >= 0 else { return false }
         return free - reserve - Int64(additional) >= Int64(pending)

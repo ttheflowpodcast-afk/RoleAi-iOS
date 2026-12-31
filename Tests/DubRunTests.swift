@@ -200,6 +200,23 @@ extension DubRunTests {
             if run == 1 || run == 10 { print("Fixture retry", run, "delta bytes", (end.total ?? 0) - (prepared.total ?? 0)) }
         }
         precondition(trace.entries.filter { $0.outcome == .reused }.count == 20)
+        precondition(bank.count(for: "Speech") == 2 && bank.count(for: "Other") == 0)
+        let warm = try await gate.component("Decoder", key: "CPU", slot: first, limit: .seconds(2),
+                                            trace: trace, minimumFree: Int64.max, retain: { _ in true }) {
+            fatalError("Warm lookup opened a bundle")
+        }
+        precondition(warm == 1)
+        do {
+            _ = try await gate.component("Cold", key: "CPU", slot: DubWarmSlot<Int>(), limit: .seconds(2),
+                                         trace: trace, minimumFree: Int64.max, retain: { _ in true }) {
+                fatalError("Storage guard did not run before opening")
+            }
+            fatalError("No space error")
+        } catch let error as ModelStoragePause {
+            precondition(error.required == Int64.max && error.available != nil)
+        }
+        precondition(trace.entries.first?.outcome == .blocked)
+        precondition(DubLoadPolicy.openingLimit("TextDecoder.mlmodelc", weightBytes: 1_813_201_716) == .seconds(125))
         let changed = try await gate.component("Encoder", key: "ANE", slot: second, limit: .seconds(2),
                                                trace: trace, retain: { _ in false }) { 9 }
         precondition(changed == 9 && !second.contains("ANE") && first.contains("CPU"))
@@ -229,6 +246,16 @@ extension DubRunTests {
         } catch is ModelStoragePause {}
         reopened.resume("X")
         precondition(reopened.paused.isEmpty)
+        for n in 1...3 {
+            let instance = ModelStorageTrace(support: root, cache: cache, temporary: tmp, preferences: defaults)
+            instance.observe("Rebuilt", before: checkpoint(0), after: checkpoint(1))
+            precondition(instance.paused == (n == 3 ? ["Rebuilt"] : []))
+            if n == 3 {
+                instance.resume("Rebuilt")
+                instance.observe("Rebuilt", before: checkpoint(0), after: checkpoint(1))
+                precondition(instance.paused.isEmpty)
+            }
+        }
         reopened.observe("Failed", before: checkpoint(0), after: checkpoint(1), failed: true)
         precondition(reopened.paused == ["Failed"])
         do {

@@ -65,7 +65,7 @@ jobs:
       - name: Measure repeated native Whisper loads on macOS
         if: inputs.storage_probe
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 14
         run: bash Scripts/test-model-storage.sh
       - name: Package and verify the unsigned IPA
         run: |

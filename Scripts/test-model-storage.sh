@@ -28,3 +28,4 @@ for name, size, sha, url in sorted(entries, key=lambda e: int(e[1])):
 print("StorageProbe verified all 17 pinned files")
 PY
 env NSUnbufferedIO=YES "$folder/check" "$folder"
+env NSUnbufferedIO=YES "$folder/check" "$folder" --relaunch

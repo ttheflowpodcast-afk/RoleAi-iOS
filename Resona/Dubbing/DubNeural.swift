@@ -17,11 +17,37 @@ enum DubNeural {
     private struct Opened: @unchecked Sendable { let model: MLModel }
     private static let components = DubComponentBank<Opened>()
 
-    static func prepare(_ pack: DubPack) {
-        LocalModelStore.releaseIdle()
-        components.select(pack.key)
+    // Small punctuation passes should not evict a complete speech pipeline.
+    private static let punctuation = DubComponentBank<Opened>()
+    private static func bank(_ pack: DubPack) -> DubComponentBank<Opened> {
+        pack == .marks ? punctuation : components
     }
-    static func releaseMemory() { components.select("") }
+    static var retainedCount: Int { components.count() + punctuation.count() }
+
+    static func prepare(_ pack: DubPack) {
+        if pack != .marks {
+            if os_proc_available_memory() < 2_600_000_000 { LocalModelStore.releaseIdle() }
+            if os_proc_available_memory() < 1_500_000_000 { punctuation.select("") }
+        }
+        bank(pack).select(pack.key)
+    }
+    static func releaseMemory() {
+        components.select("")
+        punctuation.select("")
+    }
+
+    static func releaseIfNeeded() {
+        if LocalModelStore.shouldTrim { releaseMemory() }
+    }
+
+    static func fullyLoaded(_ pack: DubPack) -> Bool {
+        switch pack {
+        case .whisper: return whisperReady
+        case .omni, .marks: return bank(pack).count(for: pack.key) == 1
+        case .qwen: return components.count(for: pack.key) == 5
+        case .proof: return components.count(for: pack.key) == 4
+        }
+    }
     static func dropWhisper(_ name: String) { components.cached(name)?.clear() }
 
     static var hasDecoder: Bool {
@@ -34,27 +60,19 @@ enum DubNeural {
     }
 
     private static func reusable(_ model: MLModel, pack: DubPack, name: String) -> Bool {
-        guard ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue,
-              os_proc_available_memory() >= 768 * 1_048_576 else { return false }
+        guard LocalModelStore.canRetain else { return false }
         if pack != .whisper {
             return !model.modelDescription.inputDescriptionsByName.isEmpty &&
                 !model.modelDescription.outputDescriptionsByName.isEmpty
         }
-        let contract: (String, [Int])
-        switch name {
-        case "TextDecoder.mlmodelc": contract = ("logits", [1, 1, 51866])
-        case "AudioEncoder.mlmodelc": contract = ("encoder_output_embeds", [1, 1280, 1, 1500])
-        case "MelSpectrogram.mlmodelc": contract = ("melspectrogram_features", [1, 128, 1, 3000])
-        default: return false
-        }
-        let output = model.modelDescription.outputDescriptionsByName[contract.0]
-        return output?.multiArrayConstraint?.shape.map(\.intValue) == contract.1
+        return LocalModelStore.whisperContract(model, name: name)
     }
 
     static func load(_ pack: DubPack, _ name: String, function: String? = nil,
                      cpu: Bool = false, report: @Sendable (String) -> Void) async throws -> MLModel {
         try check()
-        components.select(pack.key)
+        let selected = bank(pack)
+        selected.select(pack.key)
         let key = pack.key + ".cpu." + name + "." + ProcessInfo.processInfo.operatingSystemVersionString
         let cpuFirst = cpu || (pack != .whisper && UserDefaults.standard.bool(forKey: key))
         func preferCPU() {
@@ -71,10 +89,12 @@ enum DubNeural {
         func attempt(_ cpuOnly: Bool) async throws -> MLModel {
             try check()
             let units = cpuOnly ? "CPU" : "CPU + ANE"
-            let slot = components.slot(name + (function.map { "#" + $0 } ?? ""), family: pack.key)
+            let slot = selected.slot(name + (function.map { "#" + $0 } ?? ""), family: pack.key)
             report(component + " · " + units + (slot?.contains(units) == true ? " · RAM" : ""))
+            let bytes = StorageBudget.modelWeights(source)
             let result: Opened = try await DubModelGate.shared.component(
-                label, key: units, slot: slot, limit: DubLoadPolicy.limit(name),
+                label, key: units, slot: slot, limit: DubLoadPolicy.openingLimit(name, weightBytes: bytes),
+                minimumFree: StorageBudget.openingReserve(weightBytes: bytes),
                 retain: { reusable($0.model, pack: pack, name: name) }
             ) {
                 try autoreleasepool {
@@ -93,7 +113,6 @@ enum DubNeural {
             try Task.checkCancellation()
             // A driver that has not returned still owns the slot. Never open
             // another copy while waiting for it, even on a different device.
-            if case .expired = error, !cpuFirst { preferCPU() }
             guard DubLoadPolicy.retryOnCPU(error, alreadyCPU: cpuFirst) else { throw error }
             if source.pathExtension == "mlpackage" {
                 let compiled = source.deletingPathExtension().appendingPathExtension("mlmodelc")
@@ -167,7 +186,7 @@ final class DubProofModel {
 
     init(report: @Sendable (String) -> Void) async throws {
         report("Loading · Qwen3.5 · Tokenizer")
-        try DubNeural.check(headroom: 1850)
+        try DubNeural.check(headroom: DubNeural.fullyLoaded(.proof) ? 800 : 1850)
         let root = DubPack.proof.root
         codec = try DubTextCodec(folder: root, speech: false)
         embedding = try Data(contentsOf: root.appendingPathComponent("embed_weight.bin"), options: .alwaysMapped)

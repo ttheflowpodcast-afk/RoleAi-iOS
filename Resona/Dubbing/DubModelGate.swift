@@ -41,6 +41,7 @@ final class DubModelGate: @unchecked Sendable {
     // creation, including native work that outlives its original waiter.
     func component<Value: Sendable>(_ label: String, key: String, slot: DubWarmSlot<Value>?,
                                     limit: Duration, trace: ModelStorageTrace = .shared,
+                                    minimumFree: Int64 = StorageBudget.reserve,
                                     retain: @escaping @Sendable (Value) -> Bool,
                                     create: @escaping @Sendable () throws -> Value) async throws -> Value {
         let stage = label + " · " + key
@@ -51,7 +52,7 @@ final class DubModelGate: @unchecked Sendable {
                 trace.reuse(stage)
                 return value
             }
-            let value = try trace.open(stage, create)
+            let value = try trace.open(stage, minimumFree: minimumFree, create)
             // Publish before releasing the gate even when the UI timed out.
             // A memory warning or model replacement invalidates this ticket.
             if let lease, retain(value) { slot?.store(value, key: key, ticket: lease.ticket) }
@@ -108,6 +109,13 @@ enum DubLoadPolicy {
         return file.hasSuffix(".mlpackage") ? .seconds(75) : .seconds(45)
     }
 
+    // A first native specialization can take much longer than a warm lookup.
+    // Stay below the 150s inactivity deadline of the parent transcription.
+    static func openingLimit(_ file: String, weightBytes: Int64?) -> Duration {
+        if let weightBytes, weightBytes >= 512 * 1_048_576 { return .seconds(125) }
+        return limit(file)
+    }
+
     static func retryOnCPU(_ error: DubLoadError, alreadyCPU: Bool) -> Bool {
         if case .failed = error { return !alreadyCPU }
         return false
@@ -126,6 +134,8 @@ final class DubWarmSlot<Value: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
     private var generation: UInt64 = 0
     private var idle: (key: String, value: Value)?
+
+    var occupied: Bool { lock.withLock { idle != nil } }
 
     func contains(_ key: String) -> Bool { lock.withLock { idle?.key == key } }
 
@@ -182,6 +192,11 @@ final class DubComponentBank<Value: Sendable>: @unchecked Sendable {
             slots[name] = slot
             return slot
         }
+    }
+
+    func count(for requested: String? = nil) -> Int {
+        let current = lock.withLock { requested == nil || family == requested ? Array(slots.values) : [] }
+        return current.filter(\.occupied).count
     }
 
     func cached(_ name: String) -> DubWarmSlot<Value>? { lock.withLock { slots[name] } }

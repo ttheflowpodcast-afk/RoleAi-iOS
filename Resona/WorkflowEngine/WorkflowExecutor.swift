@@ -146,7 +146,6 @@ actor WorkflowExecutor {
         let usesACE = plan.contains { $0.kind == .model }
         if usesACE {
             try ACEPackage.access.acquire()
-            DubNeural.releaseMemory()
         }
         defer {
             if usesACE { ace.unload(); ACEPackage.access.release() }
@@ -185,11 +184,22 @@ actor WorkflowExecutor {
                     guard let project = assets.dubbing else { throw Issue("Open Dubbing Studio · افتح استوديو الدبلجة") }
                     external = [try WorkflowFingerprint.dialogue(project)]
                     if project.video != nil {
-                        external.append((try? MovieMemo.stamp(project.analysis)) ?? "missing")
+                        external.append((try? WorkflowFingerprint.analysisStamp(project.analysis)) ?? "missing")
+                        if project.denoise == true { external.append(String(DubAnalysis.canClean)) }
+                        if project.groupSpeakers == true { external.append(String(DubAnalysis.canGroup)) }
                     }
                     if project.cues.isEmpty {
-                        external += [String(DubPack.whisper.installed), String(DubPack.omni.installed), String(DubPack.qwen.installed)]
+                        for pack in [DubPack.whisper, .omni, .qwen] where pack.installed {
+                            external.append(pack.key)
+                            external += pack.files.map(\.sha)
+                        }
                     }
+                } else if node.kind == .verifySpeech, let project = deps[0]?.value.transcript {
+                    external = [try WorkflowFingerprint.dialogue(project), DubPack.qwen.key, String(DubPack.qwen.installed)]
+                    external += DubPack.qwen.files.map(\.sha)
+                    let cleaned = project.folder.appendingPathComponent("Clean.caf")
+                    let audio = project.denoise == true && fm.fileExists(atPath: cleaned.path) ? cleaned : project.analysis
+                    external.append((try? WorkflowFingerprint.analysisStamp(audio)) ?? "missing")
                 } else if node.kind == .dubMovie {
                     external = [assets.engine]
                 } else if node.kind == .transcribe {
@@ -223,7 +233,18 @@ actor WorkflowExecutor {
                 let mode = (try? deps[0]?.value.setting().text("Compute")) ?? ""
                 let reusable = ![StepKind.audio,.voice,.preview,.spectrum,.library,.reroute,.choose,.conversion,.dub].contains(node.kind)
                     && [.audio,.latent,.conditioning].contains(node.kind.output)
-                let hit = reusable ? restore(node,key:signature,mode:mode) : nil
+                let project = node.kind == .projectLines ? assets.dubbing : deps[0]?.value.transcript
+                let checkpoint: DialogueCheckpoint? = project.flatMap {
+                    node.bypass || $0.id != assets.dubbing?.id || external.contains("missing") ? nil :
+                        DialogueCheckpoint($0, kind: node.kind, signature: signature)
+                }
+                let hit: WorkflowValue?
+                if var saved = project, let cues = checkpoint?.restore() {
+                    saved.cues = cues
+                    hit = .transcript(saved, nil)
+                } else {
+                    hit = reusable ? restore(node,key:signature,mode:mode) : nil
+                }
                 if let hit {
                     value = hit
                 } else {
@@ -232,6 +253,15 @@ actor WorkflowExecutor {
                         report(RunEvent(id:id,state:message.hasPrefix("Loading · ") ? "Loading model" : "Processing",detail:message))
                     }
                     try Task.checkCancellation()
+                    if let checkpoint, let output = fresh.transcript {
+                        // Never commit a partial optional review as a successful pass.
+                        let mode = DubRecognition(rawValue: output.recognition ?? "")
+                        let unresolved = node.kind == .projectLines && output.cues.contains {
+                            $0.uncertain == true && ((mode == .qwen && $0.qwenSuggestion == nil) ||
+                                                   (mode == .review && $0.alternative == nil))
+                        }
+                        if !unresolved { checkpoint.save(output.cues) }
+                    }
                     value = reusable ? persist(fresh,key:signature,bypass:node.bypass) : fresh
                 }
                 try Task.checkCancellation()
@@ -282,6 +312,8 @@ actor WorkflowExecutor {
         let url = directory.appendingPathComponent(UUID().uuidString+"."+ext)
         var keep = false
         defer { if !keep && FileManager.default.fileExists(atPath:url.path) { try? FileManager.default.removeItem(at:url) } }
+        // Cached renders and model selectors require no heavyweight allocation.
+        if [.encode,.sample,.vaeEncode,.decode].contains(kind) { DubNeural.releaseMemory() }
         if [.encode,.sample,.vaeEncode,.decode,.transcribe].contains(kind),previousVoice {
             await assets.inference.reset()
             previousVoice = false

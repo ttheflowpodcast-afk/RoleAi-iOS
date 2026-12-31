@@ -25,11 +25,16 @@ struct CoreMLStorageCheck {
         let slot = DubWarmSlot<Loaded>()
         let url = root.appendingPathComponent("SpeechModels/" + name + ".mlmodelc")
         let gate = DubModelGate()
-        for i in 1...4 {
-            if i == 4 { slot.clear() }
+        guard let bytes = StorageBudget.modelWeights(url), bytes > 0 else { throw Issue("Missing weights") }
+        let reserve = StorageBudget.openingReserve(weightBytes: bytes)
+        print("StorageProbe", name, "weight bytes", bytes, "reserve", reserve)
+        let relaunch = CommandLine.arguments.contains("--relaunch")
+        for i in (relaunch ? 4...4 : 1...3) {
             let before = trace.snapshot()
             let loaded = try await gate.component(name, key: "CPU", slot: slot, limit: .seconds(160),
-                                                  trace: trace, retain: { _ in true }) {
+                                                  trace: trace, minimumFree: reserve, retain: {
+                LocalModelStore.whisperContract($0.model, name: url.lastPathComponent)
+            }) {
                 let config = MLModelConfiguration()
                 config.computeUnits = .cpuOnly
                 return Loaded(model: try LocalModelStore.speech(url, configuration: config))

@@ -122,7 +122,7 @@ struct MusicStudioView:View {
         }
         .onDisappear {
             StudioOrientation.music(false)
-            if p.dubbing == nil { DubNeural.releaseMemory() }
+            DubNeural.releaseIfNeeded()
             p.save()
             if p.busy { p.cancel("Studio closed") }
             if p.audio.active != nil { p.audio.stop() }

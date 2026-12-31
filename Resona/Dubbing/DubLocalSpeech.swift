@@ -11,8 +11,9 @@ struct DubLocalSpeech {
 
     func run(_ mode: DubRecognition) async throws -> [DubCue] {
         try DubLimits.check()
-        DubNeural.prepare(mode == .omni ? .omni : .whisper)
-        let required = DubWhisper.ready ? 805_306_368 :
+        let pack: DubPack = mode == .omni ? .omni : .whisper
+        DubNeural.prepare(pack)
+        let required = DubNeural.fullyLoaded(pack) ? 805_306_368 :
             (mode == .omni || DubNeural.hasDecoder ? 1_300_000_000 : 2_150_000_000)
         guard os_proc_available_memory() > required else {
             DubNeural.releaseMemory()
@@ -211,7 +212,7 @@ struct DubLocalSpeech {
     private func review(_ cues: inout [DubCue], indices: [Int]) async throws {
         try DubLimits.check()
         DubNeural.prepare(.omni)
-        guard os_proc_available_memory() > 1_300_000_000 else { throw Issue("RAM") }
+        guard os_proc_available_memory() > (DubNeural.fullyLoaded(.omni) ? 805_306_368 : 1_300_000_000) else { throw Issue("RAM") }
         let model = try await OmniDecoder { [update] detail in update(DubUpdate("OmniASR · " + detail, loading: true)) }
         let file = try AVAudioFile(forReading: audio)
         for (n, i) in indices.enumerated() {

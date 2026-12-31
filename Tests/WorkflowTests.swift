@@ -350,3 +350,40 @@ do {
     precondition((retained + [alias]).allSatisfy { fm.fileExists(atPath: $0.path) })
     print("Scratch cleanup preserves playback, unowned audio, symbolic links and non-audio output")
 }
+
+do {
+    let fm = FileManager.default
+    let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: dir) }
+    var p = DubProject(video: "Source.mov", duration: 3000, source: "ar-MA")
+    let sig = WorkflowFingerprint.digest(Data([1]))
+    let different = WorkflowFingerprint.digest(Data([2]))
+    let lines = [DubCue(start: 0, end: 999, source: "A private fixture")]
+    let checkpoint = DialogueCheckpoint(p, kind: .projectLines, signature: sig, root: dir)!
+    precondition(checkpoint.restore() == nil)
+    checkpoint.save(lines)
+    let file = dir.appendingPathComponent("RecognizedSpeech.v1")
+    let stamp = try WorkflowFingerprint.analysisStamp(file)
+    for _ in 1...10 {
+        let reopened = DialogueCheckpoint(p, kind: .projectLines, signature: sig, root: dir)!
+        precondition(reopened.restore() == lines)
+        reopened.save(lines)
+    }
+    precondition((try? WorkflowFingerprint.analysisStamp(file)) == stamp)
+    precondition(DialogueCheckpoint(p, kind: .projectLines, signature: different, root: dir)?.restore() == nil)
+    var recovered = lines
+    recovered[0].recoveryEngine = "Substitute"
+    checkpoint.save(recovered)
+    precondition(checkpoint.restore() == lines)
+    p.cues = lines
+    precondition(DialogueCheckpoint(p, kind: .projectLines, signature: sig, root: dir) == nil)
+    let reviewed = DialogueCheckpoint(p, kind: .verifySpeech, signature: different, root: dir)!
+    reviewed.save(lines)
+    var broken = try Data(contentsOf: file)
+    broken[65] ^= 1
+    try broken.write(to: file, options: .atomic)
+    precondition(checkpoint.restore() == nil && reviewed.restore() == lines)
+    precondition((try? WorkflowFingerprint.analysisStamp(file)) != stamp)
+    print("Dialogue result reuse across 10 opens, replacement, review isolation and integrity passed")
+}

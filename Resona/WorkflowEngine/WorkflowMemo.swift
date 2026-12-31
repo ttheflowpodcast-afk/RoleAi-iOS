@@ -31,6 +31,15 @@ struct WorkflowFingerprint: Encodable {
         return digest(try encoder.encode(content))
     }
 
+    /// Stable across sandbox relocation. Never include the user's path.
+    static func analysisStamp(_ url: URL) throws -> String {
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        guard let inode = attributes[.systemFileNumber] as? NSNumber,
+              let date = attributes[.modificationDate] as? Date,
+              let size = attributes[.size] as? NSNumber else { throw Issue("Missing file metadata") }
+        return [inode.stringValue, String(date.timeIntervalSince1970.bitPattern), size.stringValue].joined(separator: "|")
+    }
+
     static func file(_ url: URL) throws -> String {
         var sha = ModelDigest()
         let stream = try FileHandle(forReadingFrom:url)
@@ -187,11 +196,7 @@ final class MovieMemo: @unchecked Sendable {
     private var items = [(URL, String, String)]()
 
     static func stamp(_ url: URL) throws -> String {
-        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-        guard let inode = attributes[.systemFileNumber] as? NSNumber,
-              let date = attributes[.modificationDate] as? Date,
-              let size = attributes[.size] as? NSNumber else { throw Issue("Missing file metadata") }
-        return [url.path, inode.stringValue, String(date.timeIntervalSince1970.bitPattern), size.stringValue].joined(separator: "|")
+        try url.path + "|" + WorkflowFingerprint.analysisStamp(url)
     }
 
     func matches(_ url: URL, key: String) -> Bool {
