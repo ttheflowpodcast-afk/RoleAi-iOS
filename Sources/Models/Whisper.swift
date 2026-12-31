@@ -10,6 +10,7 @@ final class Whisper {
     private let locations: [Int]
     private let positions: [Float16]
     private let vocabulary: [Data]
+    private let ignored: [Int]
     private var handles = [String: MLModel]()
     private let depth = 8, width = 1280, limit = 224
 
@@ -32,6 +33,11 @@ final class Whisper {
         }
         guard entries.count == TimestampDecoder.eot else { throw Problem("Whisper · Token count") }
         vocabulary = entries
+        let special = Set(["♪", "♫", "♬", "♪♪", "♪♪♪", ">>", "<<", ">>>", "<<<", "[", "]", "(", ")", "{", "}", "<", ">", "##", "--", "---", "[[", "]]", "=", "#", "*", "_", "~", "|", "^"])
+        ignored = entries.indices.filter { index in
+            guard let text = String(data:entries[index],encoding:.utf8) else { return false }
+            return special.contains(text.trimmingCharacters(in:.whitespaces)) || index == 50256
+        }
     }
 
     static func check() throws {
@@ -124,7 +130,7 @@ final class Whisper {
         return input
     }
 
-    func recognize(_ samples: [Float], language: String, offset: Int, report: ProgressSink) throws -> [Line] {
+    func recognize(_ samples: [Float], language: String, offset: Int, englishTranslation: Bool = false, report: ProgressSink) throws -> [Line] {
         guard let locale = Languages.codes.firstIndex(of:language) else { throw Problem("Whisper · Language") }
         let mel = try spectrum.logMel(samples)
         var encoded = try array([1,128,1,3000])
@@ -148,7 +154,7 @@ final class Whisper {
         let valid = mask.dataPointer.assumingMemoryBound(to:Float16.self)
         valid[limit] = 0
         var decoder = TimestampDecoder(milliseconds:samples.count/16)
-        let prefix = [TimestampDecoder.sot,50259+locale,TimestampDecoder.transcribe]
+        let prefix = [TimestampDecoder.sot,50259+locale,englishTranslation ? TimestampDecoder.translate : TimestampDecoder.transcribe]
         var token = prefix[0]
         for index in 0..<limit {
             var state = try embed(token,index)
@@ -166,9 +172,11 @@ final class Whisper {
                 guard logits.shape.map(\.intValue) == [1,TimestampDecoder.count,1,1] else { throw Problem("Whisper · Vocabulary projection") }
                 let a = logits.dataPointer.assumingMemoryBound(to:Float16.self)
                 let stride = logits.strides[1].intValue
-                let scores = (0..<logits.count).map { Float(a[$0*stride]) }
+                var scores = (0..<logits.count).map { Float(a[$0*stride]) }
                 if index == 0 { decoder.lowSpeech = TimestampDecoder.probability(50363,in:scores) > 0.6 }
                 else {
+                    for id in ignored { scores[id] = -10000 }
+                    for id in TimestampDecoder.sot..<TimestampDecoder.first { scores[id] = -10000 }
                     token = try decoder.choose(scores)
                     if token == TimestampDecoder.eot { break }
                     if index.isMultiple(of:4) { report(copyText("Decoding","تفريغ")+" · \(index-1)",nil) }

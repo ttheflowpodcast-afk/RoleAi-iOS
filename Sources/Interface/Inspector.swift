@@ -1,11 +1,18 @@
 import AVFoundation
 import SwiftUI
+@preconcurrency import Translation
 
 struct LineInspector: View {
     let item: Session
     let initial: Line
     let save: (Session) -> Void
     @State private var row: Line
+    @State private var comparison = ""
+    @State private var reading: Task<Void,Never>?
+    @State private var back: TranslationSession.Configuration?
+    @State private var reversed = ""
+    @State private var message = ""
+    @AppStorage("highQuality") private var high = true
     @Environment(\.dismiss) private var dismiss
 
     init(item: Session, initial: Line, save: @escaping (Session) -> Void) {
@@ -40,11 +47,69 @@ struct LineInspector: View {
                     }
                 }
                 Section {
+                    if !target.isEmpty {
+                        Button {
+                            message = ""
+                            reversed = ""
+                            let from = Locale.Language(identifier:item.target)
+                            let to = Locale.Language(identifier:item.source)
+                            if #available(iOS 26.4,*), high { back = .init(source:from,target:to,preferredStrategy:.highFidelity) }
+                            else { back = .init(source:from,target:to) }
+                        } label: { Label(copyText("Back-translate for review","ترجمة عكسية للمراجعة"),systemImage:"arrow.uturn.backward") }
+                            .disabled(reading != nil || back != nil)
+                    }
+                    if back != nil { ProgressView() }
+                    if !reversed.isEmpty {
+                        Text(reversed)
+                        Text(copyText("Compare the meaning with the source. This is not an accuracy score.","قارن المعنى بالنص الأصلي. هذه المراجعة لا تقيس نسبة الدقة.")).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if item.target == "en" && item.source != "en" {
+                        Button {
+                            if let reading { reading.cancel(); return }
+                            comparison = ""
+                            message = ""
+                            let snapshot = row
+                            reading = Task {
+                                defer { reading = nil }
+                                do {
+                                    let value = try await Library.shared.secondReading(snapshot,in:item)
+                                    try Task.checkCancellation()
+                                    if row.start == snapshot.start && row.end == snapshot.end { comparison = value }
+                                } catch { if !Task.isCancelled { message = error.localizedDescription } }
+                            }
+                        } label: {
+                            if reading != nil { Label(copyText("Stop comparison","إيقاف المقارنة"),systemImage:"stop.circle") }
+                            else { Label(copyText("Translate audio with Whisper","ترجمة الصوت مباشرةً عبر Whisper"),systemImage:"waveform") }
+                        }.disabled(back != nil || invalid)
+                        if !comparison.isEmpty {
+                            Text(comparison)
+                            Button(copyText("Use this translation","اعتماد هذه الترجمة")) {
+                                row.translated = comparison
+                                comparison = ""
+                            }
+                        }
+                    }
+                    if !message.isEmpty { Text(message).font(.footnote).foregroundStyle(.secondary) }
+                } header: { Text(copyText("Meaning check","مراجعة المعنى")) }
+                Section {
                     Stepper(copyText("Start","البداية")+" · "+Line.clock(row.start,precise:true),value:$row.start,in:0...item.duration,step:100)
                     Stepper(copyText("End","النهاية")+" · "+Line.clock(row.end,precise:true),value:$row.end,in:0...item.duration,step:100)
                     if invalid { Text(copyText("Check text and timing. Lines cannot overlap.","تحقّق من النص والتوقيت ومن عدم تداخل الجمل.")).foregroundStyle(.orange) }
                 }.monospacedDigit()
             }
+            .translationTask(back) { session in
+                defer { back = nil }
+                let snapshot = target
+                do {
+                    try await session.prepareTranslation()
+                    let answer = try await session.translate(snapshot)
+                    if snapshot == target && !Task.isCancelled { reversed = answer.targetText }
+                } catch { if !Task.isCancelled { message = error.localizedDescription } }
+            }
+            .onChange(of:row.translated) { reversed = "" }
+            .onChange(of:row.start) { comparison = "" }
+            .onChange(of:row.end) { comparison = "" }
+            .onDisappear { reading?.cancel() }
             .navigationTitle(copyText("Review line","مراجعة الجملة")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) { Button(copyText("Cancel","إلغاء")) { dismiss() } }

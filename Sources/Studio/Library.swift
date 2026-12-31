@@ -122,6 +122,33 @@ actor Library {
         }
     }
 
+    /// The original multilingual checkpoint supports direct speech translation
+    /// into English. Only run this optional comparison for the selected line.
+    func secondReading(_ row: Line, in project: Session) async throws -> String {
+        guard !occupied, project.target == "en", project.source != "en", row.end > row.start,
+              row.start >= 0, row.end <= project.duration, row.end - row.start <= 30000 else {
+            throw Problem(copyText("Choose a line up to 30 seconds.","اختر جملة لا تتجاوز ٣٠ ثانية."))
+        }
+        occupied = true
+        defer { occupied = false }
+        let catalog = try await ModelVault.shared.acquire()
+        do {
+            let asset = AVURLAsset(url:project.url)
+            guard let track = try await asset.loadTracks(withMediaType:.audio).first else { throw Problem("Audio") }
+            let pcm = try Self.samples(asset,track,row.start,row.end)
+            if engine == nil { engine = try Whisper(root:ModelVault.root,catalog:catalog) }
+            guard let engine else { throw Problem("Whisper") }
+            let rows = try engine.recognize(pcm,language:project.source,offset:0,englishTranslation:true) { _,_ in }
+            let text = rows.map(\.original).joined(separator:" ")
+            guard !text.isEmpty else { throw Problem(copyText("No translation for this line.","لا توجد ترجمة لهذه الجملة.")) }
+            await ModelVault.shared.release()
+            return text
+        } catch {
+            await ModelVault.shared.release()
+            throw error
+        }
+    }
+
     // Prefer a low-energy boundary over cutting words at exactly 30 seconds.
     private static func breakPoint(_ pcm: [Float]) -> Int {
         var best = 29000, energy = Double.infinity

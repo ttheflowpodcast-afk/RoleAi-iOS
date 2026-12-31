@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var desk: Desk
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("appLanguage") private var appLanguage = "system"
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("touch") private var touch = true
     @AppStorage("highQuality") private var high = true
@@ -53,6 +54,11 @@ struct SettingsView: View {
                 Section {
                     if #available(iOS 26.4,*) {
                         Toggle(copyText("High-fidelity translation","ترجمة عالية الدقة"),isOn:$high)
+                    }
+                    Picker(copyText("App language","لغة التطبيق"),selection:$appLanguage) {
+                        Text(copyText("System","النظام")).tag("system")
+                        Text("العربية").tag("ar")
+                        Text("English").tag("en")
                     }
                     Picker(copyText("Appearance","المظهر"),selection:$appearance) {
                         Text(copyText("System","النظام")).tag("system")

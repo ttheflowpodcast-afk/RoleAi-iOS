@@ -5,13 +5,15 @@ import AVFoundation
 @main
 struct ResonaStudio: App {
     @State private var desk = Desk()
+    @AppStorage("appLanguage") private var appLanguage = "system"
     @AppStorage("appearance") private var appearance = "system"
     var body: some Scene {
         WindowGroup {
             LibraryView(desk:desk)
                 .preferredColorScheme(appearance == "dark" ? .dark : appearance == "light" ? .light : nil)
                 .tint(.tide)
-                .environment(\.layoutDirection, Locale.preferredLanguages.first?.hasPrefix("ar") == true ? .rightToLeft : .leftToRight)
+                .environment(\.locale,appLanguage == "system" ? Locale.current : Locale(identifier:appLanguage))
+                .environment(\.layoutDirection,InterfaceLanguage.arabic ? .rightToLeft : .leftToRight)
                 .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in
                     Task { await Library.shared.clearMemory() }
                 }

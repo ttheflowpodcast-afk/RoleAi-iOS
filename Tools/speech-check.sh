@@ -4,7 +4,12 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 swiftc -O -swift-version 6 -strict-concurrency=complete -target "$(uname -m)-apple-macosx15.0" Sources/Domain/*.swift Sources/Models/*.swift Tests/Inference.swift -o "$work/speech"
 cp Sources/Catalog.json "$work/"
-say -v Alex -o "$work/fixture.aiff" "Good morning. I will meet you at the train station tomorrow." || say -o "$work/fixture.aiff" "Good morning. I will meet you at the train station tomorrow."
+voice=$(say -v '?' | awk '/en_US/ && !v {v=$1} END {print v}')
+if [[ -n "$voice" ]] && say -v "$voice" -o "$work/fixture.aiff" "Good morning. I will meet you at the train station tomorrow."; then
+  echo "Speech fixture rendered using $voice"
+else
+  say -o "$work/fixture.aiff" "Good morning. I will meet you at the train station tomorrow."
+fi
 afconvert -f WAVE -d LEI16@16000 -c 1 "$work/fixture.aiff" "$work/Speech.wav"
 python3 - "$work" <<'PY'
 import subprocess, pathlib, sys, hashlib, json, concurrent.futures

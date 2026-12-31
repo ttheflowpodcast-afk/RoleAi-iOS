@@ -110,12 +110,21 @@ actor ModelVault {
             throw Problem(copyText("Free space needed including safety margin", "المساحة المطلوبة مع هامش الأمان") +
                           " · " + (missing+1_000_000_000).formatted(.byteCount(style:.file)))
         }
+        var verified = [String:URL]()
         var received: Int64 = 0
         for item in catalog.files {
             try Task.checkCancellation()
             let output = root.appendingPathComponent(item.path)
             report(copyText("Checking files","فحص الملفات"),Double(received)/Double(catalog.bytes))
             if matches(item), try valid(output,item) {
+                verified[item.sha256] = output
+                received += item.size
+                continue
+            }
+            if let prior = verified[item.sha256] {
+                try fm.createDirectory(at:output.deletingLastPathComponent(),withIntermediateDirectories:true)
+                if fm.fileExists(atPath:output.path) { try fm.removeItem(at:output) }
+                try fm.copyItem(at:prior,to:output)
                 received += item.size
                 continue
             }
@@ -132,6 +141,7 @@ actor ModelVault {
             try fm.createDirectory(at:output.deletingLastPathComponent(),withIntermediateDirectories:true)
             if fm.fileExists(atPath:output.path) { try fm.removeItem(at:output) }
             try fm.moveItem(at:tmp,to:output)
+            verified[item.sha256] = output
             received += item.size
         }
         try Data(catalog.checkpoint.utf8).write(to:marker,options:.atomic)

@@ -6,15 +6,25 @@ struct Problem: LocalizedError, Sendable {
     var errorDescription: String? { text }
 }
 
+enum InterfaceLanguage {
+    static var arabic: Bool {
+        switch UserDefaults.standard.string(forKey:"appLanguage") {
+        case "en": false
+        case "ar": true
+        default: Locale.preferredLanguages.first?.hasPrefix("ar") == true
+        }
+    }
+}
+
 func copyText(_ english: String, _ arabic: String) -> String {
-    Locale.preferredLanguages.first?.hasPrefix("ar") == true ? arabic : english
+    InterfaceLanguage.arabic ? arabic : english
 }
 
 enum Languages {
     static let codes = "en zh de es ru ko fr ja pt tr pl ca nl ar sv it id hi fi vi he uk el ms cs ro da hu ta no th ur hr bg lt la mi ml cy sk te fa lv bn sr az sl kn et mk br eu is hy ne mn bs kk sq sw gl mr pa si km sn yo so af oc ka be tg sd gu am yi lo uz fo ht ps tk nn mt sa lb my bo tl mg as tt haw ln ha ba jw su yue".split(separator: " ").map(String.init)
     static let common = ["ar","en","fr","es","zh","ja","ko","de","it","pt","tr","hi","ru","uk","nl","fa","ur","id","vi","th","pl","sv"]
     static func name(_ code: String) -> String {
-        Locale.current.localizedString(forLanguageCode: code)?.localizedCapitalized ?? code.uppercased()
+        Locale(identifier:InterfaceLanguage.arabic ? "ar" : "en").localizedString(forLanguageCode: code)?.localizedCapitalized ?? code.uppercased()
     }
     static func speechCode(_ code: String) -> String {
         ["en":"en-US","ar":"ar-SA","fr":"fr-FR","zh":"zh-CN","es":"es-ES","pt":"pt-BR","ja":"ja-JP","ko":"ko-KR","de":"de-DE","it":"it-IT"][code] ?? code

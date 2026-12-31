@@ -3,7 +3,7 @@ import Foundation
 /// Timestamps are 20 ms tokens. At every segment boundary compare the
 /// total allowed timestamp probability with the best text token.
 struct TimestampDecoder {
-    static let eot = 50257, sot = 50258, transcribe = 50360, first = 50365, count = 51866
+    static let eot = 50257, sot = 50258, translate = 50359, transcribe = 50360, first = 50365, count = 51866
     var emitted = [Int]()
     var uncertain = false
     var lowSpeech = false
@@ -23,7 +23,8 @@ struct TimestampDecoder {
         let lo = previous + (closing ? 0 : 1)
         let hi = Self.first + min(emitted.isEmpty ? 50 : 1500, (milliseconds+19)/20)
         var best = Self.eot
-        var grade = opening || emitted.isEmpty ? -Float.infinity : scores[best]
+        if closing && previous >= hi { return Self.eot }
+        var grade = emitted.isEmpty || emitted.count == 1 ? -Float.infinity : scores[best]
         if !closing && !emitted.isEmpty {
             for i in 0..<Self.eot where scores[i] > grade && !(opening && i == 220) {
                 grade = scores[i]; best = i
