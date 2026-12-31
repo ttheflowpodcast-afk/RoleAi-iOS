@@ -132,7 +132,7 @@ def export(root):
     from reference import compare
     torch.set_num_threads(3)
     assert digest(root/"large-v3.pt") == WEIGHTS
-    checkpoint = torch.load(root/"large-v3.pt", map_location="cpu", mmap=True, weights_only=True)
+    checkpoint = torch.load(str(root/"large-v3.pt"), map_location="cpu", mmap=True, weights_only=True)
     dims=checkpoint['dims']
     assert (dims['n_vocab'],dims['n_audio_layer'],dims['n_text_layer'],dims['n_audio_state']) == (V,32,32,D)
     w = {k:v.numpy().astype(np.float16,copy=False) for k,v in checkpoint["model_state_dict"].items()}
