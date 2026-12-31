@@ -2,20 +2,61 @@
 import QuartzCore
 import CoreText
 
-enum DubOutput { case voice, mix, alternate, subtitles, backing }
+enum DubOutput: String { case voice, mix, alternate, subtitles, backing }
 
 private func dubTime(_ ms: Int) -> CMTime { CMTime(value: Int64(ms), timescale: 1000) }
 
 enum DubExport {
+    private static let exports = MovieMemo()
+
+    private static func key(_ project: DubProject, url: URL, takes: [DubTake], mode: DubOutput) throws -> String {
+        var fields = [project.id.uuidString, String(project.duration), mode.rawValue, try MovieMemo.stamp(url)]
+        if mode == .backing, let bed = project.backgroundTrack { fields.append(try MovieMemo.stamp(bed)) }
+        if mode == .subtitles {
+            for cue in project.ordered {
+                try Task.checkCancellation()
+                fields += [String(cue.start), String(cue.end), cue.script]
+            }
+        } else {
+            for take in takes {
+                try Task.checkCancellation()
+                fields += [String(take.start), String(take.end), try MovieMemo.stamp(take.url)]
+            }
+        }
+        return WorkflowFingerprint.digest(try JSONEncoder().encode(fields))
+    }
+
+    private static func valid(_ url: URL, duration: Int, mode: DubOutput) async throws -> Bool {
+        let check = AVURLAsset(url: url)
+        let seconds = try await check.load(.duration).seconds
+        guard seconds.isFinite, abs(seconds - Double(duration) / 1000) < 0.3,
+              try await check.load(.isPlayable), !(try await check.loadTracks(withMediaType: .video)).isEmpty,
+              try await check.loadTracks(withMediaType: .audio).count >= (mode == .alternate ? 2 : mode == .subtitles ? 0 : 1)
+        else { return false }
+        return true
+    }
+
     #if compiler(>=6.2)
     @concurrent
     #endif
     static func movie(_ project: DubProject, takes: [DubTake], mode: DubOutput, destination: URL? = nil,
                       progress: @escaping DubProgress) async throws -> URL {
         guard let url = project.movie else { throw Issue("Select a video · اختر فيديو") }
+        let start = ModelStorageTrace.shared.snapshot()
+        var completed = false
+        defer { ModelStorageTrace.shared.finishJob("MOV", from: start, completed: completed) }
         let asset = AVURLAsset(url: url)
         guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw Issue("Video track") }
         let result = destination ?? project.folder.appendingPathComponent("Resona.mov")
+        let fingerprint = try? key(project, url: url, takes: takes, mode: mode)
+        if let fingerprint, exports.matches(result, key: fingerprint),
+           (try? await valid(result, duration: project.duration, mode: mode)) == true {
+            try Task.checkCancellation()
+            completed = true
+            progress(1)
+            return result
+        }
+        try Task.checkCancellation()
         let temp = project.folder.appendingPathComponent(UUID().uuidString + ".mov")
         let fm = FileManager.default
         defer { try? fm.removeItem(at: temp) }
@@ -25,14 +66,12 @@ enum DubExport {
             try await mux(asset, video: video, takes: takes, mode: mode, project: project, output: temp, progress: progress)
         }
         try Task.checkCancellation()
-        let check = AVURLAsset(url: temp)
-        let duration = try await check.load(.duration).seconds
-        guard duration.isFinite, abs(duration - Double(project.duration) / 1000) < 0.3,
-              try await check.load(.isPlayable), !(try await check.loadTracks(withMediaType: .video)).isEmpty,
-              try await check.loadTracks(withMediaType: .audio).count >= (mode == .alternate ? 2 : mode == .subtitles ? 0 : 1)
+        guard try await valid(temp, duration: project.duration, mode: mode)
         else { throw Issue("Output verification failed · تعذّر التحقق من الملف") }
         if fm.fileExists(atPath: result.path) { _ = try fm.replaceItemAt(result, withItemAt: temp) }
         else { try fm.moveItem(at: temp, to: result) }
+        if let fingerprint { exports.remember(result, key: fingerprint) }
+        completed = true
         return result
     }
 

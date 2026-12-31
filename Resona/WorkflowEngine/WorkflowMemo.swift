@@ -113,3 +113,32 @@ struct WorkflowMemo {
         return (frames,samples)
     }
 }
+
+/// A bounded, in-memory index of successfully verified exports. Check the
+/// output file too, so external replacement cannot reuse stale results.
+final class MovieMemo: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items = [(URL, String, String)]()
+
+    static func stamp(_ url: URL) throws -> String {
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        guard let inode = attributes[.systemFileNumber] as? NSNumber,
+              let date = attributes[.modificationDate] as? Date,
+              let size = attributes[.size] as? NSNumber else { throw Issue("Missing file metadata") }
+        return [url.path, inode.stringValue, String(date.timeIntervalSince1970.bitPattern), size.stringValue].joined(separator: "|")
+    }
+
+    func matches(_ url: URL, key: String) -> Bool {
+        guard let stamp = try? Self.stamp(url) else { return false }
+        return lock.withLock { items.contains { $0.0 == url && $0.1 == key && $0.2 == stamp } }
+    }
+
+    func remember(_ url: URL, key: String) {
+        guard let stamp = try? Self.stamp(url) else { return }
+        lock.withLock {
+            items.removeAll { $0.0 == url }
+            items.append((url, key, stamp))
+            if items.count > 12 { items.removeFirst() }
+        }
+    }
+}

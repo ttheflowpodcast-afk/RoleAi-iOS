@@ -57,7 +57,7 @@ Core ML requests CPU and Neural Engine. Scheduling, multilingual quality, actual
 
 ### Speech lifecycle
 
-The Whisper path loads MelSpectrogram, TextDecoder and AudioEncoder once per job, then lets WhisperKit initialize the tokenizer. Each completed load is checked before moving to the next stage. Core ML can map weights and keep accelerator buffers outside the process footprint. The percentages on the meter are relative to physical RAM. The available amount is the current OS estimate for this process. Neither value measures model completeness or Neural Engine occupancy.
+The Whisper path obtains MelSpectrogram, TextDecoder and AudioEncoder from the component bank or opens them on demand, then lets WhisperKit initialize the tokenizer. Each completed load is checked before moving to the next stage. Core ML can map weights and keep accelerator buffers outside the process footprint. The percentages on the meter are relative to physical RAM. The available amount is the current OS estimate for this process. Neither value measures model completeness or Neural Engine occupancy.
 
 A node with saved lines reuses them. With no lines, project languages determine the recognizer. Auto uses installed Whisper for supported languages, otherwise Apple. Review opens Qwen3-ASR only for flagged regions containing signal. You can flag lines in the line menu. Token counts indicate decoder activity, not a time estimate. Dialogue text is excluded from graph logs.
 
@@ -75,8 +75,20 @@ If a primary recognizer cannot load, try installed OmniASR when the worker is fr
 
 ### Storage and memory (build 118)
 
-After successful recognition, one verified set of Whisper model handles can be reused during the dubbing session. Each run owns fresh decoder state and callbacks. Switching to another heavy model, memory pressure, backgrounding and dismissing the studio clear idle handles. Core ML controls mapping, accelerator caches and page residency. A low process footprint alone does not indicate missing weights.
+Each compatible speech model component can be reused independently, including a successful open that returns after its caller times out. Each run owns fresh decoder state and callbacks. Switching to another heavy model, memory pressure, backgrounding and dismissing the studio clear idle handles. Core ML controls mapping, accelerator caches and page residency. A low process footprint alone does not indicate missing weights.
 
 A new request can wait up to 12 seconds for an outstanding native open. If that call is still running, the editor reports it separately, without attributing the problem to silent input. Automatic recovery will not start an Apple language download. Choose Apple Speech explicitly to prepare a missing language. Verify audio and retry after a cold start. CPU-only recognition can take longer.
 
 Settings → Storage reports approximate sizes by folder, including music, dubbing projects, speech packs, documents and temporary files. Shared blocks may count more than once. No measurement represents physical NAND writes. Installed review packages reuse existing compilations even on device retry. Reset a review cache manually only if loading fails after verifying the originals. Its next use will compile again.
+
+### Checking storage across repeated runs
+
+In Settings → Storage → Model storage activity, expand a row to compare the selected folders before and after an operation. Run the same input twice with unchanged settings. A RAM hit does not reopen the bundle. A graph cache hit can skip the model entirely. Compare the overall speech or Node Studio rows separately from component opens. The scopes overlap, and a delayed native load can end after its original job. Refresh to include late completions. The 48 most recent events live only in RAM. No audio, transcript, project name or media path appears in the report.
+
+Repeated growth protection uses only Library caches plus temporary files, never the device free-space difference. Two cold opens of the same component and compute mode must each grow that sum by at least 512 MiB and the second must exceed the first high-water mark by at least 512 MiB. The affected cold open is then paused until explicitly resumed in the storage report. Only exceptional high-water marks and pauses persist. Other operations can affect a folder during measurement. These metadata totals do not measure physical NAND writes, shared APFS blocks or private OS services. Do not delete installed bundles or system caches to test growth.
+
+### Adding a local model
+
+Use LocalModelStore.Network on a worker for stateless networks, and LocalModelStore.compile for staged compilation. Use the DubNeural component gate for serialized, multi-part speech models. Keep recurrent state per request. Only the current speech family remains eligible for reuse. The separate exclusive idle pool admits at most 16 smaller models with a 512 MiB aggregate weight budget and checks process headroom and thermal state. It never owns a leased network. Memory warnings and backgrounding invalidate pending returns. Live audio windows skip directory scans. Scripts/check-model-access.py checks for new direct Core ML constructors, loaders and compilers. Include custom non-Core ML weight readers in a ModelStorageTrace scope and instrument the full job outside the prediction loop.
+
+On macOS, bash Scripts/test-model-storage.sh downloads the verified pinned Whisper bundles into an isolated temporary directory, runs cold, warm, warm and forced cold CPU predictions on zero tensors and removes the fixtures. No personal audio is needed. This optional diagnostic is separate from signing and the iPhone device test.

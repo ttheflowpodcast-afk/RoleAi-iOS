@@ -1,8 +1,10 @@
+import Foundation
 import Dispatch
 
 @main struct DubRunTests {
     static func main() async throws {
         try await testModelGate()
+        try await testStorageOnRetry()
         let window = DubWindow()
         precondition(window.accept(1) {} == nil)
         window.stop()
@@ -136,5 +138,99 @@ extension DubRunTests {
         precondition(DubLoadPolicy.alternatives(primary: .omni, omni: true, occupied: false) == [.apple])
         precondition(DubLoadPolicy.alternatives(primary: .apple, omni: true, occupied: false).isEmpty)
         print("Bounded native model loads, single-flight exclusion, cancellation and finite recovery routes passed")
+    }
+}
+
+extension DubRunTests {
+    static func testStorageOnRetry() async throws {
+        let fm = FileManager.default
+        let suite = "StorageTests." + UUID().uuidString
+        let root = fm.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
+        let defaults = UserDefaults(suiteName: suite)!
+        defer {
+            try? fm.removeItem(at: root)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let cache = root.appendingPathComponent("Caches")
+        let tmp = root.appendingPathComponent("tmp")
+        let speech = root.appendingPathComponent("SpeechModels")
+        for folder in [cache, tmp, speech] { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+        try Data(repeating: 1, count: 65536).write(to: speech.appendingPathComponent("weights"))
+        let trace = ModelStorageTrace(support: root, cache: cache, temporary: tmp, preferences: defaults)
+        let before = trace.snapshot()
+        let gate = DubModelGate()
+        let bank = DubComponentBank<Int>()
+        bank.select("Speech")
+        let first = bank.slot("Decoder", family: "Speech")!
+        let second = bank.slot("Encoder", family: "Speech")!
+        let blocked = DispatchSemaphore(value: 0)
+        let decoder = try await gate.component("Decoder", key: "CPU", slot: first, limit: .seconds(2),
+                                               trace: trace, retain: { _ in true }) {
+            try Data(repeating: 2, count: 16384).write(to: cache.appendingPathComponent("decoder"))
+            return 1
+        }
+        precondition(decoder == 1)
+        do {
+            _ = try await gate.component("Encoder", key: "CPU", slot: second, limit: .milliseconds(150),
+                                         trace: trace, retain: { _ in true }) {
+                _ = blocked.wait(timeout: .now() + 4)
+                try Data(repeating: 3, count: 8192).write(to: tmp.appendingPathComponent("encoder"))
+                return 2
+            }
+            fatalError("Timeout missing")
+        } catch DubLoadError.expired {}
+        blocked.signal()
+        try await gate.waitUntilIdle(limit: .seconds(2))
+        let prepared = trace.snapshot()
+        precondition(prepared.change(from: before, in: .speech) == 0)
+        precondition((prepared.change(from: before, in: .cache) ?? 0) > 0)
+        precondition((prepared.change(from: before, in: .temporary) ?? 0) > 0)
+        print("Fixture cold: caches", prepared.change(from: before, in: .cache) ?? -1,
+              "tmp", prepared.change(from: before, in: .temporary) ?? -1)
+        for run in 1...10 {
+            for (name, slot, expected) in [("Decoder", first, 1), ("Encoder", second, 2)] {
+                let value = try await gate.component(name, key: "CPU", slot: slot, limit: .seconds(2),
+                                                     trace: trace, retain: { _ in true }) {
+                    fatalError("Unexpected cold reopen")
+                }
+                precondition(value == expected)
+            }
+            let end = trace.snapshot()
+            precondition(end.sizes == prepared.sizes && end.total != nil)
+            if run == 1 || run == 10 { print("Fixture retry", run, "delta bytes", (end.total ?? 0) - (prepared.total ?? 0)) }
+        }
+        precondition(trace.entries.filter { $0.outcome == .reused }.count == 20)
+        let changed = try await gate.component("Encoder", key: "ANE", slot: second, limit: .seconds(2),
+                                               trace: trace, retain: { _ in false }) { 9 }
+        precondition(changed == 9 && !second.contains("ANE") && first.contains("CPU"))
+        bank.select("Proof")
+        precondition(!first.contains("CPU") && bank.cached("Decoder") == nil)
+        precondition(bank.slot("Block", family: "Speech") == nil)
+        do {
+            _ = try trace.open("Failing") { () throws -> Int in
+                try fm.removeItem(at: tmp.appendingPathComponent("encoder"))
+                throw Issue("Native failure")
+            }
+            fatalError("Failure swallowed")
+        } catch is Issue {}
+        precondition(trace.entries.first?.outcome == .failed)
+        precondition((trace.entries.first?.after?.change(from: prepared, in: .temporary) ?? 0) < 0)
+        func checkpoint(_ n: Int64) -> ModelStorageTrace.Snapshot {
+            .init(sizes: [.cache: n * ModelStorageTrace.threshold, .temporary: 0], free: nil)
+        }
+        trace.observe("X", before: checkpoint(0), after: checkpoint(1))
+        trace.observe("X", before: checkpoint(0), after: checkpoint(1))
+        precondition(trace.paused.isEmpty)
+        trace.observe("X", before: checkpoint(1), after: checkpoint(2))
+        let reopened = ModelStorageTrace(support: root, cache: cache, temporary: tmp, preferences: defaults)
+        precondition(reopened.paused == ["X"] && reopened.entries.isEmpty)
+        do {
+            try reopened.open("X") { fatalError("Large cold open not blocked") }
+        } catch is ModelStoragePause {}
+        reopened.resume("X")
+        precondition(reopened.paused.isEmpty)
+        for _ in 1...80 { trace.reuse("RAM") }
+        precondition(trace.entries.count == 48)
+        print("Late component reuse, storage attribution, failure, configuration changes and growth guard passed")
     }
 }

@@ -12,10 +12,14 @@ struct DubSpeech: DubRecognizer {
     func transcribe(_ project: DubProject, update: @escaping DubReport) async throws -> [DubCue] {
         try await DubRun<[DubCue]>.perform(report: update) { report in
             try await DubDownloads.shared.acquire()
+            let start = ModelStorageTrace.shared.snapshot()
+            var completed = false
+            defer { ModelStorageTrace.shared.finishJob("Speech", from: start, completed: completed) }
             do {
                 try Task.checkCancellation()
                 let lines = try await recognize(project, update: report)
                 await DubDownloads.shared.release()
+                completed = true
                 return lines
             } catch {
                 await DubDownloads.shared.release()
@@ -32,7 +36,7 @@ struct DubSpeech: DubRecognizer {
               input.processingFormat.channelCount == 1 else { throw Issue("Check input audio · تحقق من ملف الصوت") }
         let mode = try (DubRecognition(rawValue: project.recognition ?? "") ?? .automatic)
             .resolve(whisper: DubPack.whisper.installed, omni: DubPack.omni.installed, locale: project.source, qwen: DubPack.qwen.installed)
-        if mode == .apple { DubWhisper.releaseMemory() }
+        if mode == .apple { DubNeural.releaseMemory() }
         else if let pending = DubModelGate.shared.current {
             update(DubUpdate("Finishing previous load · " + pending, loading: true))
             try await DubModelGate.shared.waitUntilIdle(limit: .seconds(12))
@@ -67,7 +71,6 @@ struct DubSpeech: DubRecognizer {
             } catch let error as DubLoadError {
                 try DubLimits.check()
                 if case .busy = error { throw error }
-                DubWhisper.releaseMemory()
                 lines = try await recover(from: error, mode: mode, project: project, audio: audio, update: update)
             }
         }

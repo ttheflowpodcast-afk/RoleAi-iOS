@@ -210,3 +210,16 @@ precondition(!authored.fitLegacyDialogue())
 precondition(phone.fitLegacyDialogue() && phone.bounds().width == WorkflowNode.width)
 precondition(!phone.fitLegacyDialogue())
 print("Phone dialogue layout, automatic refit and preservation of edited positions passed")
+
+do {
+    let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: output) }
+    let memo = MovieMemo()
+    try Data([1, 2, 3]).write(to: output)
+    memo.remember(output, key: "original")
+    precondition(memo.matches(output, key: "original"))
+    precondition(!memo.matches(output, key: "new-mix"))
+    try Data([4, 5, 6]).write(to: output, options: .atomic)
+    precondition(!memo.matches(output, key: "original"))
+    print("Verified movie metadata reuse and invalidation passed")
+}

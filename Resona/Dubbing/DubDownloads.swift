@@ -93,13 +93,14 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
                 }
                 try Task.checkCancellation()
                 if resetCompiled {
+                    DubNeural.releaseMemory()
                     guard bad.isEmpty else { throw Issue("Check model files first · استخدم فحص وإصلاح أولًا") }
                     for bundle in pack.derivedBundles where fm.fileExists(atPath: bundle.path) {
                         try fm.removeItem(at: bundle)
                     }
                 }
                 guard !bad.isEmpty else { verified = pack; return }
-                if pack == .whisper { DubWhisper.releaseMemory() }
+                DubNeural.releaseMemory()
                 // Remove only confirmed damaged assets and their derived compilation.
                 for file in bad {
                     if let name = file.path.split(separator: "/").first, name.hasSuffix(".mlpackage") {
@@ -249,7 +250,7 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
             return
         }
         do {
-            if pack == .whisper { DubWhisper.releaseMemory() }
+            DubNeural.releaseMemory()
             if fm.fileExists(atPath: pack.root.path) { try fm.removeItem(at: pack.root) }
             if verified == pack { verified = nil }
             for file in pack.files { amounts[file.transferID] = nil }

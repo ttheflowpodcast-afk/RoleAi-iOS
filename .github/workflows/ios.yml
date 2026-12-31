@@ -7,6 +7,10 @@ on:
         description: Standard macOS runner
         options: [macos-26, macos-26-intel, macos-15, macos-15-intel]
         default: macos-26
+      storage_probe:
+        type: boolean
+        default: false
+        description: Diagnose repeated Whisper loads on this Mac
       publish:
         type: boolean
         default: false
@@ -54,6 +58,11 @@ jobs:
             -destination 'generic/platform=iOS' -derivedDataPath build \
             RESONA_DSP_FLAGS=RESONA_RUST RESONA_BRIDGE="$PWD/DSP/Window.h" \
             RESONA_DSP_LIBRARY="$RUNNER_TEMP/libresona.a" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee "$RUNNER_TEMP/build.log"
+      - name: Measure repeated native Whisper loads on macOS
+        if: inputs.storage_probe
+        continue-on-error: true
+        timeout-minutes: 10
+        run: bash Scripts/test-model-storage.sh
       - name: Package and verify the unsigned IPA
         run: |
           mkdir Payload

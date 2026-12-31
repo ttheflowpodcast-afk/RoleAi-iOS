@@ -30,3 +30,27 @@ let after = try StorageBudget.bytes(in: root)
 precondition(measured == after)
 precondition(StorageBudget.free(at: root) != nil)
 print("Storage reserve, pending transfers, cache limits, mutual exclusion and scan boundaries passed")
+
+let bundle = sandbox.appendingPathComponent("Example.mlmodelc")
+let weight = bundle.appendingPathComponent("weights/weight.bin")
+try fm.createDirectory(at: weight.deletingLastPathComponent(), withIntermediateDirectories: true)
+try Data(repeating: 0, count: 4096).write(to: weight)
+let pool = IdleModelPool<Int>(limit: 8 * 1_048_576)
+let request = pool.checkout(bundle, variant: "CPU")!
+precondition(request.value == nil)
+pool.checkin(1, lease: request.lease)
+precondition(pool.checkout(bundle, variant: "ANE")?.value == nil)
+let leased = pool.checkout(bundle, variant: "CPU")!
+precondition(leased.value == 1)
+precondition(pool.checkout(bundle, variant: "CPU")?.value == nil)
+pool.clear()
+pool.checkin(1, lease: leased.lease)
+let newRequest = pool.checkout(bundle, variant: "CPU")!
+precondition(newRequest.value == nil)
+pool.checkin(2, lease: newRequest.lease)
+let second = pool.checkout(bundle, variant: "ANE")!
+pool.checkin(3, lease: second.lease)
+precondition(pool.checkout(bundle, variant: "CPU")?.value == nil)
+try Data(repeating: 1, count: 4096).write(to: weight, options: .atomic)
+precondition(pool.checkout(bundle, variant: "ANE")?.value == nil)
+print("Exclusive network reuse, memory pressure, budget and replacement invalidation passed")

@@ -37,6 +37,28 @@ final class DubModelGate: @unchecked Sendable {
         try Task.checkCancellation()
     }
 
+    // DubDownloads serializes prediction. The gate serializes both lookup and
+    // creation, including native work that outlives its original waiter.
+    func component<Value: Sendable>(_ label: String, key: String, slot: DubWarmSlot<Value>?,
+                                    limit: Duration, trace: ModelStorageTrace = .shared,
+                                    retain: @escaping @Sendable (Value) -> Bool,
+                                    create: @escaping @Sendable () throws -> Value) async throws -> Value {
+        let stage = label + " · " + key
+        return try await open(label, limit: limit) {
+            let lease = slot?.take(key)
+            if let value = lease?.value, let lease {
+                slot?.store(value, key: key, ticket: lease.ticket)
+                trace.reuse(stage)
+                return value
+            }
+            let value = try trace.open(stage, create)
+            // Publish before releasing the gate even when the UI timed out.
+            // A memory warning or model replacement invalidates this ticket.
+            if let lease, retain(value) { slot?.store(value, key: key, ticket: lease.ticket) }
+            return value
+        }
+    }
+
     func open<Value: Sendable>(_ name: String, limit: Duration,
                                operation: @escaping @Sendable () throws -> Value) async throws -> Value {
         try Task.checkCancellation()
@@ -53,6 +75,8 @@ final class DubModelGate: @unchecked Sendable {
                         lock.withLock { active = nil }
                         switch result {
                         case .success(let value): continuation.resume(returning: value)
+                        case .failure(let pause as ModelStoragePause):
+                            continuation.resume(throwing: pause)
                         case .failure(let error):
                             continuation.resume(throwing: DubLoadError.failed(name, error.localizedDescription))
                         }
@@ -61,6 +85,7 @@ final class DubModelGate: @unchecked Sendable {
             }
         } catch {
             try Task.checkCancellation()
+            if let pause = error as? ModelStoragePause { throw pause }
             if let failure = error as? DubLoadError { throw failure }
             if error is CancellationError { throw error }
             throw DubLoadError.expired(name, limit.components.seconds)
@@ -130,4 +155,34 @@ final class DubWarmSlot<Value: Sendable>: @unchecked Sendable {
             DispatchQueue.global(qos: .userInitiated).async { withExtendedLifetime(released) {} }
         }
     }
+}
+
+/// Heavy models rotate as a family. Keep component handles only for the
+/// selected family, even if a previous driver call returns after a switch.
+final class DubComponentBank<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var family = ""
+    private var slots = [String: DubWarmSlot<Value>]()
+
+    func select(_ next: String) {
+        let old = lock.withLock { () -> [String: DubWarmSlot<Value>] in
+            guard family != next else { return [:] }
+            family = next
+            defer { slots = [:] }
+            return slots
+        }
+        for slot in old.values { slot.clear() }
+    }
+
+    func slot(_ name: String, family requested: String) -> DubWarmSlot<Value>? {
+        lock.withLock {
+            guard family == requested else { return nil }
+            if let slot = slots[name] { return slot }
+            let slot = DubWarmSlot<Value>()
+            slots[name] = slot
+            return slot
+        }
+    }
+
+    func cached(_ name: String) -> DubWarmSlot<Value>? { lock.withLock { slots[name] } }
 }

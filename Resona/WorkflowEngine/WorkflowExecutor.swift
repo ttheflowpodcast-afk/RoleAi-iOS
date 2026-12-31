@@ -96,6 +96,7 @@ actor WorkflowExecutor {
     private let ace = ACEStep()
     private let directory = URL.temporaryDirectory.appendingPathComponent("ResonaMusic-"+UUID().uuidString)
     private var active = false
+    private var clearAfterRun = false
     private var previousVoice = false
     func resetModels() { ace.unload(); ace.discardEncodings(); cache.removeAll() }
     // Serialized on the executor: never tear down a model in a prediction,
@@ -107,17 +108,26 @@ actor WorkflowExecutor {
     }
 
     func clear() {
+        guard !active else { clearAfterRun = true; return }
+        clearAfterRun = false
         ace.discardEncodings()
         ace.unload()
         cache.removeAll()
-        if !active { try? FileManager.default.removeItem(at:directory) }
+        try? FileManager.default.removeItem(at: directory)
     }
 
     func execute(_ graph:WorkflowGraph,target:UUID?,assets:WorkflowAssets,
                  report:@Sendable @escaping (RunEvent)->Void) async throws {
         guard !active else { throw Issue("Busy") }
         active = true
-        defer { active = false; ace.unload() }
+        let start = ModelStorageTrace.shared.snapshot()
+        var completed = false
+        defer {
+            active = false
+            ace.unload()
+            if clearAfterRun { clear() }
+            ModelStorageTrace.shared.finishJob("Node Studio", from: start, completed: completed)
+        }
         let fm = FileManager.default
         try fm.createDirectory(at:directory,withIntermediateDirectories:true)
         memo.limit = StorageBudget.renderLimit(UserDefaults.standard.object(forKey:"StudioRenderLimitGiB") as? Int)
@@ -135,7 +145,7 @@ actor WorkflowExecutor {
         let usesACE = plan.contains { $0.kind == .model }
         if usesACE {
             try ACEPackage.access.acquire()
-            DubWhisper.releaseMemory()
+            DubNeural.releaseMemory()
         }
         defer {
             if usesACE { ace.unload(); ACEPackage.access.release() }
@@ -248,6 +258,7 @@ actor WorkflowExecutor {
                 throw error
             }
         }
+        completed = true
     }
 
     private func evaluate(_ node:WorkflowNode,_ input:[Int:WorkflowValue],assets:WorkflowAssets,refs:[URL],
@@ -306,7 +317,7 @@ actor WorkflowExecutor {
             ace.discardEncodings()
             if previousVoice { await assets.inference.reset(); previousVoice = false }
             if kind == .dubMovie {
-                let output = directory.appendingPathComponent(UUID().uuidString + ".mov")
+                let output = directory.appendingPathComponent(node.id.uuidString + ".mov")
                 let movie = try await WorkflowSpeech.movie(project, mix: node.text("Video mix"), assets: assets, to: output, report: progress)
                 return .transcript(project, movie)
             }
@@ -328,7 +339,7 @@ actor WorkflowExecutor {
             }
             if kind == .captions {
                 guard let format = DubCaptionFormat.allCases.first(where: { $0.ext == node.text("Format") }) else { throw Issue("Format") }
-                let output = directory.appendingPathComponent(UUID().uuidString + "." + format.ext)
+                let output = directory.appendingPathComponent(node.id.uuidString + "." + format.ext)
                 try DubCaptions.export(transcript.ordered, as: format).write(to: output, options: .atomic)
                 return .transcript(transcript, output)
             }

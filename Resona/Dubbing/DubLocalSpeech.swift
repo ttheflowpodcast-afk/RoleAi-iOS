@@ -11,10 +11,11 @@ struct DubLocalSpeech {
 
     func run(_ mode: DubRecognition) async throws -> [DubCue] {
         try DubLimits.check()
-        if mode == .omni { DubWhisper.releaseMemory() }
-        let required = mode == .omni ? 1_300_000_000 : (DubWhisper.ready ? 805_306_368 : 2_150_000_000)
+        DubNeural.prepare(mode == .omni ? .omni : .whisper)
+        let required = DubWhisper.ready ? 805_306_368 :
+            (mode == .omni || DubNeural.hasDecoder ? 1_300_000_000 : 2_150_000_000)
         guard os_proc_available_memory() > required else {
-            DubWhisper.releaseMemory()
+            DubNeural.releaseMemory()
             throw DubLoadError.failed(mode.rawValue, "Insufficient memory · الذاكرة المتاحة غير كافية")
         }
         var rows: [DubCue]
@@ -59,7 +60,7 @@ struct DubLocalSpeech {
         }
         guard DubPack.qwen.installed else { throw Issue("Download Qwen3-ASR · نزّل Qwen3-ASR") }
         let file = try AVAudioFile(forReading: audio)
-        DubWhisper.releaseMemory()
+        DubNeural.prepare(.qwen)
         let model = try await DubQwen { [update] status in update(DubUpdate(status, loading: true)) }
         var result = rows
         for (n, i) in flagged.enumerated() {
@@ -114,6 +115,7 @@ struct DubLocalSpeech {
         do {
             try Task.checkCancellation()
             do { try await kit.loadModels() }
+            catch let pause as ModelStoragePause { throw pause }
             catch let failure as DubLoadError { throw failure }
             catch {
                 try DubLimits.check()
@@ -173,7 +175,6 @@ struct DubLocalSpeech {
                 update(DubUpdate("Whisper", completed, preview: cues.last?.source ?? ""))
             }
             try Task.checkCancellation()
-            kit.keepForReuse()
             await kit.unloadModels()
             return cues
         } catch {
@@ -209,7 +210,7 @@ struct DubLocalSpeech {
     }
     private func review(_ cues: inout [DubCue], indices: [Int]) async throws {
         try DubLimits.check()
-        DubWhisper.releaseMemory()
+        DubNeural.prepare(.omni)
         guard os_proc_available_memory() > 1_300_000_000 else { throw Issue("RAM") }
         let model = try await OmniDecoder { [update] detail in update(DubUpdate("OmniASR · " + detail, loading: true)) }
         let file = try AVAudioFile(forReading: audio)

@@ -20,7 +20,8 @@ enum DubAnalysis {
             let candidate = try XVCAddon(index: index, folder: root, mode: "CPU + ANE")
             try candidate.verify(root)
             return candidate
-        } catch {
+        } catch let pause as ModelStoragePause { throw pause }
+        catch {
             try DubLimits.check()
             let cpu = try XVCAddon(index: index, folder: root)
             try cpu.verify(root)
@@ -65,7 +66,8 @@ enum DubAnalysis {
                 let preferred = try LabPredictor(.speaker, mode: "CPU + ANE")
                 _ = try preferred.verify()
                 model = preferred
-            } catch {
+            } catch let pause as ModelStoragePause { throw pause }
+            catch {
                 try DubLimits.check()
                 model = try LabPredictor(.speaker, mode: "CPU")
                 _ = try model.verify()

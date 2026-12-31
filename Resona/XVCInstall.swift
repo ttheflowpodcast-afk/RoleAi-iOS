@@ -58,9 +58,7 @@ enum XVCInstall {
             try ModelSafety.run(text) {
                 try autoreleasepool {
                     let source = stage.appendingPathComponent(name+".mlpackage")
-                    let compiled = try MLModel.compileModel(at:source)
-                    defer { try? fm.removeItem(at:compiled) }
-                    try fm.moveItem(at:compiled,to:stage.appendingPathComponent(name+".mlmodelc"))
+                    try LocalModelStore.compile(source, to: stage.appendingPathComponent(name+".mlmodelc"), fresh: true)
                     try fm.removeItem(at:source)
                 }
             }

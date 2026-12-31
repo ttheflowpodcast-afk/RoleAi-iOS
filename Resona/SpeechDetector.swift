@@ -4,14 +4,14 @@ import CoreML
 // Lightweight recurrent detector, used only while indexing the reference.
 // CPU execution avoids compiling an extra ANE graph for each 32 ms step.
 final class SpeechDetector {
-    private let model: MLModel
+    private let model: LocalModelStore.Network
     private let array: MLMultiArray
     private let provider: MLDictionaryFeatureProvider
 
     init(root: URL) throws {
         let config = MLModelConfiguration()
         config.computeUnits = .cpuOnly
-        model = try MLModel(contentsOf:root.appendingPathComponent("SpeechGate.mlmodelc"),configuration:config)
+        model = try LocalModelStore.Network(contentsOf:root.appendingPathComponent("SpeechGate.mlmodelc"),configuration:config)
         let input = try MLMultiArray(shape:[1,896],dataType:.float32)
         array = input
         provider = try MLDictionaryFeatureProvider(dictionary:["audioState":MLFeatureValue(multiArray:input)])

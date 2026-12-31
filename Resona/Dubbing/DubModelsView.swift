@@ -149,10 +149,10 @@ struct DubModelsView: View {
             if pack == .whisper {
                 Toggle(ar ? "استخدام ANE لترميز الصوت" : "Use ANE for audio encoding", isOn: $aneEncoder)
                     .disabled(downloads.recognizing)
-                    .onChange(of: aneEncoder) { _, _ in DubWhisper.releaseMemory() }
+                    .onChange(of: aneEncoder) { _, _ in DubNeural.dropWhisper("AudioEncoder.mlmodelc") }
                 Toggle(ar ? "استخدام ANE لفك النص" : "Use ANE for text decoding", isOn: $aneDecoder)
                     .disabled(downloads.recognizing)
-                    .onChange(of: aneDecoder) { _, _ in DubWhisper.releaseMemory() }
+                    .onChange(of: aneDecoder) { _, _ in DubNeural.dropWhisper("TextDecoder.mlmodelc") }
                 Text(ar ? "يعمل Large v3 كاملًا على CPU افتراضيًا. يُعاد استخدام النموذج في الذاكرة ما دامت المساحة تسمح. قد يحتاج ANE إلى وقت وتخزين إضافيين للتجهيز." :
                     "Full Large v3 defaults to CPU. Reuse loaded models while memory allows. ANE preparation can require extra time and storage.")
                     .font(.footnote).foregroundStyle(.secondary)

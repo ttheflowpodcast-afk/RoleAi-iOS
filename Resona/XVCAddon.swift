@@ -6,14 +6,14 @@ final class XVCAddon {
     private let name: String
     private let input: MLMultiArray
     private let provider: MLDictionaryFeatureProvider
-    private let model: MLModel
+    private let model: LocalModelStore.Network
     private let outputCount: Int
 
     init(index: Int, folder: URL, mode: String = "CPU") throws {
         guard index == 3 || index == 4 else { throw Issue("Add-on index") }
         name = index == 3 ? "GTCRN" : "ECAPA"
         outputCount = index == 3 ? 38400 : 192
-        model = try MLModel(contentsOf:folder.appendingPathComponent(name+".mlmodelc"),
+        model = try LocalModelStore.Network(contentsOf:folder.appendingPathComponent(name+".mlmodelc"),
                             configuration:ComputeReport.configuration(mode))
         let buffer = try MLMultiArray(shape:[1,NSNumber(value:index == 3 ? 38400 : 48000)],dataType:.float32)
         input = buffer

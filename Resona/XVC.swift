@@ -19,9 +19,10 @@ final class XVC {
     private var reusablePCM: MLMultiArray?
     private var cacheValidUntil = 0.0
     private var cachedReferences = [String]()
-    private var liveModels: [String:MLModel] = [:]
+    private var liveModels: [String:LocalModelStore.Network] = [:]
     private var reference: MLMultiArray?
     private var retainModels = false
+    private var liveWindow = false
     private(set) var validated = false
     private(set) var lastFit: XVCFit?
     private(set) var session: UUID?
@@ -77,11 +78,11 @@ final class XVC {
                 }
             }
             #endif
-            let model: MLModel
+            let model: LocalModelStore.Network
             if let existing = liveModels[name] { model = existing }
             else {
                 let begin = ProcessInfo.processInfo.systemUptime
-                model = try MLModel(contentsOf:XVCUpgrade.location(name,hybrid:precision.mixed(name)), configuration:ComputeReport.configuration(mode))
+                model = try LocalModelStore.Network(contentsOf:XVCUpgrade.location(name,hybrid:precision.mixed(name)), configuration:ComputeReport.configuration(mode), family:"X-VC", reuse:!probing, liveWindow:liveWindow)
                 loadSeconds += ProcessInfo.processInfo.systemUptime-begin
                 if retainModels && name != "Reference" { liveModels[name] = model }
             }
@@ -404,6 +405,8 @@ final class XVC {
 
     func processLive(_ input: [Float], id: UUID) throws -> [Float] {
         guard session == id, let reference else { throw CancellationError() }
+        liveWindow = true
+        defer { liveWindow = false }
         guard input.count == XVCSignal.length else { throw Issue("X-VC · live window") }
         let raw = try noise?.clean(input,strength:strength) ?? input
         return try wave(XVCSignal.prepare(raw),condition:reference) { _ in }
@@ -414,11 +417,11 @@ final class XVC {
 // Inference actor doesn't use that model again until join returns. No mutable
 // MLMultiArray crosses from the semantic branch into this worker.
 private final class XVCAcousticJob: @unchecked Sendable {
-    private let model: MLModel
+    private let model: LocalModelStore.Network
     private let done = DispatchGroup()
     private var result: Result<MLMultiArray, Error>?
 
-    init(model: MLModel, samples: [Float]) {
+    init(model: LocalModelStore.Network, samples: [Float]) {
         self.model = model
         done.enter()
         DispatchQueue.global(qos:.userInitiated).async { [self] in

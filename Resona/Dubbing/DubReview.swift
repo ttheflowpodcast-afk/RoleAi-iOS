@@ -70,11 +70,14 @@ enum DubReview {
     static func process(_ project: DubProject, pass: StepKind, report: @escaping Report) async throws -> DubProject {
         try await DubRun<DubProject>.perform(report: { report($0.label) }) { notify in
             try await DubDownloads.shared.acquire()
-            DubWhisper.releaseMemory()
+            let start = ModelStorageTrace.shared.snapshot()
+            var completed = false
+            defer { ModelStorageTrace.shared.finishJob(pass.title, from: start, completed: completed) }
             do {
                 try Task.checkCancellation()
                 let updated = try await perform(project, pass: pass) { notify(DubUpdate($0)) }
                 await DubDownloads.shared.release()
+                completed = true
                 return updated
             } catch {
                 await DubDownloads.shared.release()
@@ -97,6 +100,7 @@ enum DubReview {
             return output
         }
         let pack: DubPack = pass == .punctuation ? .marks : .proof
+        DubNeural.prepare(pack)
         guard pack.installed else { throw Issue("Download · نزّل " + pack.title) }
         report(pack.title)
         var marks: DubPunctuation?

@@ -15,8 +15,8 @@ actor Inference {
     private var xvc: XVC?
     private var layout: ConversionLayout = .original
     private let fm = FileManager.default
-    private var encoder: MLModel?
-    private var decoder: MLModel?
+    private var encoder: LocalModelStore.Network?
+    private var decoder: LocalModelStore.Network?
     private var mode = ""
     private var bank = VoiceBank()
     private var matcher: MatchNetwork?
@@ -178,9 +178,7 @@ actor Inference {
             try ModelSafety.run(step) {
                 try autoreleasepool {
                     let package = stage.appendingPathComponent(name+".mlpackage")
-                    let compiled = try MLModel.compileModel(at:package)
-                    defer { try? fm.removeItem(at:compiled) }
-                    try fm.moveItem(at:compiled,to:stage.appendingPathComponent(name+".mlmodelc"))
+                    try LocalModelStore.compile(package, to: stage.appendingPathComponent(name+".mlmodelc"), fresh: true)
                     try fm.removeItem(at:package)
                 }
             }
@@ -211,7 +209,7 @@ actor Inference {
                 try ModelSafety.run(step) {
                     try autoreleasepool {
                         let url = root.appendingPathComponent(name+".mlmodelc")
-                        let model = try MLModel(contentsOf:url,configuration:ComputeReport.configuration(request))
+                        let model = try LocalModelStore.Network(contentsOf:url,configuration:ComputeReport.configuration(request))
                         if encode { encoder = model } else { decoder = model }
                         try check()
                         _ = try probe(root,graph:graph,mode:request,encode:encode,timed:false)
@@ -307,7 +305,7 @@ actor Inference {
                 try autoreleasepool {
                     defer { reset() }
                     let url = root.appendingPathComponent(name+".mlmodelc")
-                    let model = try MLModel(contentsOf:url,configuration:ComputeReport.configuration(mode))
+                    let model = try LocalModelStore.Network(contentsOf:url,configuration:ComputeReport.configuration(mode),reuse:false)
                     if encode { encoder = model } else { decoder = model }
                     try check()
                     let result = try probe(root,graph:graph,mode:mode,encode:encode,timed:timed)

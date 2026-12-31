@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 Scripts/check-model-access.py
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 run_test() {
@@ -15,7 +16,7 @@ run_test() {
     swift -swift-version 6 -strict-concurrency=complete -warnings-as-errors "$tmp/$test.swift"
 }
 run_test AudioReadPlanTests AudioReadPlan
-run_test StorageBudgetTests AudioReadPlan StorageBudget
+run_test StorageBudgetTests AudioReadPlan StorageBudget IdleModelPool
 run_test StreamTests ConversionLayout ReferenceSpan StreamBuffer SpeechDSP
 run_test XVCTransferTests XVCTransfer
 run_test XVCTests AudioReadPlan ModelArchive ModelDigest ModelFiles PremiumModels AdditionalModels StudioModels LabFiles XVCFiles ZipInflate ConversionLayout SpeechDSP XVCSignal XVCStream XVCPrecision XVCProbes XVCFit
@@ -36,5 +37,5 @@ run_test DubDocumentTests AudioReadPlan Dubbing/DubDocument Dubbing/DubGrouping
 run_test DubRecognitionTests AudioReadPlan ModelDigest Dubbing/DubDocument Dubbing/DubRecognition Dubbing/DubCatalog Dubbing/DubReviewRules Dubbing/DubTextCodec
 swiftc -swift-version 6 -strict-concurrency=complete -warnings-as-errors -parse-as-library \
     Resona/AudioReadPlan.swift Resona/Dubbing/DubDocument.swift Resona/Dubbing/DubRecognition.swift \
-    Resona/Dubbing/DubRun.swift Resona/Dubbing/DubModelGate.swift Tests/DubRunTests.swift -o "$tmp/dub-run"
+    Resona/StorageBudget.swift Resona/ModelStorageTrace.swift Resona/Dubbing/DubRun.swift Resona/Dubbing/DubModelGate.swift Tests/DubRunTests.swift -o "$tmp/dub-run"
 "$tmp/dub-run"

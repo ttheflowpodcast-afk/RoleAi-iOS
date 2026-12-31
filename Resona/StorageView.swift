@@ -81,6 +81,13 @@ struct ResonaStorageView: View {
 
     var body: some View {
         List {
+            Section {
+                NavigationLink {
+                    ModelStorageHistory(arabic: arabic)
+                } label: {
+                    Label(arabic ? "التخزين أثناء تشغيل النماذج" : "Model storage activity", systemImage: "chart.bar.xaxis")
+                }
+            }
             if let report {
                 if let free = report.free {
                     Section {
@@ -148,5 +155,132 @@ struct ResonaStorageView: View {
             Text(arabic ? "سيتم التحقق من بصمات الملفات الأصلية أولًا. ستبقى الأوزان والمشاريع والتسجيلات محفوظة." :
                 "Original files are verified first. Your weights, projects and recordings stay in place.")
         }
+    }
+}
+
+private struct ModelStorageHistory: View {
+    let arabic: Bool
+    @State private var entries: [ModelStorageTrace.Entry] = []
+    @State private var paused: [String] = []
+
+    private func refresh() {
+        entries = ModelStorageTrace.shared.entries
+        paused = ModelStorageTrace.shared.paused
+    }
+
+    private func title(_ stage: String) -> String {
+        guard arabic else { return stage }
+        switch stage {
+        case "Speech": return "التفريغ الصوتي"
+        case "Restore punctuation": return "ضبط علامات الترقيم"
+        case "Proofread both texts": return "تدقيق النصّين"
+        case "Verify difficult speech": return "مراجعة المقاطع الصعبة"
+        case "Node Studio": return "تشغيل العقد"
+        case "MOV": return "تصدير الفيديو"
+        default: return stage.replacingOccurrences(of: " · Compile", with: " · ترجمة النموذج")
+        }
+    }
+
+    private func name(_ area: ModelStorageTrace.Area) -> String {
+        switch area {
+        case .speech: arabic ? "نماذج الدبلجة" : "Speech models"
+        case .music: "ACE-Step"
+        case .cache: arabic ? "ذاكرة التخزين المؤقت" : "Caches"
+        case .temporary: arabic ? "ملفات مؤقتة" : "Temporary files"
+        case .projects: arabic ? "مشاريع الدبلجة" : "Dubbing projects"
+        case .renders: arabic ? "نتائج الموسيقى" : "Render cache"
+        case .other: arabic ? "نماذج الصوت ودعم التطبيق" : "Voice models and other support files"
+        }
+    }
+
+    private func state(_ outcome: ModelStorageTrace.Outcome) -> String {
+        switch outcome {
+        case .reused: arabic ? "إعادة استخدام من RAM" : "Reused from RAM"
+        case .completed: arabic ? "اكتمل" : "Completed"
+        case .cancelled: arabic ? "أُلغي" : "Cancelled"
+        case .failed: arabic ? "فشل" : "Failed"
+        }
+    }
+
+    private func size(_ value: Int64?) -> String {
+        guard let value else { return "—" }
+        return value.formatted(.byteCount(style: .file))
+    }
+    private func difference(_ value: Int64?) -> String {
+        guard let value else { return "—" }
+        if value == 0 { return "0 B" }
+        return (value > 0 ? "+" : "−") + size(abs(value))
+    }
+
+    @ViewBuilder private func row(_ entry: ModelStorageTrace.Entry) -> some View {
+        let label = VStack(alignment: .leading, spacing: 5) {
+            Text(title(entry.stage)).font(.subheadline.weight(.medium))
+            HStack {
+                Text(entry.date, style: .time)
+                Text(state(entry.outcome))
+            }.font(.caption).foregroundStyle(.secondary)
+        }
+        if let a = entry.before, let b = entry.after {
+            let delta = a.total.flatMap { first in b.total.map { $0 - first } }
+            DisclosureGroup {
+                LabeledContent(arabic ? "قبل" : "Before", value: size(a.total))
+                LabeledContent(arabic ? "بعد" : "After", value: size(b.total))
+                ForEach(ModelStorageTrace.Area.allCases, id: \.rawValue) { area in
+                    LabeledContent(name(area), value: difference(b.change(from: a, in: area)))
+                }
+                if let old = a.free, let new = b.free {
+                    LabeledContent(arabic ? "تغيّر المساحة الحرة للجهاز" : "Change in device free space",
+                                   value: difference(new - old))
+                }
+            } label: {
+                HStack {
+                    label
+                    Spacer()
+                    Text(difference(delta))
+                        .foregroundStyle((delta ?? 0) >= ModelStorageTrace.threshold ? Color.orange : Color.primary)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+            }
+        } else {
+            HStack { label; Spacer(); Image(systemName: "memorychip").foregroundStyle(.tint) }
+        }
+    }
+
+    var body: some View {
+        List {
+            if !paused.isEmpty {
+                Section {
+                    ForEach(paused, id: \.self) { stage in
+                        VStack(alignment: .leading) {
+                            Text(title(stage))
+                            Button(arabic ? "السماح بمحاولة أخرى" : "Allow another attempt") {
+                                ModelStorageTrace.shared.resume(stage)
+                                refresh()
+                            }
+                        }
+                    }
+                } header: { Text(arabic ? "حماية التخزين" : "Storage protection") }
+                footer: {
+                    Text(arabic ? "أوقفنا الفتح من القرص بعد زيادتين متراكمتين في الملفات المؤقتة بمقدار 512 MiB أو أكثر لكل منهما. لم تُحذَف ملفاتك." :
+                        "Two cumulative increases of at least 512 MiB in caches and temporary files paused cold loading. All files are preserved.")
+                }
+            }
+            Section {
+                if entries.isEmpty {
+                    Text(arabic ? "شغّل نموذجًا ثم ارجع هنا لمقارنة المساحة." : "Run a model and return to compare storage.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(entries) { entry in row(entry) }
+            } header: { Text(arabic ? "الجلسة الحالية" : "Current session") }
+            footer: {
+                Text(arabic ? "يعرض كل سطر تغيّر حجم المجلدات المقاسة أثناء العملية. قد تتداخل المراحل، فلا تجمع الأرقام. تتأثر المساحة الحرة بتطبيقات أخرى أيضًا. هذه القياسات لا تحصي الكتابة الفعلية على شريحة التخزين." :
+                    "Each row measures changes in the listed folders during an operation. Overlapping rows cannot be added. Other apps affect device free space. These values do not measure flash writes.")
+            }
+        }
+        .font(.footnote.monospacedDigit())
+        .navigationTitle(arabic ? "نشاط التخزين" : "Storage activity")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { refresh() }
+        .refreshable { refresh() }
     }
 }

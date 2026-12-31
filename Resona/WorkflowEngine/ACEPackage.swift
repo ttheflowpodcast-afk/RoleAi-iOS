@@ -76,10 +76,7 @@ enum ACEPackage {
         let bytes = files.filter { $0.name.hasPrefix(name + "/Data/") }.reduce(0) { $0 + $1.size }
         try StorageBudget.require(bytes + 512_000_000, at: root)
         try Task.checkCancellation()
-        let result = try MLModel.compileModel(at: root.appendingPathComponent(name + ".mlpackage"))
-        defer { try? fm.removeItem(at: result) }
-        try Task.checkCancellation()
-        try fm.moveItem(at: result, to: output)
+        try LocalModelStore.compile(root.appendingPathComponent(name + ".mlpackage"), to: output)
         return output
     }
 
@@ -87,6 +84,7 @@ enum ACEPackage {
         try access.acquire()
         defer { access.release() }
         let fm = FileManager.default
+        LocalModelStore.releaseIdle()
         let targets = optional.filter { fm.fileExists(atPath: compiled($0).path) }
         guard !targets.isEmpty else { return }
         for file in files where targets.contains(where: { file.name.hasPrefix($0 + "/") }) {
@@ -122,7 +120,11 @@ enum ACEPackage {
             required.append(file)
         }
         let remaining = required.filter { !$0.staged }.reduce(0) { $0+$1.size }
+        #if os(iOS)
         let pendingSpeech = await DubDownloads.shared.pendingBytes
+        #else
+        let pendingSpeech = 0
+        #endif
         try StorageBudget.require(remaining + 1_000_000_000, at: folder, pending: pendingSpeech)
         #if os(iOS)
         try await ModelTransfers.shared.fetch(required) { bytes,total in
@@ -157,10 +159,7 @@ enum ACEPackage {
             await progress("Core ML",index,pending.count)
             report("Core ML · "+name)
             try StorageBudget.require(400_000_000, at: root)
-            let result = try await MLModel.compileModel(at:root.appendingPathComponent(name+".mlpackage"))
-            defer { try? fm.removeItem(at: result) }
-            try Task.checkCancellation()
-            try fm.moveItem(at:result,to:compiled(name))
+            try LocalModelStore.compile(root.appendingPathComponent(name+".mlpackage"), to: compiled(name))
         }
     }
 }

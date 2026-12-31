@@ -22,13 +22,13 @@ enum LabModule: String, CaseIterable, Sendable {
 
 final class LabPredictor {
     let module: LabModule
-    let model: MLModel
+    let model: LocalModelStore.Network
     let input: MLMultiArray
     let provider: MLDictionaryFeatureProvider
 
     init(_ module: LabModule, mode: String) throws {
         self.module = module
-        model = try MLModel(contentsOf:module.modelURL, configuration:ComputeReport.configuration(mode))
+        model = try LocalModelStore.Network(contentsOf:module.modelURL, configuration:ComputeReport.configuration(mode))
         let buffer = try MLMultiArray(shape:[1,NSNumber(value:module.input)],dataType:.float32)
         input = buffer
         provider = try MLDictionaryFeatureProvider(dictionary:[module.inputName:MLFeatureValue(multiArray:buffer)])

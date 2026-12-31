@@ -12,13 +12,49 @@ enum DubNeural {
         }
     }
 
-    // The dispatch closure constructs one model and transfers it to one caller.
-    // The loader never retains the model or predicts with it after handoff.
+    // Only immutable handles cross the loader queue. No prediction state, audio,
+    // WhisperKit instance or callback is retained. DubDownloads owns the run lease.
     private struct Opened: @unchecked Sendable { let model: MLModel }
+    private static let components = DubComponentBank<Opened>()
+
+    static func prepare(_ pack: DubPack) {
+        LocalModelStore.releaseIdle()
+        components.select(pack.key)
+    }
+    static func releaseMemory() { components.select("") }
+    static func dropWhisper(_ name: String) { components.cached(name)?.clear() }
+
+    static var hasDecoder: Bool {
+        components.cached("TextDecoder.mlmodelc")?.contains(DubLoadPolicy.requestANEDecoder ? "CPU + ANE" : "CPU") == true
+    }
+
+    static var whisperReady: Bool {
+        hasDecoder && components.cached("MelSpectrogram.mlmodelc")?.contains("CPU") == true &&
+            components.cached("AudioEncoder.mlmodelc")?.contains(DubLoadPolicy.requestANEEncoder ? "CPU + ANE" : "CPU") == true
+    }
+
+    private static func reusable(_ model: MLModel, pack: DubPack, name: String) -> Bool {
+        guard ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue,
+              os_proc_available_memory() >= 768 * 1_048_576 else { return false }
+        if pack != .whisper {
+            return !model.modelDescription.inputDescriptionsByName.isEmpty &&
+                !model.modelDescription.outputDescriptionsByName.isEmpty
+        }
+        let contract: (String, [Int])
+        switch name {
+        case "TextDecoder.mlmodelc": contract = ("logits", [1, 1, 51866])
+        case "AudioEncoder.mlmodelc": contract = ("encoder_output_embeds", [1, 1280, 1, 1500])
+        case "MelSpectrogram.mlmodelc": contract = ("melspectrogram_features", [1, 128, 1, 3000])
+        default: return false
+        }
+        let output = model.modelDescription.outputDescriptionsByName[contract.0]
+        return output?.multiArrayConstraint?.shape.map(\.intValue) == contract.1
+    }
 
     static func load(_ pack: DubPack, _ name: String, function: String? = nil,
                      cpu: Bool = false, report: @Sendable (String) -> Void) async throws -> MLModel {
         try check()
+        components.select(pack.key)
         let key = pack.key + ".cpu." + name + "." + ProcessInfo.processInfo.operatingSystemVersionString
         let cpuFirst = cpu || (pack != .whisper && UserDefaults.standard.bool(forKey: key))
         func preferCPU() {
@@ -34,13 +70,19 @@ enum DubNeural {
         let label = pack.title + " · " + component
         func attempt(_ cpuOnly: Bool) async throws -> MLModel {
             try check()
-            report(component + (cpuOnly ? " · CPU" : " · CPU + ANE"))
-            let result: Opened = try await DubModelGate.shared.open(label, limit: DubLoadPolicy.limit(name)) {
+            let units = cpuOnly ? "CPU" : "CPU + ANE"
+            let slot = components.slot(name + (function.map { "#" + $0 } ?? ""), family: pack.key)
+            report(component + " · " + units + (slot?.contains(units) == true ? " · RAM" : ""))
+            let result: Opened = try await DubModelGate.shared.component(
+                label, key: units, slot: slot, limit: DubLoadPolicy.limit(name),
+                retain: { reusable($0.model, pack: pack, name: name) }
+            ) {
                 try autoreleasepool {
                     let configuration = MLModelConfiguration()
                     configuration.computeUnits = cpuOnly ? .cpuOnly : .cpuAndNeuralEngine
                     if let function { configuration.functionName = function }
-                    return Opened(model: try open(source, configuration))
+                    if source.pathExtension == "mlpackage" { try check(headroom: 640) }
+                    return Opened(model: try LocalModelStore.speech(source, configuration: configuration))
                 }
             }
             try Task.checkCancellation()
@@ -61,24 +103,6 @@ enum DubNeural {
             preferCPU()
             return recovered
         }
-    }
-
-    private static func open(_ source: URL, _ config: MLModelConfiguration) throws -> MLModel {
-        if source.pathExtension == "mlmodelc" { return try MLModel(contentsOf: source, configuration: config) }
-        let cache = source.deletingPathExtension().appendingPathExtension("mlmodelc")
-        let fm = FileManager.default
-        if fm.fileExists(atPath: cache.path) {
-            // A transient device failure is not evidence of damaged weights.
-            // Reuse this bundle for the CPU retry instead of recompiling it.
-            return try MLModel(contentsOf: cache, configuration: config)
-        }
-        try check(headroom: 640)
-        let bytes = try StorageBudget.bytes(in: source)
-        try StorageBudget.require(Int(bytes) + 256_000_000, at: source)
-        let compiled = try MLModel.compileModel(at: source)
-        defer { try? fm.removeItem(at: compiled) }
-        try fm.moveItem(at: compiled, to: cache)
-        return try MLModel(contentsOf: cache, configuration: config)
     }
 
     static func half(_ dims: [Int], repeating value: Float16 = 0) throws -> MLMultiArray {

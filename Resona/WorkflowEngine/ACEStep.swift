@@ -25,7 +25,7 @@ struct SongNoise {
 
 // Confined to the workflow actor. At most one compiled network is resident.
 final class ACEStep {
-    private var active:MLModel?
+    private var active:LocalModelStore.Network?
     private var key = ""
     private var silentTimbre:[Float]?
     // Single-entry, RAM-only caches scoped to the executor and installed SFT.
@@ -51,11 +51,12 @@ final class ACEStep {
         if ProcessInfo.processInfo.thermalState == .critical { throw Issue("Cool down the device · اترك الجهاز يبرد") }
     }
 
-    private func load(_ name:String,_ mode:String) throws -> MLModel {
+    private func load(_ name:String,_ mode:String) throws -> LocalModelStore.Network {
         try Self.check()
         if key == name+mode,let active { return active }
         unload()
-        let network = try MLModel(contentsOf:ACEPackage.resolve(name),configuration:ComputeReport.configuration(mode))
+        let network = try LocalModelStore.Network(contentsOf: ACEPackage.resolve(name),
+            configuration: ComputeReport.configuration(mode), family: "ACE-Step")
         active = network
         key = name+mode
         return network
@@ -72,7 +73,7 @@ final class ACEStep {
     private func tensor(_ data:[Float],_ dims:[Int]) throws -> MLMultiArray { try array(data,dims,.float32) }
     private func ids(_ data:[Int],_ dims:[Int]) throws -> MLMultiArray { try array(data.map(Int32.init),dims,.int32) }
 
-    private func predict(_ model:MLModel,_ inputs:[String:MLMultiArray],_ name:String,_ dims:[Int]) throws -> [Float] {
+    private func predict(_ model:LocalModelStore.Network,_ inputs:[String:MLMultiArray],_ name:String,_ dims:[Int]) throws -> [Float] {
         try Self.check()
         return try autoreleasepool {
             let provider = try MLDictionaryFeatureProvider(dictionary:inputs)
@@ -132,7 +133,7 @@ final class ACEStep {
         if mode == "CPU + ANE" || mode == "CPU" {
             report("Qwen3 · CPU · 0/28")
             let url = ACEPackage.root.appendingPathComponent("text_encoder.mlpackage/Data/com.apple.CoreML/weights/weight.bin")
-            let encoder = try ACEText(url:url)
+            let encoder = try ModelStorageTrace.shared.open("ACE-Step · Qwen3 · CPU") { try ACEText(url:url) }
             states = try encoder.encode(textIDs) { layer in
                 report("Qwen3 · CPU · \(layer)/28")
             }
@@ -245,7 +246,9 @@ final class ACEStep {
         let velocity:([Float],Float,Int,(Int,Int,Int)->Void) throws -> [Float]
         if Self.streamsDiT(mode) {
             let file = ACEPackage.root.appendingPathComponent("dit.mlpackage/Data/com.apple.CoreML/weights/weight.bin")
-            let dit = try ACEDiT(url:file,states:condition.states,empty:empty,guidance:guidance)
+            let dit = try ModelStorageTrace.shared.open("ACE-Step · DiT · CPU") {
+                try ACEDiT(url:file,states:condition.states,empty:empty,guidance:guidance)
+            }
             velocity = { latent,t,step,report in
                 try dit.velocity(latent,context:context,time:t) { report(step,steps,$0) }
             }
