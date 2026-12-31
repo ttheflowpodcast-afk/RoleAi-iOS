@@ -9,7 +9,7 @@ permissions:
 jobs:
   iphone:
     if: github.ref == 'refs/heads/resona-next'
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 35
     permissions:
       contents: write

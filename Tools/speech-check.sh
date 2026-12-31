@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+test "$(uname -m)" = arm64
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 swiftc -O -swift-version 6 -strict-concurrency=complete -target "$(uname -m)-apple-macosx15.0" Sources/Domain/*.swift Sources/Models/*.swift Tests/Inference.swift -o "$work/speech"
