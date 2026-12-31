@@ -204,7 +204,7 @@ actor WorkflowExecutor {
                 } else {
                     report(RunEvent(id:id,state:[StepKind.encode,.sample,.decode,.vaeEncode].contains(node.kind) ? "Loading model" : "Processing"))
                     let fresh = try await evaluate(node,deps.mapValues(\.value),assets:assets,refs:refs) { message in
-                        report(RunEvent(id:id,state:"Processing",detail:message))
+                        report(RunEvent(id:id,state:message.hasPrefix("Loading · ") ? "Loading model" : "Processing",detail:message))
                     }
                     try Task.checkCancellation()
                     value = reusable ? persist(fresh,key:signature,bypass:node.bypass) : fresh
@@ -275,8 +275,9 @@ actor WorkflowExecutor {
                 guard project.video != nil && !project.peaks.isEmpty else { throw Issue("Import video or subtitles · استورد فيديو أو ترجمة") }
                 ace.unload()
                 ace.discardEncodings()
-                let lines = try await DubSpeech().transcribe(project) { _, fraction in
-                    progress(String(Int(fraction * 100)) + "%")
+                if previousVoice { await assets.inference.reset(); previousVoice = false }
+                let lines = try await DubSpeech().transcribe(project) { event in
+                    progress(event.label)
                 }
                 project.cues = lines
             }
@@ -305,7 +306,11 @@ actor WorkflowExecutor {
         case .translate, .captions, .dub:
             guard let transcript = input[0]?.transcript else { throw Issue("Connect transcript · صِل التفريغ") }
             if kind == .translate {
-                return .transcript(try await WorkflowSpeech.translate(transcript, to: node.text("Target language"), contextual: node.text("Translator") == "Apple Intelligence", report: progress), nil)
+                let translated = try await DubRun<DubProject>.perform(report: { progress($0.label) }) { report in
+                    try await WorkflowSpeech.translate(transcript, to: node.text("Target language"),
+                        contextual: node.text("Translator") == "Apple Intelligence", report: { report(DubUpdate($0)) })
+                }
+                return .transcript(translated, nil)
             }
             if kind == .captions {
                 guard let format = DubCaptionFormat.allCases.first(where: { $0.ext == node.text("Format") }) else { throw Issue("Format") }

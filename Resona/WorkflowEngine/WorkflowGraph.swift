@@ -352,8 +352,34 @@ struct WorkflowGraph: Codable, Equatable, Identifiable, Sendable {
         return result
     }
 
+    // A short one-input dialogue chain is easier to read down a phone screen.
+    // Branching layouts, manual edits and imported positions keep their geometry.
+    var dialogueChain: Bool {
+        guard nodes.first?.kind == .projectLines, (2...8).contains(nodes.count),
+              links.count == nodes.count - 1 else { return false }
+        return zip(nodes, nodes.dropFirst()).allSatisfy { a, b in
+            links.contains(NodeConnection(from: a.id, to: b.id, slot: 0))
+        }
+    }
+
+    mutating func fitLegacyDialogue() -> Bool {
+        guard dialogueChain, camera.zoom < 0.46, bookmarks.isEmpty,
+              nodes.indices.allSatisfy({ nodes[$0].position == CGPoint(x: CGFloat($0)*310, y: 0) }),
+              camera.center == CGPoint(x: bounds().midX, y: bounds().midY) else { return false }
+        layout()
+        return true
+    }
+
     mutating func layout() {
         guard let order = try? ordered() else { return }
+        if dialogueChain {
+            var y: CGFloat = 0
+            for i in nodes.indices {
+                nodes[i].position = CGPoint(x: 0, y: y)
+                y += nodes[i].height + 44
+            }
+            return
+        }
         var columns = [UUID:Int](), rows = [Int:CGFloat]()
         for n in order {
             let col = (links.filter { $0.to == n.id }.compactMap { columns[$0.from] }.max() ?? -1)+1

@@ -23,6 +23,8 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
     private let fm = FileManager.default
     private var checking = [String: Task<Void, Never>]()
     private var amounts = [String: Int]()
+    private static let transferFiles = Dictionary(uniqueKeysWithValues:
+        DubPack.allCases.flatMap { pack in pack.files.map { (pack.rawValue + "/" + $0.transferID, $0) } })
     private var attempts = [String: Int]()
     private var last = Date.distantPast
     private var restored = false
@@ -39,7 +41,8 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
     }()
 
     func acquire() throws {
-        guard !recognizing else { throw Issue("Speech recognition busy · التفريغ قيد التشغيل") }
+        try Task.checkCancellation()
+        guard !recognizing else { throw Issue("Previous speech model still active · المحرّك السابق ما زال يعمل، انتظر تحريره قبل إعادة المحاولة") }
         recognizing = true
     }
     func release() { recognizing = false }
@@ -49,10 +52,12 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
         pack.rawValue + "/" + (runID(pack) ?? "-") + "/" + file.transferID
     }
     private func identify(_ task: URLSessionTask) -> (DubPack, DubAsset)? {
-        for pack in DubPack.allCases where runID(pack) != nil {
-            if let file = pack.files.first(where: { token(pack, $0) == task.taskDescription }) { return (pack, file) }
-        }
-        return nil
+        guard let key = task.taskDescription else { return nil }
+        let parts = key.split(separator: "/", maxSplits: 2)
+        guard parts.count == 3, let pack = DubPack(rawValue: String(parts[0])),
+              let id = runID(pack), id == String(parts[1]),
+              let file = Self.transferFiles[pack.rawValue + "/" + String(parts[2])] else { return nil }
+        return (pack, file)
     }
     private func resumeFile(_ pack: DubPack, _ file: DubAsset) -> URL {
         pack.root.appendingPathComponent(file.transferID + ".resume")

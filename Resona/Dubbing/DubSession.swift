@@ -42,6 +42,7 @@ final class DubSession {
     var shared: URL?
     var translation: TranslationSession.Configuration?
     var translating = false
+    var stopping = false
     var busy: Bool { !stage.isEmpty }
     let player = AVPlayer()
     private let store = DubStore()
@@ -54,7 +55,12 @@ final class DubSession {
     func stopPlayback() { player.pause(); audition?.stop(); audition = nil }
 
     func cancel() {
-        operation?.cancel()
+        if operation != nil {
+            stopping = true
+            provisional = ""
+            fraction = nil
+            operation?.cancel()
+        }
         if translating {
             translation = nil
             finish()
@@ -68,6 +74,7 @@ final class DubSession {
         provisional = ""
         translating = false
         operation = nil
+        stopping = false
     }
 
     func run(_ name: String, _ action: @escaping @MainActor () async throws -> Void) {
@@ -175,11 +182,13 @@ final class DubSession {
     func transcribe(using engine: any DubRecognizer = DubSpeech()) {
         run("Transcribe") { [self] in
             let id = generation
-            let result = try await engine.transcribe(project) { [weak self] phrase, time in
+            let result = try await engine.transcribe(project) { [weak self] event in
                 Task { @MainActor in
                     guard let self, self.generation == id else { return }
-                    self.provisional = phrase
-                    self.fraction = time
+                    guard !self.stopping else { return }
+                    self.stage = event.loading ? event.label : event.stage
+                    self.provisional = event.preview
+                    self.fraction = event.fraction.flatMap { $0 > 0 ? $0 : nil }
                 }
             }
             try Task.checkCancellation()
@@ -210,7 +219,7 @@ final class DubSession {
                 let result = try await DubReview.process(project, pass: pass) { [weak self] message in
                     Task { @MainActor in
                         guard let self, self.generation == id else { return }
-                        self.provisional = message
+                        if !self.stopping { self.provisional = message }
                     }
                 }
                 try Task.checkCancellation()
@@ -244,6 +253,7 @@ final class DubSession {
         defer { if id == generation { translation = nil; finish() } }
         do {
             try await session.prepareTranslation()
+            guard id == generation else { return }
             let missing = project.cues.indices.filter { project.cues[$0].translation.isEmpty }
             var cursor = 0
             while cursor < missing.count {
@@ -274,10 +284,14 @@ final class DubSession {
             shared = nil
             for i in project.cues.indices where project.cues[i].translation.isEmpty {
                 try DubLimits.check()
-                let value = try await interpreter.translate(project.cues[i],
-                    before: i == 0 ? "" : project.cues[i-1].source,
-                    after: i + 1 < project.cues.count ? project.cues[i+1].source : "",
-                    from: project.source, to: project.target)
+                let snapshot = project
+                let value = try await DubRun<String>.perform(report: { _ in }) { report in
+                    report(DubUpdate("Apple Intelligence"))
+                    return try await interpreter.translate(snapshot.cues[i],
+                        before: i == 0 ? "" : snapshot.cues[i-1].source,
+                        after: i + 1 < snapshot.cues.count ? snapshot.cues[i+1].source : "",
+                        from: snapshot.source, to: snapshot.target)
+                }
                 try Task.checkCancellation()
                 guard !value.isEmpty else { throw Issue("Empty translation · ترجمة فارغة") }
                 project.cues[i].translation = value

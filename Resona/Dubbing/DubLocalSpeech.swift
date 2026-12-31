@@ -7,7 +7,7 @@ import os
 struct DubLocalSpeech {
     let project: DubProject
     let audio: URL
-    let update: @Sendable (String, Double) -> Void
+    let update: DubReport
 
     func run(_ mode: DubRecognition) async throws -> [DubCue] {
         try DubLimits.check()
@@ -18,13 +18,13 @@ struct DubLocalSpeech {
         if mode == .omni {
             rows = try recognizeOmni()
         } else {
-            rows = try await recognizeWhisper(review: mode == .review || mode == .qwen)
+            rows = try await recognizeWhisper()
             if mode == .qwen {
                 do { rows = try secondOpinion(rows) }
                 catch is CancellationError { throw CancellationError() }
                 catch {
                     try Task.checkCancellation()
-                    update("Qwen3-ASR · " + error.localizedDescription, 1)
+                    update(DubUpdate("Qwen3-ASR · Review unavailable · تعذّرت المراجعة"))
                 }
             }
             if mode == .review {
@@ -35,7 +35,7 @@ struct DubLocalSpeech {
                     catch {
                         try Task.checkCancellation()
                         // Keep the primary transcript and its review flags if the optional pass fails.
-                        update("OmniASR · " + error.localizedDescription, 1)
+                        update(DubUpdate("OmniASR · Review unavailable · تعذّرت المراجعة"))
                     }
                 }
             }
@@ -50,10 +50,13 @@ struct DubLocalSpeech {
             throw Issue("Qwen3-ASR · Unsupported language · اللغة غير مدعومة")
         }
         let flagged = rows.indices.filter { rows[$0].uncertain == true && rows[$0].qwenSuggestion == nil && project.hasSignal(from: rows[$0].start, to: rows[$0].end) }
-        guard !flagged.isEmpty else { return rows }
+        guard !flagged.isEmpty else {
+            update(DubUpdate("Qwen3-ASR · No flagged audio · لا مقاطع محددة للمراجعة"))
+            return rows
+        }
         guard DubPack.qwen.installed else { throw Issue("Download Qwen3-ASR · نزّل Qwen3-ASR") }
         let file = try AVAudioFile(forReading: audio)
-        let model = try DubQwen()
+        let model = try DubQwen { status in update(DubUpdate(status, loading: true)) }
         var result = rows
         for (n, i) in flagged.enumerated() {
             try DubNeural.check()
@@ -67,14 +70,18 @@ struct DubLocalSpeech {
                     let lo = (end-1700)/50, hi = min(project.peaks.count, end/50)
                     if lo < hi, let quiet = (lo..<hi).min(by: { project.peaks[$0] < project.peaks[$1] }) { end = quiet * 50 }
                 }
-                let value = try model.recognize(read(file, start: start, end: end), language: language)
+                let label = "Qwen3-ASR · \(n+1)/\(flagged.count) · \(start / 1000)s"
+                update(DubUpdate(label))
+                let value = try model.recognize(read(file, start: start, end: end), language: language) { position in
+                    update(DubUpdate(label + " · \(position) tokens"))
+                }
                 guard !value.isEmpty else { pieces = []; break }
                 pieces.append(value)
                 start = end
             }
             let alt = pieces.joined(separator: ["Chinese","Cantonese","Japanese"].contains(language) ? "" : " ")
             if !alt.isEmpty && alt != line.source { result[i].qwenSuggestion = alt }
-            update("Qwen3-ASR · \(n+1)/\(flagged.count)", 0.85 + 0.15 * Double(n+1) / Double(flagged.count))
+            update(DubUpdate("Qwen3-ASR · \(n+1)/\(flagged.count)", Double(n+1) / Double(flagged.count)))
         }
         return result
     }
@@ -91,15 +98,20 @@ struct DubLocalSpeech {
         return Array(UnsafeBufferPointer(start: data, count: Int(pcm.frameLength)))
     }
 
-    private func recognizeWhisper(review: Bool) async throws -> [DubCue] {
-        update("Whisper Large v3 · CPU + ANE", 0)
+    private func recognizeWhisper() async throws -> [DubCue] {
+        update(DubUpdate("Whisper Large v3 · CPU + ANE", loading: true))
         let root = DubPack.whisper.root
         let config = WhisperKitConfig(modelFolder: root.path, tokenizerFolder: root,
             computeOptions: ModelComputeOptions(melCompute: .cpuOnly, audioEncoderCompute: .cpuAndNeuralEngine,
                                                 textDecoderCompute: .cpuAndNeuralEngine),
-            verbose: false, prewarm: true, load: true, download: false)
-        let kit = try await WhisperKit(config)
+            verbose: false, prewarm: false, load: false, download: false)
+        let kit = try await DubWhisper(config)
+        kit.notify = update
         do {
+            try Task.checkCancellation()
+            try await kit.loadModels()
+            try DubLimits.check()
+            guard kit.tokenizer != nil, kit.modelState == .loaded else { throw Issue("Whisper · Tokenizer") }
             let file = try AVAudioFile(forReading: audio)
             let duration = min(project.duration, Int(file.length / 16))
             let options = DecodingOptions(language: DubRecognition.language(project.source),
@@ -109,10 +121,27 @@ struct DubLocalSpeech {
                 try DubLimits.check()
                 let region = cursor..<min(duration, cursor + 26000)
                 let start = max(0, cursor - 1000), end = min(duration, region.upperBound + 1000)
-                guard project.hasSignal(from: cursor, to: region.upperBound) else { continue }
+                let completed = Double(region.upperBound) / Double(duration)
+                guard project.hasSignal(from: cursor, to: region.upperBound) else {
+                    update(DubUpdate("Whisper · Silence · صمت", completed))
+                    continue
+                }
                 let pcm = try read(file, start: start, end: end)
-                let results = try await kit.transcribe(audioArray: pcm, decodeOptions: options,
-                    callback: { _ in Task.isCancelled ? false : nil })
+                let window = DubWindow()
+                let segment = "Whisper · \(cursor/26000 + 1)/\((duration+25999)/26000)"
+                let fraction = Double(cursor) / Double(duration)
+                update(DubUpdate(segment, fraction))
+                let results: [TranscriptionResult] = try await withTaskCancellationHandler {
+                    defer { window.stop() }
+                    try Task.checkCancellation()
+                    return try await kit.transcribe(audioArray: pcm, decodeOptions: options, callback: { [update] result in
+                        let count = result.tokens.count
+                        return window.accept(count) {
+                            update(DubUpdate(segment + " · \(count) tokens", fraction))
+                        }
+                    })
+                } onCancel: { window.stop() }
+                try DubLimits.check()
                 func time(_ value: Float) -> Int {
                     guard value.isFinite else { return start }
                     return min(end, start + Int(min(30, max(0, value)) * 1000))
@@ -130,7 +159,7 @@ struct DubLocalSpeech {
                         DubRecognition.append(DubCue(start: a, end: b, source: phrase, words: owned, uncertain: uncertain), to: &cues)
                     }
                 }
-                update(cues.last?.source ?? "Whisper", Double(region.upperBound) / Double(duration) * (review ? 0.85 : 1))
+                update(DubUpdate("Whisper", completed, preview: cues.last?.source ?? ""))
             }
             await kit.unloadModels()
             return cues
@@ -141,7 +170,7 @@ struct DubLocalSpeech {
     }
 
     private func recognizeOmni() throws -> [DubCue] {
-        update("OmniASR · CPU + ANE", 0)
+        update(DubUpdate("OmniASR · CPU + ANE", loading: true))
         let model = try OmniDecoder()
         let file = try AVAudioFile(forReading: audio)
         let duration = min(project.duration, Int(file.length / 16))
@@ -149,7 +178,11 @@ struct DubLocalSpeech {
         for cursor in stride(from: 0, to: duration, by: 9000) {
             try DubLimits.check()
             let region = cursor..<min(duration, cursor + 9000)
-            guard project.hasSignal(from: cursor, to: region.upperBound) else { continue }
+            guard project.hasSignal(from: cursor, to: region.upperBound) else {
+                update(DubUpdate("OmniASR · Silence · صمت", Double(region.upperBound) / Double(duration)))
+                continue
+            }
+            update(DubUpdate("OmniASR · \(cursor/9000+1)/\((duration+8999)/9000)"))
             let start = max(0, cursor - 500), end = min(duration, region.upperBound + 500)
             let tokens = try model.decode(read(file, start: start, end: end), offset: start)
             let owned = DubRecognition.owned(tokens, in: region)
@@ -157,7 +190,7 @@ struct DubLocalSpeech {
             if let a = owned.first?.start, let b = owned.last?.end, !phrase.isEmpty {
                 DubRecognition.append(DubCue(start: max(cursor, a - 100), end: min(region.upperBound, b + 200),
                                               source: phrase, words: owned), to: &lines)
-                update(phrase, Double(region.upperBound) / Double(duration))
+                update(DubUpdate("OmniASR", Double(region.upperBound) / Double(duration), preview: phrase))
             }
         }
         return lines
@@ -165,6 +198,7 @@ struct DubLocalSpeech {
     private func review(_ cues: inout [DubCue], indices: [Int]) throws {
         try DubLimits.check()
         guard os_proc_available_memory() > 1_300_000_000 else { throw Issue("RAM") }
+        update(DubUpdate("OmniASR · CPU + ANE", loading: true))
         let model = try OmniDecoder()
         let file = try AVAudioFile(forReading: audio)
         for (n, i) in indices.enumerated() {
@@ -177,7 +211,7 @@ struct DubLocalSpeech {
             }
             let alt = tokens.map(\.text).joined().trimmingCharacters(in: .whitespaces)
             if !alt.isEmpty && alt != cues[i].source { cues[i].alternative = alt }
-            update("OmniASR · \(n + 1)/\(indices.count)", 0.85 + 0.15 * Double(n + 1) / Double(indices.count))
+            update(DubUpdate("OmniASR · \(n + 1)/\(indices.count)", Double(n + 1) / Double(indices.count)))
         }
     }
 }

@@ -351,6 +351,14 @@ struct DubStudio: View {
             }
             Menu {
                 Button(t("Edit"), systemImage: "pencil") { edit = cue }
+                if project.movie != nil && DubRecognition.qwenLanguage(project.source) != nil && cue.uncertain != true {
+                    Button(language.arabic ? "تحديد للمراجعة الصوتية" : "Flag for speech review", systemImage: "flag") {
+                        var next = project
+                        guard let index = next.cues.firstIndex(where: { $0.id == cue.id }) else { return }
+                        next.cues[index].uncertain = true
+                        model.commit(next)
+                    }
+                }
                 Button(t("Preview dialogue"), systemImage: "play.fill") {
                     model.preview(cue, assets: audio.workflowAssets(), refresh: false)
                 }
@@ -439,21 +447,22 @@ struct DubStudio: View {
         HStack {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text(t(model.stage)).font(.headline)
+                    Text(model.stopping ? (language.arabic ? "جارٍ الإيقاف" : "Stopping") :
+                        DubUpdate.display(t(model.stage), arabic: language.arabic)).font(.headline).lineLimit(2)
                     if let value = model.fraction {
                         Spacer()
                         Text(value, format: .percent.precision(.fractionLength(0))).font(.caption.monospacedDigit())
                     }
                 }
                 if !model.provisional.isEmpty {
-                    Text(model.provisional).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    Text(model.stage == "Review" ? DubUpdate.display(model.provisional, arabic: language.arabic) : model.provisional).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                         .contentTransition(.opacity)
                 }
                 if let value = model.fraction { ProgressView(value: value) }
                 else { ProgressView().progressViewStyle(.linear) }
             }
             Button { model.cancel() } label: { Image(systemName: "stop.fill").frame(width: 44, height: 44) }
-                .accessibilityLabel(t("Cancel"))
+                .accessibilityLabel(t("Cancel")).disabled(model.stopping)
         }.padding(16).glassEffect(.regular, in: .rect(cornerRadius: 26)).frame(maxWidth: 580)
     }
 }

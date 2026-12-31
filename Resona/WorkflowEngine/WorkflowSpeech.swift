@@ -21,10 +21,9 @@ enum WorkflowSpeech {
         let sink = try DubPCMWriter(url: project.analysis)
         try DubPCM.read(asset, track: track, rate: 16000, duration: seconds) { try sink.append($0, at: $1) }
         project.peaks = try sink.finish()
-        let total = project.duration
-        let cues = try await DubSpeech().transcribe(project) { _, fraction in
+        let cues = try await DubSpeech().transcribe(project) { event in
             // Never copy the transcript to the activity or log.
-            report(DubCue.timestamp(Int(fraction * Double(total))))
+            report(event.label)
         }
         project.peaks = []
         project.cues = cues
@@ -33,6 +32,7 @@ enum WorkflowSpeech {
 
     static func translate(_ input: DubProject, to target: String, contextual: Bool,
                           report: @Sendable (String) -> Void) async throws -> DubProject {
+        report(contextual ? "Apple Intelligence" : "Apple Translation")
         let needed = input.cues.indices.filter { input.target != target || input.cues[$0].translation.isEmpty }
         if needed.isEmpty { return input }
         var output = input

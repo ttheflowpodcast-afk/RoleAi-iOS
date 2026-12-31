@@ -196,3 +196,17 @@ contextual.nodes[1].values["Translator"] = "Remote"
 precondition((try? contextual.ordered()) == nil)
 precondition(!DubWorkflow.check.available(dialogue, installed: []))
 precondition(!DubWorkflow.produce.available(DubProject(), installed: [.proof]))
+
+var phone = DubWorkflow.produce.graph(dialogue, installed: Set(DubPack.allCases))
+precondition(phone.dialogueChain && phone.bounds().width == WorkflowNode.width)
+for (a, b) in zip(phone.nodes, phone.nodes.dropFirst()) {
+    precondition(a.position.y + a.height + 40 <= b.position.y)
+}
+for i in phone.nodes.indices { phone.nodes[i].position = CGPoint(x: CGFloat(i)*310, y: 0) }
+phone.camera = StudioCamera(center: CGPoint(x: phone.bounds().midX, y: phone.bounds().midY), zoom: 0.25)
+var authored = phone
+authored.nodes[2].position.x += 1
+precondition(!authored.fitLegacyDialogue())
+precondition(phone.fitLegacyDialogue() && phone.bounds().width == WorkflowNode.width)
+precondition(!phone.fitLegacyDialogue())
+print("Phone dialogue layout, automatic refit and preservation of edited positions passed")

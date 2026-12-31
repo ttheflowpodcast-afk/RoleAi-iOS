@@ -66,7 +66,7 @@ enum DubNeural {
     static func embedding(_ data: Data, token: Int) throws -> MLMultiArray {
         guard token >= 0, token < data.count / 4096 else { throw Issue("Embedding index") }
         let array = try half([1,1,2048])
-        _ = data.copyBytes(to: array.dataPointer.assumingMemoryBound(to: UInt8.self),
+        data.copyBytes(to: array.dataPointer.assumingMemoryBound(to: UInt8.self),
                            from: (token * 4096)..<((token + 1) * 4096))
         return array
     }
@@ -95,15 +95,20 @@ final class DubProofModel {
     private let embedding: Data
     private let models: [MLModel]
 
-    init() throws {
+    init(report: (String) -> Void) throws {
+        report("Loading · Qwen3.5 · Tokenizer")
         try DubNeural.check(headroom: 1850)
         let root = DubPack.proof.root
         codec = try DubTextCodec(folder: root, speech: false)
         embedding = try Data(contentsOf: root.appendingPathComponent("embed_weight.bin"), options: .alwaysMapped)
-        models = try ["a","b","c","d"].map { try DubNeural.load(.proof, "chunk_" + $0 + ".mlpackage") }
+        models = try ["a","b","c","d"].enumerated().map { index, suffix in
+            try DubNeural.check(headroom: index == 3 ? 760 : 480)
+            report("Loading · Qwen3.5 · \(index+1)/4")
+            return try autoreleasepool { try DubNeural.load(.proof, "chunk_" + suffix + ".mlpackage") }
+        }
     }
 
-    func correct(_ instruction: String, _ dialogue: String) throws -> String {
+    func correct(_ instruction: String, _ dialogue: String, progress: (Int) -> Void) throws -> String {
         let question = try codec.encode("system\n" + instruction)
         let data = try codec.encode("user\n" + dialogue)
         var prompt = [248045] + question
@@ -153,6 +158,7 @@ final class DubProofModel {
                 }
                 throw Issue("Qwen3.5")
             }
+            if (position + 1).isMultiple(of: 8) || position + 1 == prompt.count { progress(position + 1) }
             if position + 1 < prompt.count { continue }
             if id == 248046 || id == 248044 {
                 return try codec.decode(output).trimmingCharacters(in: .whitespacesAndNewlines)

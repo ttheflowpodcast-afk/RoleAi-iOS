@@ -74,16 +74,22 @@ final class DubQwen {
     private let blocks: [MLModel]
     private let mel = DubMel()
 
-    init() throws {
+    init(report: (String) -> Void) throws {
+        report("Qwen3-ASR · Tokenizer")
         try DubNeural.check(headroom: 1980)
         let root = DubPack.qwen.root
         codec = try DubTextCodec(folder: root, speech: true)
         embedding = try Data(contentsOf: root.appendingPathComponent("embeddings.bin"), options: .alwaysMapped)
+        report("Qwen3-ASR · 1/5 · AudioEncoder")
         encoder = try DubNeural.load(.qwen, "encoder.mlmodelc")
-        blocks = try (1...4).map { try DubNeural.load(.qwen, "decoder_part\($0).mlmodelc", function: "decode") }
+        blocks = try (1...4).map { index in
+            try DubNeural.check(headroom: index == 4 ? 640 : 480)
+            report("Qwen3-ASR · \(index+1)/5 · TextDecoder")
+            return try autoreleasepool { try DubNeural.load(.qwen, "decoder_part\(index).mlmodelc", function: "decode") }
+        }
     }
 
-    func recognize(_ pcm: [Float], language: String) throws -> String {
+    func recognize(_ pcm: [Float], language: String, progress: (Int) -> Void) throws -> String {
         try DubNeural.check()
         let (features, length) = try mel.features(pcm)
         let mask = try DubNeural.half([1,1,1,104], repeating: -10000)
@@ -131,6 +137,7 @@ final class DubQwen {
                 }
                 throw Issue("Qwen3-ASR")
             }
+            if (position + 1).isMultiple(of: 8) || position + 1 == end { progress(position + 1) }
             guard position + 1 >= end else { continue }
             if next == 151645 || next == 151643 {
                 return try codec.decode(generated).trimmingCharacters(in: .whitespacesAndNewlines)

@@ -45,8 +45,14 @@ struct NodeCanvasView:View {
                         let start = camera.screen(a.port(nil),area)
                         let end = camera.screen(b.port(edge.slot),area)
                         guard CGRect(x:min(start.x,end.x),y:min(start.y,end.y),width:abs(start.x-end.x)+1,height:abs(start.y-end.y)+1).intersects(visible) else { continue }
-                        let active = p.states[b.id] == "Processing"
-                        draw(&context,start,end,a.kind.output.color,active:active)
+                        let active = p.states[b.id] == "Processing" || p.states[b.id] == "Loading model"
+                        if a.position.x == b.position.x && b.position.y >= a.position.y + a.height + 40 &&
+                            a.kind.output == .transcript && edge.slot == 0 {
+                            let middle = camera.screen(CGPoint(x:a.position.x,y:a.position.y+a.height+22),area)
+                            dialogueLink(&context,start,end,middle.y,camera.zoom,a.kind.output.color,active)
+                        } else {
+                            draw(&context,start,end,a.kind.output.color,active:active)
+                        }
                     }
                     if let port = p.pending,let node = nodes[port.id],let cursor = p.cursor {
                         let origin = camera.screen(node.port(port.slot),area)
@@ -89,6 +95,24 @@ struct NodeCanvasView:View {
                 .onAppear { p.size = size; if p.fitOnOpen { p.focus() } }
                 .onChange(of:size) { _,new in p.size = new }
         }.clipped()
+    }
+
+    private func dialogueLink(_ ctx: inout GraphicsContext, _ start: CGPoint, _ end: CGPoint,
+                              _ mid: CGFloat, _ scale: CGFloat, _ color: Color, _ active: Bool) {
+        let right = start.x + 31*scale, left = end.x - 31*scale
+        let radius = 15*scale
+        var path = Path()
+        path.move(to: start)
+        path.addArc(tangent1End: CGPoint(x:right, y:start.y), tangent2End: CGPoint(x:right, y:mid), radius: radius)
+        path.addArc(tangent1End: CGPoint(x:right, y:mid), tangent2End: CGPoint(x:left, y:mid), radius: radius)
+        path.addArc(tangent1End: CGPoint(x:left, y:mid), tangent2End: CGPoint(x:left, y:end.y), radius: radius)
+        path.addArc(tangent1End: CGPoint(x:left, y:end.y), tangent2End: end, radius: radius)
+        path.addLine(to:end)
+        let x = (right + left)/2
+        path.move(to: CGPoint(x:x+4, y:mid-4))
+        path.addLine(to: CGPoint(x:x-2, y:mid))
+        path.addLine(to: CGPoint(x:x+4, y:mid+4))
+        ctx.stroke(path,with:.color(color.opacity(active ? 1:0.75)),style:StrokeStyle(lineWidth:active ? 3:2,lineCap:.round,lineJoin:.round))
     }
 
     private func draw(_ ctx:inout GraphicsContext,_ a:CGPoint,_ b:CGPoint,_ color:Color,active:Bool) {

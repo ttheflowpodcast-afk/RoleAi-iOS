@@ -2,26 +2,34 @@
 import Speech
 
 protocol DubRecognizer: Sendable {
-    func transcribe(_ project: DubProject, update: @escaping @Sendable (String, Double) -> Void) async throws -> [DubCue]
+    func transcribe(_ project: DubProject, update: @escaping DubReport) async throws -> [DubCue]
 }
 
 struct DubSpeech: DubRecognizer {
     #if compiler(>=6.2)
     @concurrent
     #endif
-    func transcribe(_ project: DubProject, update: @escaping @Sendable (String, Double) -> Void) async throws -> [DubCue] {
-        try await DubDownloads.shared.acquire()
-        do {
-            let lines = try await recognize(project, update: update)
-            await DubDownloads.shared.release()
-            return lines
-        } catch {
-            await DubDownloads.shared.release()
-            throw error
+    func transcribe(_ project: DubProject, update: @escaping DubReport) async throws -> [DubCue] {
+        try await DubRun<[DubCue]>.perform(report: update) { report in
+            try await DubDownloads.shared.acquire()
+            do {
+                try Task.checkCancellation()
+                let lines = try await recognize(project, update: report)
+                await DubDownloads.shared.release()
+                return lines
+            } catch {
+                await DubDownloads.shared.release()
+                throw error
+            }
         }
     }
 
-    private func recognize(_ project: DubProject, update: @escaping @Sendable (String, Double) -> Void) async throws -> [DubCue] {
+    private func recognize(_ project: DubProject, update: @escaping DubReport) async throws -> [DubCue] {
+        update(DubUpdate("PCM · 16 kHz"))
+        try DubLimits.check()
+        let input = try AVAudioFile(forReading: project.analysis)
+        guard input.length > 0, project.duration > 0, input.processingFormat.sampleRate == 16000,
+              input.processingFormat.channelCount == 1 else { throw Issue("Check input audio · تحقق من ملف الصوت") }
         let mode = try (DubRecognition(rawValue: project.recognition ?? "") ?? .automatic)
             .resolve(whisper: DubPack.whisper.installed, omni: DubPack.omni.installed, locale: project.source, qwen: DubPack.qwen.installed)
         let clean = project.denoise == true && DubAnalysis.canClean
@@ -30,12 +38,15 @@ struct DubSpeech: DubRecognizer {
         if clean && !FileManager.default.fileExists(atPath: cleaned.path) {
             let temp = project.folder.appendingPathComponent(UUID().uuidString + ".caf")
             defer { try? FileManager.default.removeItem(at: temp) }
-            try DubAnalysis.clean(project.analysis, to: temp) { update("GTCRN", $0) }
+            update(DubUpdate("GTCRN", loading: true))
+            try DubAnalysis.clean(project.analysis, to: temp) { update(DubUpdate("GTCRN", $0)) }
+            try Task.checkCancellation()
             try FileManager.default.moveItem(at: temp, to: cleaned)
         }
         let audio = clean ? cleaned : project.analysis
         let locale = Locale(identifier: project.source)
         let lines: [DubCue]
+        if mode == .apple { update(DubUpdate("Apple Speech · " + project.source, loading: true)) }
         if mode != .apple {
             lines = try await DubLocalSpeech(project: project, audio: audio, update: update).run(mode)
         } else if SpeechTranscriber.isAvailable, let language = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
@@ -50,13 +61,13 @@ struct DubSpeech: DubRecognizer {
             throw Issue("Speech language unavailable on this device · لغة التفريغ غير متاحة على هذا الجهاز")
         }
         if group {
-            return try DubAnalysis.speakers(lines, input: audio) { update("Speaker · المتحدث", $0) }
+            return try DubAnalysis.speakers(lines, input: audio) { update(DubUpdate("Speaker · المتحدث", $0)) }
         }
         return lines
     }
 
     // Reuse the validated local Silero weights when installed. Bound working PCM to 32 s.
-    private func speechActivity(_ url: URL) throws -> [Float] {
+    private func speechActivity(_ url: URL, update: @escaping DubReport) throws -> [Float] {
         guard FileManager.default.fileExists(atPath: Inference.root.appendingPathComponent("SpeechGate.mlmodelc").path),
               let detector = try? SpeechDetector(root: Inference.root) else { return [] }
         let file = try AVAudioFile(forReading: url)
@@ -67,19 +78,27 @@ struct DubSpeech: DubRecognizer {
             try file.read(into: buffer)
             guard buffer.frameLength > 0, let samples = buffer.floatChannelData?[0] else { break }
             let chunk = Array(UnsafeBufferPointer(start: samples, count: Int(buffer.frameLength)))
-            let result = try detector.analyze(chunk) { _ in }
+            let end = file.framePosition
+            let count = Int64(buffer.frameLength)
+            let total = Double(max(1, file.length))
+            let result = try detector.analyze(chunk) { percent in
+                if percent.isMultiple(of: 10) {
+                    update(DubUpdate("Silero · VAD", (Double(end - count) + Double(count) * Double(percent) / 100) / total))
+                }
+            }
             scores += result.isEmpty ? Array(repeating: 0, count: (chunk.count + 511) / 512) : result
         }
         return scores
     }
 
     private func listen<M: SpeechModule>(_ module: M, _ project: DubProject, _ audio: URL,
-        _ update: @escaping @Sendable (String, Double) -> Void,
+        _ update: @escaping DubReport,
         text: (M.Result) -> AttributedString) async throws -> [DubCue] {
         let modules: [any SpeechModule] = [module]
         if let request = try await AssetInventory.assetInstallationRequest(supporting: modules) {
+            update(DubUpdate("Apple Speech · حزمة اللغة", loading: true))
             let observation = request.progress.observe(\.fractionCompleted, options: [.initial, .new]) { progress, _ in
-                if !progress.isIndeterminate { update("Speech · حزمة اللغة", progress.fractionCompleted) }
+                if !progress.isIndeterminate { update(DubUpdate("Apple Speech · حزمة اللغة", progress.fractionCompleted)) }
             }
             defer { observation.invalidate() }
             try await withTaskCancellationHandler {
@@ -87,7 +106,8 @@ struct DubSpeech: DubRecognizer {
             } onCancel: { request.progress.cancel() }
         }
         try DubLimits.check()
-        let gate = try speechActivity(audio)
+        let gate = try speechActivity(audio, update: update)
+        update(DubUpdate("Apple Speech · " + project.source))
         let analyzer = SpeechAnalyzer(modules: modules)
         return try await withTaskCancellationHandler {
             do {
@@ -106,7 +126,7 @@ struct DubSpeech: DubRecognizer {
                         let span = gate[(a / 32)..<min(gate.count, (b + 31) / 32)]
                         if span.allSatisfy({ $0 > 0.024 }) { continue }
                     }
-                    update(phrase, min(1, Double(b) / Double(project.duration)))
+                    update(DubUpdate("Apple Speech", min(1, Double(b) / Double(project.duration)), preview: phrase))
                     guard item.isFinal else { continue }
                     var words = [DubWord]()
                     for run in value.runs {

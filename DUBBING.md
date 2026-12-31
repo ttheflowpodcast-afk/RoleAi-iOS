@@ -54,3 +54,11 @@ Optional download sizes below exclude compilation caches. The releases contain n
 | [Qwen3.5 2B](https://huggingface.co/mlboydaisuke/qwen3.5-2B-CoreML) and [tokenizer](https://huggingface.co/Qwen/Qwen3.5-2B) | 2.91 GB | Contextual proofreading of both texts. Greedy decoding runs sequentially and long lines can require splitting. |
 
 Core ML requests CPU and Neural Engine. Scheduling, multilingual quality, actual memory and throughput need device testing. Keep sufficient storage for model compilation and video export. In low memory, close other large tasks and run one pass at a time. Check cancellation, restart, silence, numeric punctuation, timing restoration, offline relaunch and switching projects on actual hardware.
+
+### Speech lifecycle (build 116)
+
+The Whisper path loads MelSpectrogram, TextDecoder and AudioEncoder once per job, then lets WhisperKit initialize the tokenizer. Each completed load is checked before moving to the next stage. Core ML can map weights and keep accelerator buffers outside the process footprint. The percentages on the meter are relative to physical RAM. The available amount is the current OS estimate for this process. Neither value measures model completeness or Neural Engine occupancy.
+
+A node with saved lines reuses them. With no lines, project languages determine the recognizer. Auto uses installed Whisper for supported languages, otherwise Apple. Review opens Qwen3-ASR only for flagged regions containing signal. You can flag lines in the line menu. Token counts indicate decoder activity, not a time estimate. Dialogue text is excluded from graph logs.
+
+Stop signals the actual worker and closes its decoder callback. The caller can leave an unresponsive framework call without releasing a model that may still be in use. A new recognition or review job is refused until the previous owner releases the model lease. The 150 s inactivity timeout resets on changed progress during speech, neural review and graph translation. Check each stage on a cold device, including interrupted model specialization, lock/unlock, short audio, long silence and retries after cancellation. Verify output word times against the previous build.

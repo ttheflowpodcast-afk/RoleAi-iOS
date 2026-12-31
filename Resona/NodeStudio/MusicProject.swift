@@ -68,6 +68,15 @@ final class MusicProject {
     @ObservationIgnored private var lastField = ""
     @ObservationIgnored private var lastChange = Date.distantPast
     var busy:Bool { current != nil }
+    var stopping:Bool { busy && stopReason != nil }
+
+    func projectTitle(_ project: DubProject) -> String {
+        let stem = (project.title as NSString).deletingPathExtension
+        if stem.isEmpty || UUID(uuidString: stem) != nil {
+            return t(project.movie == nil ? "Subtitle project" : "Video project")
+        }
+        return project.title
+    }
 
     init(audio:AudioStudio,language:Language,dubbing:DubProject? = nil) {
         self.dubbing = dubbing
@@ -86,7 +95,10 @@ final class MusicProject {
             flags.isExcludedFromBackup = true
             try folder.setResourceValues(flags)
             refresh()
-            if let last = saved.first { graph = last; fitOnOpen = false }
+            if let last = saved.first {
+                graph = last
+                fitOnOpen = dubbing != nil && graph.fitLegacyDialogue()
+            }
         } catch { self.error = error.localizedDescription }
     }
 
@@ -222,7 +234,8 @@ final class MusicProject {
     func focus(_ selection:Set<UUID> = []) {
         let rect = graph.bounds(selection)
         guard !rect.isNull else { return }
-        graph.camera = StudioCamera(center:CGPoint(x:rect.midX,y:rect.midY),zoom:max(0.025,min(1.3,(size.width-42)/rect.width,(size.height-55)/rect.height)))
+        let width = rect.width + (selection.isEmpty && graph.dialogueChain ? 70 : 0)
+        graph.camera = StudioCamera(center:CGPoint(x:rect.midX,y:rect.midY),zoom:max(0.025,min(1.3,(size.width-42)/width,(size.height-55)/rect.height)))
         fitOnOpen = false
         scheduleSave()
     }
@@ -336,7 +349,7 @@ final class MusicProject {
 
     func install() {
         guard !busy else { return }
-        installing = true; started = Date(); detail = "ACE-Step"
+        stopReason = nil; installing = true; started = Date(); detail = "ACE-Step"
         let transfer = StudioActivity(.music,title:"ACE-Step") { [weak self] in self?.cancel("System stopped background processing") }
         current = Task {
             var success = false
@@ -360,7 +373,7 @@ final class MusicProject {
         }
     }
     func enqueue(_ target:UUID? = nil) {
-        guard !installing,!audio.recording,!audio.busy else { return }
+        guard !stopping,!installing,!audio.recording,!audio.busy else { return }
         jobs.append((graph,target))
         next()
     }
@@ -372,6 +385,7 @@ final class MusicProject {
     func cancel(_ reason:String = "Stopped by user") {
         guard let current, !current.isCancelled else { return }
         stopReason = t(reason)
+        detail = t("Stopping")
         jobs = []
         current.cancel()
         if installing { log.append(t(reason)) }
@@ -394,7 +408,7 @@ final class MusicProject {
                     activity = nil
                 }
                 started = nil; current = nil; detail = ""
-                audio.reloadMusic()
+                if dubbing == nil || request.nodes.contains(where: { $0.kind == .library }) { audio.reloadMusic() }
                 next()
             }
             do {
@@ -411,9 +425,11 @@ final class MusicProject {
                 }
                 stream.continuation.finish()
                 await events.value
+                try Task.checkCancellation()
                 success = true
                 Touch.tap(0.8)
             } catch {
+                if dubbing != nil || Task.isCancelled { jobs.removeAll() }
                 for (id,value) in states where ["Processing","Loading model","Waiting"].contains(value) { states[id] = "Cancelled" }
                 if Task.isCancelled || error is CancellationError {
                     let reason = stopReason ?? t("Processing interrupted. Please retry.")
@@ -428,15 +444,18 @@ final class MusicProject {
     }
 
     private func receive(_ event:RunEvent,graph request:WorkflowGraph,target:UUID?) {
+        guard !stopping else { return }
         if event.state == "Waiting" {
             transcripts[event.id] = nil
             subtitleFiles[event.id] = nil
         }
         if let transcript = event.transcript { transcripts[event.id] = transcript }
         if let file = event.subtitles { subtitleFiles[event.id] = file }
-        states[event.id] = event.state
+        if states[event.id] != event.state { states[event.id] = event.state }
         guard let node = request.node(event.id) else { return }
-        detail = t(node.kind.title)+" · "+(event.detail.isEmpty ? t(event.state) : event.detail)
+        let info = event.detail.isEmpty ? t(event.state) : DubUpdate.display(event.detail,arabic:language.arabic)
+        detail = t(node.kind.title)+" · "+info
+        if event.detail.contains(" tokens") { return }
         // Layer updates are transient. Keep the system activity and history
         // in completed solver steps, without flooding either with substeps.
         if node.kind == .sample && event.detail.hasPrefix("DiT · ") && event.detail.hasSuffix("/24") { return }

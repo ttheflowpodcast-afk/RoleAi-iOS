@@ -1,4 +1,5 @@
 import Darwin
+import os
 import SwiftUI
 
 private extension StudioMemory {
@@ -33,20 +34,25 @@ struct StudioMemoryMeter: View {
 
     private func meter(_ reading: StudioMemory?) -> some View {
         let label = arabic ? "ذاكرة التطبيق" : "App memory"
+        let available = Int64(os_proc_available_memory()).formatted(.byteCount(style: .memory))
+        let headroom = (arabic ? "متاح للتطبيق الآن" : "Available to app") + " · " + available
         let percent = reading?.fraction.formatted(.percent.precision(.fractionLength(1))) ?? "—"
         let size = reading.map { Int64($0.bytes).formatted(.byteCount(style: .memory)) } ?? "—"
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
-                Label(label, systemImage: "memorychip").fixedSize()
-                ProgressView(value: reading?.fraction ?? 0).progressViewStyle(.linear)
-                    .frame(minWidth: 36)
-                Text(size).fixedSize()
-                Text(percent).foregroundStyle(.primary).fontWeight(.semibold).fixedSize()
+        return VStack(spacing: 4) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    Label(label, systemImage: "memorychip").fixedSize()
+                    ProgressView(value: reading?.fraction ?? 0).progressViewStyle(.linear)
+                        .frame(minWidth: 36)
+                    Text(size).fixedSize()
+                    Text(percent).foregroundStyle(.primary).fontWeight(.semibold).fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(label)
+                    Text(size + " · " + percent).fontWeight(.semibold)
+                }
             }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(label)
-                Text(size + " · " + percent).fontWeight(.semibold)
-            }
+            if active { Text(headroom).font(.caption2).frame(maxWidth: .infinity, alignment: .trailing) }
         }
         .font(.caption.monospacedDigit())
         .foregroundStyle(.secondary)
@@ -54,6 +60,6 @@ struct StudioMemoryMeter: View {
         .padding(.bottom, 6)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(arabic ? "استهلاك التطبيق من ذاكرة الجهاز" : "App share of device memory")
-        .accessibilityValue(size + " · " + percent)
+        .accessibilityValue(size + " · " + percent + (active ? " · " + headroom : ""))
     }
 }

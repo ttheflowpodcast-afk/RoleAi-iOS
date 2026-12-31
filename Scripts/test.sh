@@ -33,3 +33,6 @@ run_test StudioProgressTests StudioProgress
 run_test ACEQualityTests AudioReadPlan WorkflowEngine/ACEQuality
 run_test DubDocumentTests AudioReadPlan Dubbing/DubDocument Dubbing/DubGrouping
 run_test DubRecognitionTests AudioReadPlan ModelDigest Dubbing/DubDocument Dubbing/DubRecognition Dubbing/DubCatalog Dubbing/DubReviewRules Dubbing/DubTextCodec
+swiftc -swift-version 6 -strict-concurrency=complete -warnings-as-errors -parse-as-library \
+    Resona/AudioReadPlan.swift Resona/Dubbing/DubRun.swift Tests/DubRunTests.swift -o "$tmp/dub-run"
+"$tmp/dub-run"

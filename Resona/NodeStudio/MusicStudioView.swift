@@ -76,7 +76,7 @@ struct MusicStudioView:View {
                     if let dubbing = p.dubbing {
                         VStack(spacing:2) {
                             Text("ComfyUI AI").font(.headline)
-                            Text(dubbing.title).font(.caption).lineLimit(1).foregroundStyle(.secondary)
+                            Text(p.projectTitle(dubbing)).font(.caption).lineLimit(1).foregroundStyle(.secondary)
                         }.frame(maxWidth:.infinity)
                         Button { packs = true } label: { Image(systemName:"cpu").frame(width:44,height:44) }
                             .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel(p.t("AI models"))
@@ -96,7 +96,7 @@ struct MusicStudioView:View {
                     Button { p.panel = .jobs } label: {
                         HStack {
                             ProgressView().controlSize(.small)
-                            Text(p.detail).lineLimit(1).truncationMode(.middle)
+                            Text(p.detail).lineLimit(p.dubbing == nil ? 1 : 2).multilineTextAlignment(.leading).truncationMode(.middle)
                             Spacer()
                             if let date = p.started { Text(date,style:.timer).monospacedDigit().fixedSize() }
                             if !p.jobs.isEmpty { Text("+\(p.jobs.count)") }
@@ -277,7 +277,9 @@ struct MusicStudioView:View {
                     }.buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel(p.t("Templates"))
                 }
                 if p.busy {
-                    Button(role:.destructive) { p.cancel() } label: { Image(systemName:"stop.fill").frame(width:44,height:44) }
+                    Button(role:.destructive) { p.cancel() } label: {
+                        Image(systemName:"stop.fill").frame(width:44,height:44)
+                    }.disabled(p.stopping)
                         .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel(p.t("Stop"))
                 }
                 Button {
@@ -288,7 +290,7 @@ struct MusicStudioView:View {
                         Label(title,systemImage:needs ? "arrow.down.circle" : "play.fill").fixedSize()
                         Image(systemName:needs ? "arrow.down.circle" : "play.fill").accessibilityLabel(title)
                     }.frame(minWidth:36,maxWidth:.infinity,minHeight:44)
-                }.buttonStyle(.glassProminent).tint(.teal).disabled(p.installing || p.recording || p.importingAudio)
+                }.buttonStyle(.glassProminent).tint(.teal).disabled(p.stopping || p.installing || p.recording || p.importingAudio)
                     .glassEffectID("run",in:space)
             }
         }

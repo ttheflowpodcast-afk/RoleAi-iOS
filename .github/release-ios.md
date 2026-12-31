@@ -1,7 +1,7 @@
-## Resona · Build 115
+## Resona · Build 116
 
-- Open Dubbing Studio, choose a project and tap ComfyUI AI. Six native workflow templates cover project dialogue, review, translation, captions and dubbed MOV export. Use the project directly, inspect output and confirm before applying it. Workflows are saved per project.
-- Use Apple Translation with installed language pairs or select on-device Apple Intelligence for compatible languages. The new nodes are Resona extensions to ComfyUI JSON. No Python server is needed.
-- Optional Core ML downloads in AI models include Qwen3-ASR 1.7B for difficult passages (2.67 GB), Horizon mmBERT for punctuation (152 MB) and Qwen3.5 2B for review of source and translation (2.91 GB). Allow extra space for compilation. Existing voice, speech and music packs remain usable.
-- Filter lines needing review, accept or dismiss proposed wording, or restore the saved original. Only conservative punctuation and spacing edits are applied automatically. Inspect suggestions for dialect, names and numbers.
-- Model accuracy, device memory, compute placement and video playback still require on-device verification. Sign the unsigned IPA with SideStore. See DUBBING.md for instructions and limitations.
+- Dubbing Studio and ComfyUI AI now identify speech loading, the current Whisper component, audio windows and decoder activity. Only measured progress is shown. The meter reports both app footprint and the current iOS memory allowance remaining during processing.
+- Load Whisper components once per run. Preserve full Large v3 weights, word timing, CPU preprocessing and CPU + Neural Engine model settings. Check memory between large loads and keep the model lease until native work unwinds.
+- Stop closes the decoder callback, clears queued work and rejects late results. A 150-second inactivity limit covers transcription, neural review and graph translation. iOS may still need time to finish a native call before a new speech job can start.
+- Fit simple project chains vertically on phones. Existing manually positioned workflows remain intact. Flag individual lines for review when speech recognition did not assign confidence.
+- No model reinstall required. Sign the unsigned IPA with SideStore. Verify cold starts, cancellation, memory and audio on your device.

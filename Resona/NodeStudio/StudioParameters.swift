@@ -108,8 +108,18 @@ struct StudioParameters:View {
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
             if node.kind == .projectLines, let project = p.dubbing {
-                Text(project.title).font(.headline)
+                Text(p.projectTitle(project)).font(.headline)
                 Text(project.source + " → " + project.target).font(.caption)
+                if project.cues.isEmpty {
+                    let engine = DubRecognition(rawValue: project.recognition ?? "") ?? .automatic
+                    let selected = engine == .automatic ? (DubPack.whisper.installed ? DubRecognition.whisper : .apple) : engine
+                    LabeledContent(p.t("Recognition"), value:selected.rawValue)
+                    Text(p.language.arabic ? "لتغيير المحرّك افتح لغات المشروع." : "Change the recognizer in project languages.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    Text(p.language.arabic ? "تُستخدم الجمل المحفوظة دون إعادة التفريغ." : "Saved lines are reused without transcribing again.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }
             if [.projectLines,.proofread,.verifySpeech,.punctuation,.transcribe,.translate].contains(node.kind) {
                 Button(p.t("AI models"),systemImage:"cpu") { models = true }
@@ -347,13 +357,13 @@ struct StudioPanel:View {
         List {
             if p.busy {
                 Text(p.detail)
-                Button(p.t("Stop"),role:.destructive) { p.cancel() }
+                Button(p.t("Stop"),role:.destructive) { p.cancel() }.disabled(p.stopping)
             }
             ForEach(p.jobs.indices,id:\.self) { index in
                 HStack {
                     Text(p.t(p.jobs[index].0.name))
                     Spacer()
-                    Button(p.t("Cancel")) { p.jobs.remove(at:index) }
+                    Button(p.t("Cancel")) { if p.jobs.indices.contains(index) { p.jobs.remove(at:index) } }
                 }
             }
             Section(p.t("Execution log")) {
