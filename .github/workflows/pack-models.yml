@@ -9,7 +9,7 @@ permissions:
 jobs:
   convert:
     if: github.ref == 'refs/heads/resona-next'
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     permissions:
       contents: write
@@ -23,7 +23,7 @@ jobs:
       - name: Prepare the conversion environment
         run: |
           bash Tools/select-xcode.sh
-          python -m pip install --no-cache-dir --quiet numpy==1.26.4 torch==2.6.0 coremltools==9.0
+          python -m pip install --no-cache-dir --quiet numpy==1.26.4 torch==2.2.2 coremltools==9.0
           df -h .
       - name: Fetch original checkpoint and verify the tokenizer and filters
         run: |
