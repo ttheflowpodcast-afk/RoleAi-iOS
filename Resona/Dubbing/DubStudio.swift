@@ -50,6 +50,9 @@ struct DubStudio: View {
     @State private var importing = false
     @State private var settings = false
     @State private var models = false
+    @State private var nodes = false
+    @State private var returned: DubProject?
+    @State private var pendingOnly = false
     @State private var edit: DubCue?
     @State private var deleting: DubStore.Entry?
     @State private var deleteCue: DubCue?
@@ -77,7 +80,7 @@ struct DubStudio: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
-                        if model.editing { model.close(); elapsed = 0 } else { dismiss() }
+                        if model.editing { model.close(); elapsed = 0; pendingOnly = false } else { dismiss() }
                     } label: {
                         Label(t(model.editing ? "Projects" : "Close"), systemImage: model.editing ? "chevron.backward" : "xmark")
                     }.disabled(model.busy)
@@ -111,6 +114,12 @@ struct DubStudio: View {
                     } else { model.importing(url) }
                 case .failure(let error): model.issue = error.localizedDescription
                 }
+            }
+            .fullScreenCover(isPresented: $nodes, onDismiss: {
+                if let returned { model.applyGraph(returned) }
+                returned = nil
+            }) {
+                MusicStudioView(audio: audio, language: language, dubbing: project) { returned = $0 }
             }
             .sheet(item: $edit) { cue in
                 DubLineEditor(project: project, cue: cue, profiles: audio.profiles.keys.sorted(), language: language) {
@@ -170,6 +179,10 @@ struct DubStudio: View {
                     Label(language.arabic ? "تنزيل نماذج التفريغ والترجمة" : "Download speech and translation models", systemImage: "arrow.down.circle")
                         .frame(minHeight: 44)
                 }
+            }
+            footer: {
+                Text(language.arabic ? "افتح مشروعًا أو استورد فيديو لاستخدام عُقد ComfyUI AI." :
+                    "Open a project or import a video to edit its ComfyUI AI workflow.")
             }
             if !model.entries.isEmpty {
                 Section(t("Projects")) {
@@ -246,17 +259,74 @@ struct DubStudio: View {
                     ShareLink(item: shared) { Label(t("Share") + " · " + shared.lastPathComponent, systemImage: "square.and.arrow.up") }
                 }
             }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+            Section {
+                Button {
+                    model.stopPlayback()
+                    nodes = true
+                } label: {
+                    Label {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("ComfyUI AI").font(.headline).foregroundStyle(.primary)
+                                Text(language.arabic ? "حرّر مسار الدبلجة بالعُقد" : "Edit the dubbing workflow")
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.tertiary)
+                        }
+                    } icon: { Image(systemName: "point.3.connected.trianglepath.dotted") }
+                    .frame(minHeight: 48)
+                }.disabled(audio.busy || audio.recording)
+                if !project.cues.isEmpty { reviewMenu }
+            }.listRowBackground(panel)
             if project.cues.isEmpty {
                 Section {
                     Label(t("No lines yet"), systemImage: "text.line.first.and.arrowtriangle.forward")
                         .foregroundStyle(.secondary).listRowBackground(Color.clear)
                 }
             } else {
-                Section(t("Subtitles") + " · " + String(project.cues.count)) {
-                    ForEach(project.cues) { cue in row(cue) }
+                let pending = project.cues.filter(\.requiresReview)
+                Section {
+                    ForEach(pendingOnly ? pending : project.cues) { cue in row(cue) }
+                } header: {
+                    HStack {
+                        Text(t("Subtitles") + " · " + String(project.cues.count))
+                        Spacer()
+                        if pendingOnly || !pending.isEmpty {
+                            Button(pendingOnly ? (language.arabic ? "الكل" : "Show all") : t("Review") + " · " + String(pending.count)) {
+                                pendingOnly.toggle()
+                            }.frame(minHeight: 44)
+                        }
+                    }
                 }
             }
         }.scrollContentBackground(.hidden)
+    }
+
+    private var reviewMenu: some View {
+        Menu {
+            Button(language.arabic ? "تدقيق شامل بالنماذج المثبّتة" : "Review with installed models", systemImage: "text.magnifyingglass") {
+                var steps = [StepKind]()
+                if project.movie != nil, DubRecognition.qwenLanguage(project.source) != nil, DubPack.qwen.installed,
+                   project.cues.contains(where: { $0.uncertain == true && $0.qwenSuggestion == nil }) { steps.append(.verifySpeech) }
+                if DubPack.marks.installed { steps.append(.punctuation) }
+                if DubPack.proof.installed { steps.append(.proofread) }
+                if steps.isEmpty { models = true } else { model.review(steps) }
+            }
+            ForEach([StepKind.verifySpeech,.punctuation,.proofread], id: \.self) { pass in
+                if pass != .verifySpeech || project.movie != nil {
+                    Button(language.arabic ? (pass == .verifySpeech ? "مراجعة المقاطع الصعبة" :
+                        pass == .punctuation ? "ضبط الترقيم" : "تدقيق النص والترجمة") :
+                        (pass == .verifySpeech ? "Verify difficult speech" : pass == .punctuation ? "Restore punctuation" : "Proofread both texts")) {
+                        let pack: DubPack = pass == .verifySpeech ? .qwen : pass == .punctuation ? .marks : .proof
+                        if pack.installed { model.review([pass]) } else { models = true }
+                    }
+                }
+            }
+            Button(language.arabic ? "نماذج الذكاء الاصطناعي" : "AI models", systemImage: "cpu") { models = true }
+        } label: {
+            Label(language.arabic ? "التدقيق الذكي" : "AI review", systemImage: "text.magnifyingglass").frame(minHeight: 44)
+        }.disabled(audio.busy || audio.recording)
     }
 
     private func row(_ cue: DubCue) -> some View {
@@ -272,7 +342,7 @@ struct DubStudio: View {
             Button { model.stopPlayback(); edit = cue } label: {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(cue.speaker).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    if cue.uncertain == true {
+                    if cue.requiresReview {
                         Label(t("Review"), systemImage: "text.magnifyingglass").font(.caption).foregroundStyle(.tint)
                     }
                     Text(cue.source).foregroundStyle(.primary)

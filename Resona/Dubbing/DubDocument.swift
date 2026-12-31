@@ -6,6 +6,14 @@ struct DubWord: Codable, Sendable, Equatable {
     var end: Int
 }
 
+struct DubOriginal: Codable, Sendable, Equatable {
+    let source: String
+    let translation: String
+    let words: [DubWord]
+    let start: Int
+    let end: Int
+}
+
 struct DubCue: Identifiable, Codable, Sendable, Equatable {
     var id = UUID()
     var start: Int
@@ -16,6 +24,35 @@ struct DubCue: Identifiable, Codable, Sendable, Equatable {
     var words: [DubWord] = []
     var alternative: String?
     var uncertain: Bool?
+    var qwenSuggestion: String?
+    var proofSource: String?
+    var proofTranslation: String?
+    var original: DubOriginal?
+
+    var requiresReview: Bool {
+        uncertain == true || alternative != nil || qwenSuggestion != nil || proofSource != nil || proofTranslation != nil
+    }
+    mutating func remember() {
+        if original == nil {
+            original = DubOriginal(source: source, translation: translation, words: words, start: start, end: end)
+        }
+    }
+    mutating func dismissSuggestions() {
+        uncertain = nil
+        alternative = nil
+        qwenSuggestion = nil
+        proofSource = nil
+        proofTranslation = nil
+    }
+    mutating func restore() {
+        guard let original else { return }
+        source = original.source
+        translation = original.translation
+        words = original.start == start && original.end == end ? original.words : []
+        self.original = nil
+        dismissSuggestions()
+    }
+
 
     var script: String { translation.isEmpty ? source : translation }
     var valid: Bool {
@@ -67,9 +104,16 @@ struct DubProject: Identifiable, Codable, Sendable, Equatable {
         var line = item
         if let i = cues.firstIndex(where: { $0.id == line.id }) {
             let old = cues[i]
-            if old.source != line.source || old.start != line.start || old.end != line.end { line.words = [] }
-            if old.source != line.source { line.alternative = nil; line.uncertain = nil }
-            if old.source != line.source && old.translation == line.translation { line.translation = "" }
+            let restored = old.original.map { line.original == nil && $0.source == line.source && $0.translation == line.translation } ?? false
+            if old.start != line.start || old.end != line.end || (old.source != line.source && !restored) { line.words = [] }
+            if !restored && (old.source != line.source || old.translation != line.translation) {
+                var saved = old
+                saved.remember()
+                line.original = saved.original
+            }
+            if old.source != line.source || old.start != line.start || old.end != line.end { line.dismissSuggestions() }
+            if old.translation != line.translation { line.proofTranslation = nil }
+            if !restored && old.source != line.source && old.translation == line.translation { line.translation = "" }
             cues[i] = line
         } else { cues.append(line) }
         cues = ordered

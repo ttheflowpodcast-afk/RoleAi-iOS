@@ -20,7 +20,10 @@ fixed.source = "Hallo"
 try project.edit(fixed)
 precondition(project.cues.first?.alternative == nil && project.cues.first?.translation == "")
 for pack in DubPack.allCases {
-    precondition(Set(pack.files.map(\.sha)).count == pack.files.count)
+    if pack == .whisper || pack == .omni {
+        precondition(Set(pack.files.map(\.sha)).count == pack.files.count)
+    }
+    precondition(Set(pack.files.map(\.transferID)).count == pack.files.count)
     precondition(Set(pack.files.map(\.path)).count == pack.files.count)
     for file in pack.files {
         precondition(file.sha.count == 64 && file.sha.allSatisfy(\.isHexDigit) && file.bytes > 0)
@@ -37,3 +40,37 @@ try asset.verify(scratch)
 try Data("abd".utf8).write(to: scratch)
 precondition((try? asset.verify(scratch)) == nil)
 print("Verified speech packs, damaged bytes, language routing, overlap, CTC and manual review")
+
+let allAssets = DubPack.allCases.flatMap(\.files)
+precondition(Set(allAssets.map(\.transferID)).count == allAssets.count)
+precondition(allAssets.allSatisfy { $0.transferID.utf8.count < 220 })
+precondition(DubPack.qwen.bytes == 2669697548 && DubPack.marks.bytes == 151859928 && DubPack.proof.bytes == 2912872831)
+precondition((try? DubRecognition.qwen.resolve(whisper: true, omni: false, locale: "ar-MA", qwen: true)) == .qwen)
+precondition((try? DubRecognition.qwen.resolve(whisper: true, omni: false, locale: "ar-MA")) == nil)
+precondition((try? DubRecognition.qwen.resolve(whisper: true, omni: true, locale: "sw", qwen: true)) == nil)
+precondition(DubReviewRules.addition(label: 2, probability: 0.98, word: "سلام", next: "عليك", locale: "ar-MA") == "،")
+precondition(DubReviewRules.addition(label: 2, probability: 0.99, word: "1.2", next: "hello", locale: "en-US").isEmpty)
+precondition(DubReviewRules.addition(label: 1, probability: 0.96, word: "hello", next: nil, locale: "en-US").isEmpty)
+precondition(DubReviewRules.proposal("<|im_end|>", for: "Hello") == nil)
+let timed = DubCue(start: 0, end: 1150, source: "واش  غادي", translation: "Ready 1.25",
+                   words: [DubWord(text: "واش", start: 0, end: 600)])
+var marked = timed
+DubReviewRules.mark(&marked, value: "Ready 125", target: true)
+DubReviewRules.mark(&marked, value: "Ready 1.25.", target: true)
+DubReviewRules.mark(&marked, value: "هل ستذهب", target: false)
+DubReviewRules.mark(&marked, value: "واشغادي", target: false)
+precondition(marked == timed)
+DubReviewRules.mark(&marked, value: "واش، غادي", target: false)
+precondition(marked.source == "واش، غادي" && marked.words == timed.words)
+marked.proofSource = "واش غادي؟"
+marked.proofTranslation = "Going?"
+precondition(marked.requiresReview)
+var checked = DubProject(cues: [marked])
+marked.source = "واش غادي؟"
+try checked.edit(marked)
+precondition(!checked.cues[0].requiresReview && checked.cues[0].words.isEmpty && checked.cues[0].translation.isEmpty)
+var revert = try JSONDecoder().decode(DubCue.self, from: JSONEncoder().encode(checked.cues[0]))
+revert.restore()
+try checked.edit(revert)
+precondition(checked.cues[0] == timed)
+print("Review pack routing, punctuation safety, dialect preservation and timed undo passed")

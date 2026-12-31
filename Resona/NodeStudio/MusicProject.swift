@@ -49,6 +49,16 @@ final class MusicProject {
     var importing = false
     var comfyDocument:Data?
     var fitOnOpen = true
+    let dubbing: DubProject?
+    var graphFolder: URL { dubbing?.folder.appendingPathComponent("Nodes", isDirectory:true) ?? Self.folder }
+    var studioTitle: String { dubbing == nil ? t("Music Studio") : "ComfyUI AI" }
+
+    func preset(_ preset: DubWorkflow) {
+        guard let dubbing else { return }
+        advanced = true
+        open(preset.graph(dubbing,installed:Set(DubPack.allCases.filter(\.installed))),fit:true)
+    }
+
     let audio:AudioStudio
     let language:Language
     @ObservationIgnored private var activity: StudioActivity?
@@ -59,11 +69,18 @@ final class MusicProject {
     @ObservationIgnored private var lastChange = Date.distantPast
     var busy:Bool { current != nil }
 
-    init(audio:AudioStudio,language:Language) {
+    init(audio:AudioStudio,language:Language,dubbing:DubProject? = nil) {
+        self.dubbing = dubbing
         self.audio = audio
         self.language = language
         do {
-            var folder = Self.folder
+            if let dubbing {
+                advanced = true
+                let installed = Set(DubPack.allCases.filter(\.installed))
+                let launch: DubWorkflow = installed.isDisjoint(with: [.marks,.proof,.qwen]) ? .project : .check
+                graph = launch.graph(dubbing, installed:installed)
+            }
+            var folder = graphFolder
             try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
             var flags = URLResourceValues()
             flags.isExcludedFromBackup = true
@@ -77,7 +94,7 @@ final class MusicProject {
         language.arabic ? MusicCopy.ar[key] ?? language.text(key) : MusicCopy.en[key] ?? language.text(key)
     }
     static var folder:URL { URL.applicationSupportDirectory.appendingPathComponent("MusicWorkflows") }
-    func file(_ g:WorkflowGraph) -> URL { Self.folder.appendingPathComponent(g.id.uuidString+".resonaworkflow") }
+    func file(_ g:WorkflowGraph) -> URL { graphFolder.appendingPathComponent(g.id.uuidString+".resonaworkflow") }
     func save() {
         autosave?.cancel()
         do {
@@ -130,7 +147,7 @@ final class MusicProject {
         }
     }
     func refresh() {
-        let urls = (try? FileManager.default.contentsOfDirectory(at:Self.folder,includingPropertiesForKeys:[.contentModificationDateKey])) ?? []
+        let urls = (try? FileManager.default.contentsOfDirectory(at:graphFolder,includingPropertiesForKeys:[.contentModificationDateKey])) ?? []
         func date(_ url:URL) -> Date { (try? url.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
         saved = urls.filter { $0.pathExtension == "resonaworkflow" }.sorted { date($0)>date($1) }
             .compactMap { try? WorkflowGraph.read(Data(contentsOf:$0)) }
@@ -265,6 +282,7 @@ final class MusicProject {
         for i in graph.nodes.indices where selected.contains(graph.nodes[i].id) { graph.nodes[i].group = group }
     }
     func compatible(_ kind:StepKind) -> Bool {
+        if dubbing == nil && [.projectLines,.verifySpeech,.reviewOutput,.dubMovie].contains(kind) { return false }
         guard let pending,let n = graph.node(pending.id) else { return true }
         if let slot = pending.slot {
             guard n.kind.inputs.indices.contains(slot),kind.output == n.kind.inputs[slot].type else { return false }
@@ -361,10 +379,12 @@ final class MusicProject {
     private func next() {
         guard !busy,!jobs.isEmpty else { return }
         let (request,target) = jobs.removeFirst()
-        let assets = audio.workflowAssets()
+        var snapshot = audio.workflowAssets()
+        snapshot.dubbing = dubbing
+        let assets = snapshot
         started = Date(); detail = ""; states = [:]; stopReason = nil
         if activity == nil {
-            activity = StudioActivity(.music,title:t("Music Studio")) { [weak self] in self?.cancel("System stopped background processing") }
+            activity = StudioActivity(.music,title:studioTitle) { [weak self] in self?.cancel("System stopped background processing") }
         }
         current = Task {
             var success = false

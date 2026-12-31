@@ -35,14 +35,15 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case bpm, duration, key, language, scalar, toggle
     case pitch, stretch, equalizer, spectrum, gain, trim, delay, reverb, lowPass, compressor, limiter, normalize, width, mix, join, crossfade, reroute, choose
     case audioMerge, silence, leftChannel, rightChannel, stereo
+    case projectLines, verifySpeech, punctuation, proofread, reviewOutput, dubMovie
     case transcribe, translate, dub, captions
     case preview, wav, aac, alac, library
     var id:Self { self }
     var category:String {
         switch self {
         case .silence,.prompt,.lyrics,.details,.seed,.audio,.bpm,.duration,.key,.language,.scalar,.toggle: "Inputs"
-        case .transcribe,.translate,.dub: "Dubbing"
-        case .captions: "Outputs"
+        case .projectLines,.verifySpeech,.punctuation,.proofread,.transcribe,.translate,.dub: "Dubbing"
+        case .reviewOutput,.dubMovie,.captions: "Outputs"
         case .voice,.conversion: "Voice"
         case .model: "Models"
         case .encode,.vaeEncode: "Conditioning"
@@ -54,6 +55,12 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     }
     var title:String {
         switch self {
+        case .projectLines:"Project dialogue"
+        case .verifySpeech:"Verify difficult speech"
+        case .punctuation:"Restore punctuation"
+        case .proofread:"Proofread both texts"
+        case .reviewOutput:"Review in project"
+        case .dubMovie:"Export dubbed video"
         case .transcribe:"Transcribe speech"
         case .translate:"Translate subtitles"
         case .dub:"Render dialogue"
@@ -105,7 +112,8 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .sample:return [model,NodePort("Conditioning",.conditioning),NodePort("Seed",.seed),NodePort("Schedule",.scheduler),NodePort("Source",.latent,true)]
         case .decode:return [model,NodePort("Latent",.latent)]
         case .vaeEncode:return [model,source]
-        case .translate,.captions,.dub:return [NodePort("Transcript",.transcript)]
+        case .projectLines:return []
+        case .verifySpeech,.punctuation,.proofread,.reviewOutput,.dubMovie,.translate,.captions,.dub:return [NodePort("Transcript",.transcript)]
         case .conversion:return [source,NodePort("Voice",.voice)]
         case .stereo,.audioMerge,.mix,.join,.crossfade:return [source,NodePort("B",.audio)]
         default:return [source]
@@ -113,7 +121,8 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     }
     var output: WireType {
         switch self {
-        case .transcribe,.translate,.captions:.transcript
+        case .projectLines,.verifySpeech,.proofread,.punctuation,.reviewOutput,.transcribe,.translate,.captions:.transcript
+        case .dubMovie:.asset
         case .bpm,.duration:.integer
         case .toggle:.boolean
         case .scalar:.float
@@ -131,6 +140,12 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     }
     var symbol:String {
         switch self {
+        case .projectLines:"film.stack"
+        case .verifySpeech:"waveform.badge.magnifyingglass"
+        case .proofread:"text.magnifyingglass"
+        case .punctuation:"textformat"
+        case .reviewOutput:"checkmark.bubble"
+        case .dubMovie:"film"
         case .transcribe:"waveform"
         case .translate:"translate"
         case .dub:"person.wave.2"
@@ -145,8 +160,9 @@ enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     var bypassable: Bool { inputs.first?.type == output && category != "Outputs" }
     var defaults:[String:String] {
         switch self {
+        case .dubMovie:["Video mix":"Voice only"]
         case .transcribe:["Recognition":"Auto","Speech language":"en-US"]
-        case .translate:["Target language":"ar-SA"]
+        case .translate:["Target language":"ar-SA","Translator":"Apple Translation"]
         case .captions:["Format":"srt"]
         case .silence:["Seconds":"1"]
         case .audioMerge:["Operation":"mean"]
@@ -309,7 +325,11 @@ struct WorkflowGraph: Codable, Equatable, Identifiable, Sendable {
                 guard DubRecognition(rawValue: node.text("Recognition")) != nil,
                       DubRecognition.locales.contains(node.text("Speech language")) else { throw Issue("Speech settings · إعدادات التفريغ") }
             }
-            if node.kind == .translate && !DubRecognition.locales.contains(node.text("Target language")) { throw Issue("Translation language · لغة الترجمة") }
+            if node.kind == .translate && (!DubRecognition.locales.contains(node.text("Target language")) ||
+                !["Apple Translation","Apple Intelligence"].contains(node.text("Translator"))) { throw Issue("Translation language · لغة الترجمة") }
+            if node.kind == .dubMovie && !["Voice only","Duck original","Two audio tracks","Burn subtitles","Background stem"].contains(node.text("Video mix")) {
+                throw Issue("Video mix · مزج الفيديو")
+            }
             if node.kind == .captions && !["srt","vtt","ass"].contains(node.text("Format")) { throw Issue("Subtitle format · صيغة الترجمة") }
             if node.kind == .audioMerge && !["add","subtract","multiply","mean"].contains(node.text("Operation")) { throw Issue("Operation") }
             if node.kind == .silence && node.number("Seconds") <= 0 { throw Issue("Seconds") }

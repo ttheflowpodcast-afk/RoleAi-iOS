@@ -1,5 +1,13 @@
 enum MusicCopy {
     static let ar:[String:String] = [
+        "Translate and export video":"ترجمة الفيديو وتصديره","Translator":"محرّك الترجمة",
+        "Apple Translation":"ترجمة Apple","Apple Intelligence":"ذكاء Apple",
+        "Project dialogue":"حوار المشروع","Verify difficult speech":"مراجعة المقاطع الصعبة",
+        "Restore punctuation":"ضبط علامات الترقيم","Proofread both texts":"تدقيق النص والترجمة",
+        "Review in project":"مراجعة في المشروع","Export dubbed video":"تصدير فيديو مدبلج",
+        "Full review":"مراجعة شاملة","Translate project":"ترجمة المشروع","Video mix":"مزج الفيديو",
+        "Voice only":"الدبلجة فقط","Duck original":"خفض الصوت الأصلي","Two audio tracks":"مساران صوتيان",
+        "Burn subtitles":"دمج الترجمة بالصورة","Background stem":"مسار الخلفية",
         "Dubbing":"الدبلجة","Speech language":"لغة الكلام","Target language":"لغة الترجمة","Format":"الصيغة",
         "Recognition":"المحرّك","Transcript":"التفريغ","transcript":"النص الموقّت","AI models":"نماذج الذكاء الاصطناعي",
         "Transcribe speech":"تفريغ الكلام","Translate subtitles":"ترجمة الجمل","Render dialogue":"إنشاء الدبلجة",

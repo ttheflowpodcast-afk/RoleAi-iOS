@@ -10,12 +10,12 @@ enum DubExport {
     #if compiler(>=6.2)
     @concurrent
     #endif
-    static func movie(_ project: DubProject, takes: [DubTake], mode: DubOutput,
+    static func movie(_ project: DubProject, takes: [DubTake], mode: DubOutput, destination: URL? = nil,
                       progress: @escaping DubProgress) async throws -> URL {
         guard let url = project.movie else { throw Issue("Select a video · اختر فيديو") }
         let asset = AVURLAsset(url: url)
         guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw Issue("Video track") }
-        let result = project.folder.appendingPathComponent("Resona.mov")
+        let result = destination ?? project.folder.appendingPathComponent("Resona.mov")
         let temp = project.folder.appendingPathComponent(UUID().uuidString + ".mov")
         let fm = FileManager.default
         defer { try? fm.removeItem(at: temp) }

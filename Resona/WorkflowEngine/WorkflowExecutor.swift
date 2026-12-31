@@ -31,6 +31,7 @@ struct WorkflowAssets: Sendable {
     let profiles:[String:[URL]]
     let inference:Inference
     let engine:String
+    var dubbing: DubProject?
 }
 
 struct RunEvent:Sendable {
@@ -163,10 +164,16 @@ actor WorkflowExecutor {
                 } else if node.kind == .voice {
                     external = try refs.map(fingerprint)
                     guard !external.isEmpty else { throw Issue("Select a voice · اختر ملفًا صوتيًا شخصيًا") }
+                } else if node.kind == .projectLines {
+                    guard let project = assets.dubbing else { throw Issue("Open Dubbing Studio · افتح استوديو الدبلجة") }
+                    external = [project.id.uuidString, project.source, project.target, project.recognition ?? "Auto",
+                                String(DubPack.whisper.installed)]
+                } else if node.kind == .dubMovie {
+                    external = [assets.engine]
                 } else if node.kind == .transcribe {
                     let selected = DubRecognition(rawValue: node.text("Recognition")) ?? .automatic
                     let mode = try selected.resolve(whisper: DubPack.whisper.installed, omni: DubPack.omni.installed,
-                                                    locale: node.text("Speech language"))
+                                                    locale: node.text("Speech language"), qwen: DubPack.qwen.installed)
                     external = [mode.rawValue, DubPack.omni.key, DubPack.whisper.key]
                 } else if node.kind == .conversion {
                     external = [assets.engine]
@@ -180,7 +187,7 @@ actor WorkflowExecutor {
                 let parents = Dictionary(uniqueKeysWithValues:deps.map { (String($0.key),$0.value.signature) })
                 let signature = try WorkflowFingerprint(revision:ACEPackage.revision,kind:node.kind,values:node.values,
                                                         bypass:node.bypass,inputs:parents,external:external).key()
-                if let hit = cache[id],hit.signature == signature,
+                if node.kind != .dubMovie, let hit = cache[id],hit.signature == signature,
                    hit.value.subtitles.map({ fm.fileExists(atPath:$0.path) }) ?? true,
                    hit.value.url.map({ fm.fileExists(atPath:$0.path) }) ?? true {
                     results[id] = hit
@@ -262,6 +269,34 @@ actor WorkflowExecutor {
             resolved.values[destination] = text
         }
         switch kind {
+        case .projectLines:
+            guard var project = assets.dubbing else { throw Issue("Open Dubbing Studio · افتح استوديو الدبلجة") }
+            if project.cues.isEmpty {
+                guard project.video != nil && !project.peaks.isEmpty else { throw Issue("Import video or subtitles · استورد فيديو أو ترجمة") }
+                ace.unload()
+                ace.discardEncodings()
+                let lines = try await DubSpeech().transcribe(project) { _, fraction in
+                    progress(String(Int(fraction * 100)) + "%")
+                }
+                project.cues = lines
+            }
+            return .transcript(project, nil)
+        case .verifySpeech,.punctuation,.proofread,.reviewOutput,.dubMovie:
+            guard let project = input[0]?.transcript else { throw Issue("Transcript · التفريغ") }
+            if [.verifySpeech,.reviewOutput,.dubMovie].contains(kind) && project.id != assets.dubbing?.id {
+                throw Issue("Connect Project dialogue · صِل عقدة حوار المشروع")
+            }
+            if kind == .reviewOutput { return .transcript(project, nil) }
+            ace.unload()
+            ace.discardEncodings()
+            if previousVoice { await assets.inference.reset(); previousVoice = false }
+            if kind == .dubMovie {
+                let output = directory.appendingPathComponent(UUID().uuidString + ".mov")
+                let movie = try await WorkflowSpeech.movie(project, mix: node.text("Video mix"), assets: assets, to: output, report: progress)
+                return .transcript(project, movie)
+            }
+            let reviewed = try await DubReview.process(project, pass: kind, report: progress)
+            return .transcript(reviewed, nil)
         case .transcribe:
             ace.unload()
             ace.discardEncodings()
@@ -270,7 +305,7 @@ actor WorkflowExecutor {
         case .translate, .captions, .dub:
             guard let transcript = input[0]?.transcript else { throw Issue("Connect transcript · صِل التفريغ") }
             if kind == .translate {
-                return .transcript(try await WorkflowSpeech.translate(transcript, to: node.text("Target language"), report: progress), nil)
+                return .transcript(try await WorkflowSpeech.translate(transcript, to: node.text("Target language"), contextual: node.text("Translator") == "Apple Intelligence", report: progress), nil)
             }
             if kind == .captions {
                 guard let format = DubCaptionFormat.allCases.first(where: { $0.ext == node.text("Format") }) else { throw Issue("Format") }

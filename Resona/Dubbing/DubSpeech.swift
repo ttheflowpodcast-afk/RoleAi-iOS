@@ -23,7 +23,7 @@ struct DubSpeech: DubRecognizer {
 
     private func recognize(_ project: DubProject, update: @escaping @Sendable (String, Double) -> Void) async throws -> [DubCue] {
         let mode = try (DubRecognition(rawValue: project.recognition ?? "") ?? .automatic)
-            .resolve(whisper: DubPack.whisper.installed, omni: DubPack.omni.installed, locale: project.source)
+            .resolve(whisper: DubPack.whisper.installed, omni: DubPack.omni.installed, locale: project.source, qwen: DubPack.qwen.installed)
         let clean = project.denoise == true && DubAnalysis.canClean
         let group = project.groupSpeakers == true && DubAnalysis.canGroup
         let cleaned = project.folder.appendingPathComponent("Clean.caf")

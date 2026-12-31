@@ -5,6 +5,8 @@ import Foundation
 enum ComfyAudioImport {
     typealias Object = [String:Any]
     static let mapping:[String:StepKind] = [
+        "ResonaProjectDialogue":.projectLines,"ResonaVerifySpeech":.verifySpeech,"ResonaPunctuation":.punctuation,
+        "ResonaProofread":.proofread,"ResonaReview":.reviewOutput,"ResonaDubMovie":.dubMovie,
         "ResonaTranscribe":.transcribe,"ResonaTranslate":.translate,"ResonaDialogue":.dub,"ResonaSubtitles":.captions,
         "LoadAudio":.audio,"RecordAudio":.audio,"PreviewAudio":.preview,
         "TrimAudioDuration":.trim,"AudioAdjustVolume":.gain,"AudioConcat":.join,
@@ -12,7 +14,8 @@ enum ComfyAudioImport {
         "SplitAudioChannels":.leftChannel,"Reroute":.reroute
     ]
     static let widgets = [
-        "ResonaTranscribe":["Recognition","Speech language"],"ResonaTranslate":["Target language"],"ResonaSubtitles":["Format"],
+        "ResonaDubMovie":["Video mix"],
+        "ResonaTranscribe":["Recognition","Speech language"],"ResonaTranslate":["Target language","Translator"],"ResonaSubtitles":["Format"],
         "TrimAudioDuration":["start_index","duration"],"AudioAdjustVolume":["volume"],
         "AudioConcat":["direction"],"AudioMerge":["merge_method"],
         "EmptyAudio":["duration","sample_rate","channels"],"LoadAudio":["audio"]
@@ -95,7 +98,10 @@ enum ComfyAudioImport {
             node.note = (raw["_meta"] as? Object)?["title"] as? String ?? name
             var ports = ["audio"]
             switch kind {
-            case .transcribe,.translate,.captions,.dub:
+            case .projectLines:
+                guard input.isEmpty else { throw invalid }
+                ports = []
+            case .verifySpeech,.punctuation,.proofread,.reviewOutput,.dubMovie,.transcribe,.translate,.captions,.dub:
                 ports = kind == .transcribe ? ["audio"] : ["transcript"]
                 guard Set(input.keys).isSubset(of: Set(ports + Array(kind.defaults.keys))) else { throw invalid }
                 for property in kind.defaults.keys {
@@ -162,7 +168,8 @@ enum ComfyAudioImport {
             var inputs = Object()
             if node.bypass || node.kind == .reroute { outputs[node.id] = try source(0); continue }
             switch node.kind {
-            case .transcribe,.translate,.captions,.dub:
+            case .projectLines: name = "ResonaProjectDialogue"
+            case .verifySpeech,.punctuation,.proofread,.reviewOutput,.dubMovie,.transcribe,.translate,.captions,.dub:
                 guard let kind = mapping.first(where: { $0.value == node.kind })?.key else { throw invalid }
                 name = kind
                 inputs[node.kind == .transcribe ? "audio" : "transcript"] = try source(0)
@@ -233,7 +240,7 @@ extension ComfyAudioImport {
         }
         for i in rows.indices {
             let split = rows[i]["type"] as? String == "SplitAudioChannels"
-            let wire = order[i].kind.output == .transcript ? "RESONA_TRANSCRIPT" : "AUDIO"
+            let wire = order[i].kind == .dubMovie ? "RESONA_MOVIE" : order[i].kind.output == .transcript ? "RESONA_TRANSCRIPT" : "AUDIO"
             let outputs:[Object] = (0..<(split ? 2 : 1)).map { slot in
                 ["name":wire,"type":wire,"links":connections[i+1]?[slot] ?? [],"slot_index":slot]
             }

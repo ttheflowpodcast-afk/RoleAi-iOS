@@ -27,10 +27,18 @@ struct ComfyWorkspace:View {
     @State private var text = ""
     @State private var warning:String?
     private var ar:Bool { p.language.arabic }
-    private var draft:URL { MusicProject.folder.appendingPathComponent("ComfyUI.json") }
+    private var draft:URL { p.graphFolder.appendingPathComponent("ComfyUI.json") }
 
     var body:some View {
         List {
+            if let project = p.dubbing {
+                Section(p.t("Dubbing")) {
+                    ForEach(DubWorkflow.allCases) { preset in
+                        Button(p.t(preset.rawValue)) { p.preset(preset) }
+                            .disabled(!preset.available(project, installed:Set(DubPack.allCases.filter(\.installed))))
+                    }
+                }
+            }
             Section {
                 Button(p.t("Translate and dub"), systemImage:"translate") { open(StudioTemplate.dubbing.graph()) }
                 Button(p.t("Speech to narration"), systemImage:"waveform") { open(StudioTemplate.narrator.graph()) }
@@ -47,7 +55,7 @@ struct ComfyWorkspace:View {
                     open(graph)
                 }
                 Button(p.t("AI models"), systemImage:"cpu") { models = true }
-                    .sheet(isPresented:$models) { DubModelsView(language:p.language,source:"en-US",target:"ar-SA") }
+                    .sheet(isPresented:$models) { DubModelsView(language:p.language,source:p.dubbing?.source ?? "en-US",target:p.dubbing?.target ?? "ar-SA") }
             } header: { Text("ComfyUI AI · Resona") }
             footer: {
                 Text(ar ? "تعمل عقد التفريغ والترجمة والدبلجة محليًا داخل Resona. افتح عقدة الإخراج بعد التشغيل لمراجعة النص أو مشاركته." :
@@ -113,7 +121,7 @@ struct ComfyWorkspace:View {
                 }
             }
         }.studioScrollFade()
-        .navigationTitle(p.t("ComfyUI Studio"))
+        .navigationTitle(p.dubbing == nil ? p.t("ComfyUI Studio") : "ComfyUI AI")
         .searchable(text:$query,prompt:ar ? "بحث في عقد الملف" : "Find document nodes")
         .onAppear {
             if let data = p.comfyDocument ?? (try? Data(contentsOf:draft)) { load(data) }

@@ -46,8 +46,13 @@ struct MusicStudioView:View {
     @State private var confirmDownload = false
     @State private var removeModel = false
 
-    init(audio:AudioStudio,language:Language) {
-        let initial = MusicProject(audio:audio,language:language)
+    private let onDialogue: ((DubProject) -> Void)?
+    @State private var applying: DubProject?
+    @State private var packs = false
+
+    init(audio:AudioStudio,language:Language,dubbing:DubProject? = nil,onDialogue: ((DubProject) -> Void)? = nil) {
+        self.onDialogue = onDialogue
+        let initial = MusicProject(audio:audio,language:language,dubbing:dubbing)
         _project = State(initialValue:initial)
     }
 
@@ -68,7 +73,14 @@ struct MusicStudioView:View {
                     Button { dismiss() } label: { Image(systemName:"xmark").frame(width:44,height:44) }
                         .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel(p.t("Close"))
                         .disabled(p.busy || p.recording || p.importingAudio)
-                    modeSelector
+                    if let dubbing = p.dubbing {
+                        VStack(spacing:2) {
+                            Text("ComfyUI AI").font(.headline)
+                            Text(dubbing.title).font(.caption).lineLimit(1).foregroundStyle(.secondary)
+                        }.frame(maxWidth:.infinity)
+                        Button { packs = true } label: { Image(systemName:"cpu").frame(width:44,height:44) }
+                            .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel(p.t("AI models"))
+                    } else { modeSelector }
                     workflowMenu
                 }.padding(.horizontal,12).padding(.vertical,6)
                 StudioMemoryMeter(arabic:p.language.arabic,active:p.busy || p.installing)
@@ -91,6 +103,7 @@ struct MusicStudioView:View {
                         }.font(.footnote).padding(.horizontal).frame(minHeight:44)
                     }.tint(.primary)
                 }
+                if p.dubbing != nil && !p.busy { dialogueActions }
                 if let url = p.preview {
                     StudioPlayer(audio:p.audio,url:url,wave:p.wave,language:p.language,spectrum:p.spectrum)
                 }
@@ -114,6 +127,21 @@ struct MusicStudioView:View {
             if p.audio.active != nil { p.audio.stop() }
             Task { await p.worker.clear() }
         }
+        .sheet(isPresented:$packs) {
+            DubModelsView(language:p.language,source:p.dubbing?.source ?? "en-US",target:p.dubbing?.target ?? "ar-SA")
+        }
+        .confirmationDialog(p.language.arabic ? "اعتماد الجمل في مشروع الدبلجة؟" : "Apply these lines to the dubbing project?",
+            isPresented:Binding(get:{ applying != nil },set:{ if !$0 { applying = nil } }),
+            titleVisibility:.visible,presenting:applying) { value in
+            Button(p.t("Review in project")) {
+                onDialogue?(value)
+                dismiss()
+            }
+        } message: { value in
+            Text("\(value.cues.count) · \(value.source) → \(value.target) " + (p.language.arabic ?
+                "ستبقى اقتراحات الكلمات للمراجعة. تغيير اللغة يعيد صوت النظام إلى الوضع التلقائي." :
+                "Word suggestions stay pending. Changing language resets system voice choices."))
+        }
         .sheet(item:$p.panel) { panel in
             StudioPanel(p:p,panel:panel)
                 .presentationDetents([.medium,.large])
@@ -134,9 +162,32 @@ struct MusicStudioView:View {
         .confirmationDialog(p.t("Download ACE-Step?"),isPresented:$confirmDownload,titleVisibility:.visible) {
             Button(p.t("Download")+" · 7.47 GB") { p.install() }
         } message: { Text(p.t("Model details")) }
-        .alert(p.t("Music Studio"),isPresented:Binding(get:{p.error != nil && p.panel == nil},set:{ if !$0 { p.error = nil } })) {
+        .alert(p.studioTitle,isPresented:Binding(get:{p.error != nil && p.panel == nil},set:{ if !$0 { p.error = nil } })) {
             Button(p.t("Done")) { p.error = nil }
         } message: { Text(p.error ?? "") }
+    }
+
+    private var dialogueActions: some View {
+        let p = project
+        let final = p.graph.nodes.filter { $0.kind.category == "Outputs" && p.transcripts[$0.id]?.id == p.dubbing?.id }
+        return ScrollView(.horizontal,showsIndicators:false) {
+            HStack(spacing:10) {
+                Button(p.t("Templates"),systemImage:"square.grid.2x2") { p.panel = .templates }
+                ForEach(final) { node in
+                    if let file = p.subtitleFiles[node.id] {
+                        ShareLink(item:file) {
+                            Label(file.pathExtension.uppercased(),systemImage:"square.and.arrow.up")
+                        }
+                    }
+                    if let result = p.transcripts[node.id] {
+                        Button(p.t("Review in project")+" · "+String(result.cues.count),systemImage:"checkmark.bubble") {
+                            applying = result
+                        }
+                        Button(p.t("Transcript"),systemImage:"captions.bubble") { p.panel = .inspect(node.id) }
+                    }
+                }
+            }.buttonStyle(.glass).controlSize(.regular).padding(.horizontal,12).frame(minHeight:48)
+        }
     }
 
     private var modeSelector:some View {
@@ -182,7 +233,7 @@ struct MusicStudioView:View {
             Button(p.t("Workflows"),systemImage:"folder") { p.save();p.refresh();p.panel = .files }.disabled(p.busy)
             Button(p.t("Import workflow"),systemImage:"square.and.arrow.down") { p.importing = true }.disabled(p.busy)
             Button(p.t("Execution log"),systemImage:"list.bullet.rectangle") { p.panel = .jobs }
-            if p.ready {
+            if p.ready && p.dubbing == nil {
                 Button(p.t("Remove ACE-Step"),systemImage:"trash",role:.destructive) { removeModel = true }
                     .disabled(p.busy)
             }
@@ -201,7 +252,7 @@ struct MusicStudioView:View {
                     }
                 }
             }
-            if !p.ready {
+            if !p.ready && p.dubbing == nil {
                 Button(p.t("Download")+" ACE-Step",systemImage:"arrow.down.circle") { confirmDownload = true }.disabled(p.busy)
             }
         } label: { Image(systemName:"ellipsis").frame(width:44,height:44) }

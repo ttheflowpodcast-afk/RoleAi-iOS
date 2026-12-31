@@ -1,0 +1,165 @@
+import Foundation
+import CoreML
+import os
+
+// These helpers are synchronous and confined to a single non-UI review task.
+// A state belongs to one model function, one utterance and one decoding pass.
+enum DubNeural {
+    static func check(headroom: Int = 220) throws {
+        try DubLimits.check()
+        if os_proc_available_memory() < headroom * 1_048_576 {
+            throw Issue("Free memory before reviewing · حرّر بعض الذاكرة قبل المراجعة")
+        }
+    }
+
+    static func load(_ pack: DubPack, _ name: String, function: String? = nil) throws -> MLModel {
+        try check()
+        let source = pack.root.appendingPathComponent(name)
+        let config = MLModelConfiguration()
+        config.computeUnits = .cpuAndNeuralEngine
+        if let function { config.functionName = function }
+        if source.pathExtension == "mlmodelc" { return try MLModel(contentsOf: source, configuration: config) }
+        let cache = source.deletingPathExtension().appendingPathExtension("mlmodelc")
+        let fm = FileManager.default
+        if fm.fileExists(atPath: cache.path) {
+            do { return try MLModel(contentsOf: cache, configuration: config) }
+            catch {
+                try check(headroom: 640)
+                try fm.removeItem(at: cache)
+            }
+        }
+        let compiled = try MLModel.compileModel(at: source)
+        defer { try? fm.removeItem(at: compiled) }
+        try Task.checkCancellation()
+        try fm.moveItem(at: compiled, to: cache)
+        return try MLModel(contentsOf: cache, configuration: config)
+    }
+
+    static func half(_ dims: [Int], repeating value: Float16 = 0) throws -> MLMultiArray {
+        let a = try MLMultiArray(shape: dims.map { NSNumber(value: $0) }, dataType: .float16)
+        a.dataPointer.assumingMemoryBound(to: Float16.self).update(repeating: value, count: a.count)
+        return a
+    }
+    static func ints(_ values: [Int]) throws -> MLMultiArray {
+        let a = try MLMultiArray(shape: values.count == 1 ? [1] : [1, NSNumber(value: values.count)], dataType: .int32)
+        let raw = a.dataPointer.assumingMemoryBound(to: Int32.self)
+        for i in values.indices { raw[i] = Int32(values[i]) }
+        return a
+    }
+    static func rotation(_ position: Int, width: Int, theta: Double) throws -> (MLMultiArray, MLMultiArray) {
+        let shape = width == 128 ? [1,1,1,128] : [1,1,64]
+        let c = try half(shape), s = try half(shape)
+        let cp = c.dataPointer.assumingMemoryBound(to: Float16.self), sp = s.dataPointer.assumingMemoryBound(to: Float16.self)
+        for i in 0..<(width / 2) {
+            let angle = Double(position) / pow(theta, 2 * Double(i) / Double(width))
+            cp[i] = Float16(cos(angle)); cp[i + width/2] = cp[i]
+            sp[i] = Float16(sin(angle)); sp[i + width/2] = sp[i]
+        }
+        return (c, s)
+    }
+    static func mask(_ position: Int, limit: Int) throws -> MLMultiArray {
+        guard (0..<limit).contains(position) else { throw Issue("Review context full · قسّم الجملة الطويلة") }
+        let array = try half([1,1,1,limit], repeating: -10000)
+        array.dataPointer.assumingMemoryBound(to: Float16.self).update(repeating: 0, count: position + 1)
+        return array
+    }
+    static func embedding(_ data: Data, token: Int) throws -> MLMultiArray {
+        guard token >= 0, token < data.count / 4096 else { throw Issue("Embedding index") }
+        let array = try half([1,1,2048])
+        _ = data.copyBytes(to: array.dataPointer.assumingMemoryBound(to: UInt8.self),
+                           from: (token * 4096)..<((token + 1) * 4096))
+        return array
+    }
+    static func output(_ results: any MLFeatureProvider, _ key: String, count: Int? = nil) throws -> MLMultiArray {
+        guard let value = results.featureValue(for: key)?.multiArrayValue, value.dataType == .float16,
+              count.map({ $0 == value.count }) ?? true else { throw Issue("Model contract · " + key) }
+        return value
+    }
+    static func token(_ scores: MLMultiArray) throws -> Int {
+        guard scores.dataType == .float16, scores.strides.last?.intValue == 1 else { throw Issue("Logit layout") }
+        let data = scores.dataPointer.assumingMemoryBound(to: Float16.self)
+        var index = -1, best = -Float.infinity
+        for i in 0..<scores.count {
+            let v = Float(data[i])
+            if v.isFinite && v > best { index = i; best = v }
+        }
+        guard index >= 0 else { throw Issue("Invalid model output · ناتج غير صالح") }
+        return index
+    }
+}
+
+// Text-only Qwen3.5. The four bundles have independent KV stores. Linear attention
+// exposes its recurrent and convolution states as ordinary inputs and outputs.
+final class DubProofModel {
+    private let codec: DubTextCodec
+    private let embedding: Data
+    private let models: [MLModel]
+
+    init() throws {
+        try DubNeural.check(headroom: 1850)
+        let root = DubPack.proof.root
+        codec = try DubTextCodec(folder: root, speech: false)
+        embedding = try Data(contentsOf: root.appendingPathComponent("embed_weight.bin"), options: .alwaysMapped)
+        models = try ["a","b","c","d"].map { try DubNeural.load(.proof, "chunk_" + $0 + ".mlpackage") }
+    }
+
+    func correct(_ instruction: String, _ dialogue: String) throws -> String {
+        let question = try codec.encode("system\n" + instruction)
+        let data = try codec.encode("user\n" + dialogue)
+        var prompt = [248045] + question
+        prompt += [248046,198,248045]
+        prompt += data
+        prompt += [248046,198,248045]
+        prompt += try codec.encode("assistant\n")
+        prompt += [248068,198,198,248069,198,198]
+        guard prompt.count <= 1792 else { throw Issue("Split long lines · قسّم الجملة الطويلة") }
+        let states = models.map { $0.makeState() }
+        var memory = try models.map { model in
+            var values = [String: MLMultiArray]()
+            for (name, input) in model.modelDescription.inputDescriptionsByName where name.contains("_state_") {
+                guard let constraint = input.multiArrayConstraint else { throw Issue("Qwen3.5 · State") }
+                values[name] = try DubNeural.half(constraint.shape.map(\.intValue))
+            }
+            return values
+        }
+        var output = [Int]()
+        var id = 0
+        for position in 0..<2048 {
+            try DubNeural.check()
+            if position < prompt.count { id = prompt[position] }
+            id = try autoreleasepool {
+                let (cosine, sine) = try DubNeural.rotation(position, width: 64, theta: 10000000)
+                let mask = try DubNeural.mask(position, limit: 2048)
+                let pos = try DubNeural.ints([position])
+                var hidden = try DubNeural.embedding(embedding, token: id)
+                for i in models.indices {
+                    try Task.checkCancellation()
+                    var inputs = memory[i]
+                    inputs["hidden_in"] = hidden
+                    inputs["cos"] = cosine
+                    inputs["sin"] = sine
+                    inputs["causal_mask"] = mask
+                    inputs["current_pos"] = pos
+                    let features = try MLDictionaryFeatureProvider(dictionary: inputs)
+                    let result = try models[i].prediction(from: features, using: states[i])
+                    for key in Array(memory[i].keys) {
+                        memory[i][key] = try DubNeural.output(result, "new_" + key)
+                    }
+                    if i == 3 {
+                        if position + 1 < prompt.count { return 0 }
+                        return try DubNeural.token(DubNeural.output(result, "logits", count: 248320))
+                    }
+                    hidden = try DubNeural.output(result, "hidden", count: 2048)
+                }
+                throw Issue("Qwen3.5")
+            }
+            if position + 1 < prompt.count { continue }
+            if id == 248046 || id == 248044 {
+                return try codec.decode(output).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            guard id < 248044, output.count < min(512, data.count + 64) else { return "" }
+            output.append(id)
+        }
+        return ""
+    }
+}

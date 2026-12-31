@@ -40,13 +40,20 @@ struct DubModelsView: View {
         NavigationStack {
             List {
                 Section {
-                    ForEach(DubPack.allCases) { pack in
+                    ForEach([DubPack.whisper, .omni, .qwen]) { pack in
                         row(pack, downloads.status[pack] ?? .init())
                     }
                 } header: { Text(language.dub("Transcribe")) }
                 footer: {
-                    Text(ar ? "يستخدم الوضع التلقائي Whisper بعد تنزيله، وإلا يستخدم Apple. للمراجعة بنموذج ثانٍ، نزّل الحزمتين واخترهما معًا في لغات المشروع." :
-                        "Auto uses Whisper when installed, otherwise Apple. For second-pass review, download both packs and select the combined option in project languages.")
+                    Text(ar ? "يستخدم الوضع التلقائي Whisper بعد تنزيله، وإلا يستخدم Apple. لمراجعة المقاطع الصعبة اختر Whisper مع OmniASR أو Qwen3-ASR من لغات المشروع." :
+                        "Auto uses installed Whisper or Apple. In project languages, pair Whisper with OmniASR or Qwen3-ASR to check difficult speech.")
+                }
+                Section {
+                    ForEach([DubPack.marks, .proof]) { pack in row(pack, downloads.status[pack] ?? .init()) }
+                } header: { Text(ar ? "التدقيق الذكي" : "AI review") }
+                footer: {
+                    Text(ar ? "يضبط mmBERT المسافات والترقيم بحذر. يقترح Qwen3.5 تصحيحات للنص والترجمة لموافقتك. يحتاج تجهيز النماذج أول مرة إلى مساحة إضافية." :
+                        "mmBERT adjusts spacing and punctuation conservatively. Qwen3.5 suggests text and translation changes for approval. First use needs additional storage for compilation.")
                 }
                 Section {
                     DubLocalePicker(name: language.dub("From"), language: language, selection: $source)

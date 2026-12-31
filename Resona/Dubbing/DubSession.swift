@@ -191,6 +191,36 @@ final class DubSession {
         }
     }
 
+    func applyGraph(_ result: DubProject) {
+        guard result.id == project.id, !busy, !result.cues.isEmpty else { return }
+        var next = project
+        next.cues = result.cues
+        if next.target != result.target {
+            next.target = result.target
+            for speaker in Array(next.voices.keys) { next.voices[speaker]?.identifier = "" }
+        }
+        commit(next)
+    }
+
+    func review(_ passes: [StepKind]) {
+        run("Review") { [self] in
+            let id = generation
+            for pass in passes {
+                try Task.checkCancellation()
+                let result = try await DubReview.process(project, pass: pass) { [weak self] message in
+                    Task { @MainActor in
+                        guard let self, self.generation == id else { return }
+                        self.provisional = message
+                    }
+                }
+                try Task.checkCancellation()
+                try await store.save(result)
+                show(result)
+            }
+            Touch.tap()
+        }
+    }
+
     func beginTranslation() {
         guard !busy, project.needsTranslation else { return }
         stopPlayback()
@@ -295,7 +325,7 @@ final class DubSession {
     }
 }
 
-private final class DubProgressGate: @unchecked Sendable {
+final class DubProgressGate: @unchecked Sendable {
     private let lock = NSLock()
     private var last = -1
     func accept(_ value: Double) -> Bool {

@@ -164,3 +164,35 @@ subtitleGraph.nodes[2].values["Format"] = "ass"
 subtitleGraph.links[1] = NodeConnection(from: subtitleGraph.nodes[0].id, to: subtitleGraph.nodes[2].id, slot: 0)
 precondition((try? subtitleGraph.ordered()) == nil)
 print("Speech graph types, templates, ComfyUI visual/API round trips and invalid wiring passed")
+
+let dialogue = DubProject(title: "Private project", video: "Private movie.mov", source: "ar-MA", target: "fr-FR",
+                          cues: [DubCue(start: 0, end: 710, source: "Private sentence")])
+for preset in DubWorkflow.allCases {
+    let graph = preset.graph(dialogue, installed: Set(DubPack.allCases))
+    let order = try graph.ordered(outputs: [graph.nodes.last!.id])
+    precondition(order.map(\.kind) == graph.nodes.map(\.kind))
+    if preset == .translate {
+        precondition(order.map(\.kind) == [.projectLines,.verifySpeech,.translate,.punctuation,.proofread,.reviewOutput])
+    }
+    for data in try [ComfyAudioImport.export(graph), ComfyAudioImport.visualExport(graph)] {
+        let text = String(decoding: data, as: UTF8.self)
+        precondition(!text.contains("Private") && !text.contains(dialogue.id.uuidString))
+        let restored = try ComfyAudioImport.read(data)
+        let plan = try restored.ordered(outputs: [restored.nodes.last!.id])
+        precondition(plan.map(\.kind) == order.map(\.kind) && plan.map(\.values) == order.map(\.values))
+    }
+}
+let noPacks = DubWorkflow.translate.graph(dialogue, installed: [])
+precondition(noPacks.nodes.map(\.kind) == [.projectLines,.translate,.reviewOutput])
+var unsafeVideo = DubWorkflow.movie.graph(dialogue, installed: [])
+unsafeVideo.nodes[1].values["Video mix"] = "arbitrary"
+precondition((try? unsafeVideo.ordered()) == nil)
+print("Private dubbing presets, model-aware routing and both ComfyUI representations passed")
+var contextual = DubWorkflow.produce.graph(dialogue, installed: [])
+contextual.nodes[1].values["Translator"] = "Apple Intelligence"
+let checkedContext = try ComfyAudioImport.read(ComfyAudioImport.visualExport(contextual))
+precondition(checkedContext.nodes[1].text("Translator") == "Apple Intelligence")
+contextual.nodes[1].values["Translator"] = "Remote"
+precondition((try? contextual.ordered()) == nil)
+precondition(!DubWorkflow.check.available(dialogue, installed: []))
+precondition(!DubWorkflow.produce.available(DubProject(), installed: [.proof]))

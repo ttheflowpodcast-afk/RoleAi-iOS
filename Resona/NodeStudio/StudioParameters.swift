@@ -107,13 +107,17 @@ struct StudioParameters:View {
 
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
-            if node.kind == .transcribe || node.kind == .translate {
+            if node.kind == .projectLines, let project = p.dubbing {
+                Text(project.title).font(.headline)
+                Text(project.source + " → " + project.target).font(.caption)
+            }
+            if [.projectLines,.proofread,.verifySpeech,.punctuation,.transcribe,.translate].contains(node.kind) {
                 Button(p.t("AI models"),systemImage:"cpu") { models = true }
                     .frame(minHeight:44)
                     .sheet(isPresented:$models) {
                         DubModelsView(language:p.language,
-                            source:p.graph.nodes.first(where:{ $0.kind == .transcribe })?.text("Speech language") ?? "en-US",
-                            target:p.graph.nodes.first(where:{ $0.kind == .translate })?.text("Target language") ?? "ar-SA")
+                            source:p.dubbing?.source ?? p.graph.nodes.first(where:{ $0.kind == .transcribe })?.text("Speech language") ?? "en-US",
+                            target:p.graph.nodes.first(where:{ $0.kind == .translate })?.text("Target language") ?? p.dubbing?.target ?? "ar-SA")
                     }
             }
             ForEach(node.kind.defaults.keys.sorted(),id:\.self) { key in
@@ -126,6 +130,10 @@ struct StudioParameters:View {
                     picker(key,DubRecognition.allCases.map(\.rawValue),binding)
                 } else if key == "Speech language" || key == "Target language" {
                     DubLocalePicker(name:p.t(key),language:p.language,selection:binding)
+                } else if key == "Translator" {
+                    picker(key,["Apple Translation","Apple Intelligence"],binding)
+                } else if key == "Video mix" {
+                    picker(key,["Voice only","Duck original","Two audio tracks","Burn subtitles","Background stem"],binding)
                 } else if key == "Format" {
                     picker(key,["srt","vtt","ass"],binding)
                 } else if key == "Compute" { picker(key,StepKind.compute,binding) }
@@ -226,7 +234,7 @@ struct StudioPanel:View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.confirmationAction) { Button(p.t("Done")) { p.panel = nil } } }
-            .alert(p.t("Music Studio"),isPresented:Binding(get:{p.error != nil},set:{ if !$0 {p.error = nil} })) {
+            .alert(p.studioTitle,isPresented:Binding(get:{p.error != nil},set:{ if !$0 {p.error = nil} })) {
                 Button(p.t("Done")) { p.error = nil }
             } message: { Text(p.error ?? "") }
         }.scrollEdgeEffectStyle(.soft,for:.vertical).tint(.teal)
@@ -286,16 +294,36 @@ struct StudioPanel:View {
         if [.model,.encode,.sample,.vaeEncode,.decode].contains(kind) {
             return "ACE-Step · "+p.t(p.ready ? "Installed":"Download required")
         }
+        let packs: [StepKind:DubPack] = [.verifySpeech:.qwen,.punctuation:.marks,.proofread:.proof]
+        if let pack = packs[kind] { return pack.title + " · " + p.t(pack.installed ? "Installed":"Download required") }
         if kind == .conversion { return p.audio.installed ? (p.audio.usingXVC ? "X-VC":"Classic") : p.t("Download required")+" · X-VC" }
         return (kind.inputs.map { p.t($0.name) }+[p.t(kind.output.rawValue)]).joined(separator:" → ")
     }
     private var templates:some View {
-        List(StudioTemplate.allCases) { entry in
-            Button { p.open(entry.graph(),fit:true) } label: {
-                VStack(alignment:.leading,spacing:5) {
-                    Text(p.t(entry.rawValue)).font(.headline).foregroundStyle(.primary)
-                    Text(entry.summary).font(.caption).foregroundStyle(.secondary)
-                    if entry.needsACE && !p.ready { Text(p.t("Download required")+" · 7.47 GB").font(.caption) }
+        List {
+            if let project = p.dubbing {
+                Section(p.t("Dubbing")) {
+                    ForEach(DubWorkflow.allCases) { preset in
+                        Button { p.preset(preset) } label: {
+                            Label(p.t(preset.rawValue),systemImage:preset == .movie ? "film" : "point.3.connected.trianglepath.dotted")
+                                .frame(minHeight:44)
+                        }.disabled(!preset.available(project, installed:Set(DubPack.allCases.filter(\.installed))))
+                    }
+                }
+                Section(p.t("AI models")) {
+                    ForEach([DubPack.qwen,.marks,.proof]) { pack in
+                        LabeledContent(pack.title,value:p.t(pack.installed ? "Installed":"Download required"))
+                    }
+                }
+            } else {
+                ForEach(StudioTemplate.allCases) { entry in
+                    Button { p.open(entry.graph(),fit:true) } label: {
+                        VStack(alignment:.leading,spacing:5) {
+                            Text(p.t(entry.rawValue)).font(.headline).foregroundStyle(.primary)
+                            Text(entry.summary).font(.caption).foregroundStyle(.secondary)
+                            if entry.needsACE && !p.ready { Text(p.t("Download required")+" · 7.47 GB").font(.caption) }
+                        }
+                    }
                 }
             }
         }.studioScrollFade().navigationTitle(p.t("Templates"))
@@ -368,7 +396,7 @@ struct StudioPanel:View {
                     Button(p.t("Connect output")) { p.pending = MusicPort(id:id);p.panel = .library }
                 }
                 if let file = p.subtitleFiles[id] {
-                    ShareLink(item:file) { Label(p.t("Export subtitles"),systemImage:"square.and.arrow.up") }
+                    ShareLink(item:file) { Label(p.t(node.kind == .dubMovie ? "Export dubbed video":"Export subtitles"),systemImage:"square.and.arrow.up") }
                 }
                 if let transcript = p.transcripts[id] {
                     Section(p.t("Transcript")) {
@@ -377,6 +405,9 @@ struct StudioPanel:View {
                                 Text(DubCue.timestamp(cue.start)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                 Text(cue.source)
                                 if !cue.translation.isEmpty { Text(cue.translation).foregroundStyle(.tint) }
+                                if let alternative = cue.qwenSuggestion { Text("Qwen3-ASR · " + alternative).font(.footnote) }
+                                if let proposed = cue.proofSource { Text("Qwen3.5 · " + proposed).font(.footnote) }
+                                if let proposed = cue.proofTranslation { Text("Qwen3.5 · " + proposed).font(.footnote) }
                                 if let alternate = cue.alternative {
                                     Text("OmniASR · " + alternate).font(.footnote).foregroundStyle(.secondary)
                                 }

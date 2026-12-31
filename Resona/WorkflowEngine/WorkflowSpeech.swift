@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import Translation
+import FoundationModels
 
 /// Only a timed transcript crosses graph edges. PCM and synthesized clips stay private to one stage.
 enum WorkflowSpeech {
@@ -30,20 +31,47 @@ enum WorkflowSpeech {
         return project
     }
 
-    static func translate(_ input: DubProject, to target: String,
+    static func translate(_ input: DubProject, to target: String, contextual: Bool,
                           report: @Sendable (String) -> Void) async throws -> DubProject {
+        let needed = input.cues.indices.filter { input.target != target || input.cues[$0].translation.isEmpty }
+        if needed.isEmpty { return input }
+        var output = input
+        if input.target != target {
+            output.target = target
+            for key in Array(output.voices.keys) { output.voices[key]?.identifier = "" }
+            for i in output.cues.indices {
+                output.cues[i].original = nil
+                output.cues[i].proofTranslation = nil
+            }
+        }
+        if contextual {
+            guard DubLocalInterpreter.available, SystemLanguageModel.default.supportsLocale(Locale(identifier: input.source)),
+                  SystemLanguageModel.default.supportsLocale(Locale(identifier: target)) else {
+                throw Issue("Apple Intelligence is unavailable for this pair · ذكاء Apple غير متاح لهاتين اللغتين")
+            }
+            let interpreter = DubLocalInterpreter()
+            for (index, i) in needed.enumerated() {
+                try DubLimits.check()
+                let before = i > 0 ? input.cues[i-1].source : ""
+                let after = i+1 < input.cues.count ? input.cues[i+1].source : ""
+                let text = try await interpreter.translate(input.cues[i], before: before, after: after, from: input.source, to: target)
+                guard !text.isEmpty else { throw Issue("Incomplete translation · ترجمة غير مكتملة") }
+                output.cues[i].translation = text
+                report("\(index+1)/\(needed.count)")
+            }
+            return output
+        }
         let source = Locale.Language(identifier: input.source)
         let destination = Locale.Language(identifier: target)
         guard await LanguageAvailability().status(from: source, to: destination) == .installed else {
             throw Issue("Check this language pair in AI models · تحقّق من حزم اللغتين في نماذج الذكاء الاصطناعي")
         }
         let session = TranslationSession(installedSource: source, target: destination)
-        var output = input
-        output.target = target
         var cursor = 0
-        while cursor < input.cues.count {
+        while cursor < needed.count {
             try DubLimits.check()
-            let batch = cursor..<min(cursor + DubLimits.batch, input.cues.count)
+            let end = min(cursor + DubLimits.batch, needed.count)
+            let batch = needed[cursor..<end]
             let answers = try await session.translations(from: batch.map {
                 TranslationSession.Request(sourceText: input.cues[$0].source, clientIdentifier: String($0))
             })
@@ -54,10 +82,39 @@ enum WorkflowSpeech {
                 output.cues[i].translation = answer.targetText
             }
             guard missing.isEmpty else { throw Issue("Incomplete translation · ترجمة غير مكتملة") }
-            cursor = batch.upperBound
-            report("\(cursor)/\(input.cues.count)")
+            cursor = end
+            report("\(cursor)/\(needed.count)")
         }
         return output
+    }
+
+    static func movie(_ project: DubProject, mix: String, assets: WorkflowAssets, to url: URL,
+                      report: @escaping @Sendable (String) -> Void) async throws -> URL {
+        guard project.movie != nil else { throw Issue("Attach a video · أرفق فيديو") }
+        let mode: DubOutput
+        switch mix {
+        case "Voice only": mode = .voice
+        case "Duck original": mode = .mix
+        case "Two audio tracks": mode = .alternate
+        case "Burn subtitles": mode = .subtitles
+        case "Background stem":
+            guard project.backgroundTrack != nil else { throw Issue("Add background stem · أضف مسار خلفية") }
+            mode = .backing
+        default: throw Issue("Video mix")
+        }
+        var takes = [DubTake]()
+        if mode != .subtitles {
+            let voices = DubVoices()
+            for line in project.ordered {
+                try DubLimits.check()
+                takes.append(try await voices.render(line, project: project, assets: assets))
+                report("\(takes.count)/\(project.cues.count)")
+            }
+        }
+        let gate = DubProgressGate()
+        return try await DubExport.movie(project, takes: takes, mode: mode, destination: url) { value in
+            if gate.accept(value) { report("MOV · " + String(Int(100 * value)) + "%") }
+        }
     }
 
     static func render(_ speech: DubProject, assets: WorkflowAssets, to url: URL,

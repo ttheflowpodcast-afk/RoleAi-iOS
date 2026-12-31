@@ -5,6 +5,7 @@ enum DubRecognition: String, CaseIterable, Sendable {
     case apple = "Apple Speech"
     case whisper = "Whisper Large v3"
     case omni = "OmniASR 1B"
+    case qwen = "Whisper + Qwen3-ASR"
     case review = "Whisper + OmniASR"
 
     static let locales = [
@@ -19,12 +20,26 @@ enum DubRecognition: String, CaseIterable, Sendable {
     static func language(_ locale: String) -> String {
         String(locale.prefix { $0 != "-" && $0 != "_" }).lowercased()
     }
-    func resolve(whisper: Bool, omni: Bool, locale: String) throws -> Self {
+    static func qwenLanguage(_ locale: String) -> String? {
+        let names = ["en":"English","zh":"Chinese","ar":"Arabic","fr":"French","de":"German",
+                     "yue":"Cantonese","es":"Spanish","pt":"Portuguese","id":"Indonesian",
+                     "it":"Italian","ko":"Korean","ru":"Russian","th":"Thai","vi":"Vietnamese",
+                     "ja":"Japanese","tr":"Turkish","hi":"Hindi","ms":"Malay","nl":"Dutch",
+                     "sv":"Swedish","da":"Danish","fi":"Finnish","pl":"Polish","cs":"Czech",
+                     "tl":"Filipino","fil":"Filipino","hu":"Hungarian","mk":"Macedonian",
+                     "fa":"Persian","ro":"Romanian","el":"Greek"]
+        return names[language(locale)]
+    }
+    func resolve(whisper: Bool, omni: Bool, locale: String, qwen: Bool = false) throws -> Self {
         let supported = Self.locales.contains { Self.language($0) == Self.language(locale) }
         if self == .automatic { return whisper && supported ? .whisper : .apple }
-        if self == .review || self == .whisper {
+        if self == .review || self == .whisper || self == .qwen {
             guard supported else { throw Issue("Whisper · Unsupported language · اللغة غير مدعومة") }
             guard whisper else { throw Issue("Download Whisper Large v3 · نزّل Whisper Large v3") }
+        }
+        if self == .qwen {
+            guard Self.qwenLanguage(locale) != nil else { throw Issue("Qwen3-ASR · Unsupported language · اللغة غير مدعومة") }
+            guard qwen else { throw Issue("Download Qwen3-ASR · نزّل Qwen3-ASR") }
         }
         if (self == .omni || self == .review) && !omni { throw Issue("Download OmniASR · نزّل OmniASR") }
         return self

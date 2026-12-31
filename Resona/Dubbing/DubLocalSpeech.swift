@@ -18,7 +18,15 @@ struct DubLocalSpeech {
         if mode == .omni {
             rows = try recognizeOmni()
         } else {
-            rows = try await recognizeWhisper(review: mode == .review)
+            rows = try await recognizeWhisper(review: mode == .review || mode == .qwen)
+            if mode == .qwen {
+                do { rows = try secondOpinion(rows) }
+                catch is CancellationError { throw CancellationError() }
+                catch {
+                    try Task.checkCancellation()
+                    update("Qwen3-ASR · " + error.localizedDescription, 1)
+                }
+            }
             if mode == .review {
                 let uncertain = rows.indices.filter { rows[$0].uncertain == true }
                 if !uncertain.isEmpty {
@@ -35,6 +43,40 @@ struct DubLocalSpeech {
         try Task.checkCancellation()
         guard !rows.isEmpty else { throw Issue("No speech detected · لم يتم رصد كلام") }
         return rows
+    }
+
+    func secondOpinion(_ rows: [DubCue]) throws -> [DubCue] {
+        guard let language = DubRecognition.qwenLanguage(project.source) else {
+            throw Issue("Qwen3-ASR · Unsupported language · اللغة غير مدعومة")
+        }
+        let flagged = rows.indices.filter { rows[$0].uncertain == true && rows[$0].qwenSuggestion == nil && project.hasSignal(from: rows[$0].start, to: rows[$0].end) }
+        guard !flagged.isEmpty else { return rows }
+        guard DubPack.qwen.installed else { throw Issue("Download Qwen3-ASR · نزّل Qwen3-ASR") }
+        let file = try AVAudioFile(forReading: audio)
+        let model = try DubQwen()
+        var result = rows
+        for (n, i) in flagged.enumerated() {
+            try DubNeural.check()
+            let line = rows[i]
+            var pieces = [String]()
+            var start = max(0, line.start - 100)
+            let limit = min(Int(file.length / 16), line.end + 100)
+            while start + 25 <= limit {
+                var end = min(start + 8000, limit)
+                if end < limit {
+                    let lo = (end-1700)/50, hi = min(project.peaks.count, end/50)
+                    if lo < hi, let quiet = (lo..<hi).min(by: { project.peaks[$0] < project.peaks[$1] }) { end = quiet * 50 }
+                }
+                let value = try model.recognize(read(file, start: start, end: end), language: language)
+                guard !value.isEmpty else { pieces = []; break }
+                pieces.append(value)
+                start = end
+            }
+            let alt = pieces.joined(separator: ["Chinese","Cantonese","Japanese"].contains(language) ? "" : " ")
+            if !alt.isEmpty && alt != line.source { result[i].qwenSuggestion = alt }
+            update("Qwen3-ASR · \(n+1)/\(flagged.count)", 0.85 + 0.15 * Double(n+1) / Double(flagged.count))
+        }
+        return result
     }
 
     private func read(_ file: AVAudioFile, start: Int, end: Int) throws -> [Float] {

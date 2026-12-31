@@ -46,7 +46,7 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
 
     private func runID(_ pack: DubPack) -> String? { UserDefaults.standard.string(forKey: pack.key) }
     private func token(_ pack: DubPack, _ file: DubAsset) -> String {
-        pack.rawValue + "/" + (runID(pack) ?? "-") + "/" + file.sha
+        pack.rawValue + "/" + (runID(pack) ?? "-") + "/" + file.transferID
     }
     private func identify(_ task: URLSessionTask) -> (DubPack, DubAsset)? {
         for pack in DubPack.allCases where runID(pack) != nil {
@@ -55,10 +55,10 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
         return nil
     }
     private func resumeFile(_ pack: DubPack, _ file: DubAsset) -> URL {
-        pack.root.appendingPathComponent(file.sha + ".resume")
+        pack.root.appendingPathComponent(file.transferID + ".resume")
     }
     private func partial(_ pack: DubPack, _ file: DubAsset) -> URL {
-        pack.root.appendingPathComponent(file.sha + ".part")
+        pack.root.appendingPathComponent(file.transferID + ".part")
     }
     private func refresh(_ pack: DubPack) {
         var value = status[pack] ?? Status()
@@ -69,8 +69,8 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
             value.problem = nil
         }
         value.running = runID(pack) != nil
-        value.checking = missing.contains { checking[$0.sha] != nil }
-        value.received = pack.bytes - missing.reduce(0) { $0 + $1.bytes - min($1.bytes, amounts[$1.sha] ?? 0) }
+        value.checking = missing.contains { checking[$0.transferID] != nil }
+        value.received = pack.bytes - missing.reduce(0) { $0 + $1.bytes - min($1.bytes, amounts[$1.transferID] ?? 0) }
         status[pack] = value
     }
 
@@ -101,7 +101,7 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
                 .volumeAvailableCapacityForImportantUsage, space < Int64(needed) + 150_000_000 {
                 throw Issue("Insufficient free space · مساحة التخزين المتاحة غير كافية")
             }
-            for file in pack.files { attempts[file.sha] = nil }
+            for file in pack.files { attempts[file.transferID] = nil }
             UserDefaults.standard.set(UUID().uuidString, forKey: pack.key)
             status[pack] = Status()
             refresh(pack)
@@ -113,11 +113,11 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
         Task {
             let current = await session.allTasks
             guard runID(pack) == id else { return }
-            for file in pack.files where !pack.complete(file) && checking[file.sha] == nil {
+            for file in pack.files where !pack.complete(file) && checking[file.transferID] == nil {
                 if fm.fileExists(atPath: partial(pack, file).path) {
                     verify(pack, file)
                 } else if let task = current.first(where: { $0.taskDescription == token(pack, file) }) {
-                    amounts[file.sha] = max(0, Int(task.countOfBytesReceived))
+                    amounts[file.transferID] = max(0, Int(task.countOfBytesReceived))
                     if task.state == .suspended { task.resume() }
                 } else { enqueue(pack, file) }
             }
@@ -141,8 +141,8 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
         let keys = Dictionary(uniqueKeysWithValues: pack.files.map { (token(pack, $0), $0) })
         UserDefaults.standard.removeObject(forKey: pack.key)
         for file in pack.files {
-            checking.removeValue(forKey: file.sha)?.cancel()
-            amounts[file.sha] = nil
+            checking.removeValue(forKey: file.transferID)?.cancel()
+            amounts[file.transferID] = nil
         }
         status[pack] = Status(stopping: true, problem: problem)
         refresh(pack)
@@ -163,15 +163,15 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
         guard runID(pack) == nil, !recognizing, status[pack]?.stopping != true else { return }
         do {
             if fm.fileExists(atPath: pack.root.path) { try fm.removeItem(at: pack.root) }
-            for file in pack.files { amounts[file.sha] = nil }
+            for file in pack.files { amounts[file.transferID] = nil }
             status[pack] = Status()
         } catch { status[pack]?.problem = error.localizedDescription }
     }
 
     private func verify(_ pack: DubPack, _ file: DubAsset) {
         let staged = partial(pack, file)
-        amounts[file.sha] = file.bytes
-        checking[file.sha] = Task {
+        amounts[file.transferID] = file.bytes
+        checking[file.transferID] = Task {
             do {
                 try await verifier.check(file, at: staged)
                 try Task.checkCancellation()
@@ -179,12 +179,12 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
                 try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
                 if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
                 try fm.moveItem(at: staged, to: dest)
-                checking[file.sha] = nil
-                amounts[file.sha] = nil
+                checking[file.transferID] = nil
+                amounts[file.transferID] = nil
                 refresh(pack)
             } catch {
                 guard !Task.isCancelled else { return }
-                checking[file.sha] = nil
+                checking[file.transferID] = nil
                 try? fm.removeItem(at: staged)
                 retry(pack, file, error)
             }
@@ -192,21 +192,21 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
         refresh(pack)
     }
     private func retry(_ pack: DubPack, _ file: DubAsset, _ error: Error) {
-        amounts[file.sha] = nil
-        attempts[file.sha, default: 0] += 1
-        if attempts[file.sha, default: 0] <= 2 { enqueue(pack, file) }
+        amounts[file.transferID] = nil
+        attempts[file.transferID, default: 0] += 1
+        if attempts[file.transferID, default: 0] <= 2 { enqueue(pack, file) }
         else { pause(pack, problem: error.localizedDescription) }
     }
     func urlSession(_ session: URLSession, downloadTask task: URLSessionDownloadTask,
                     didWriteData bytesWritten: Int64, totalBytesWritten bytes: Int64,
                     totalBytesExpectedToWrite expected: Int64) {
         guard let (pack, file) = identify(task) else { return }
-        amounts[file.sha] = max(0, Int(bytes))
+        amounts[file.transferID] = max(0, Int(bytes))
         if Date().timeIntervalSince(last) >= 0.4 { last = Date(); refresh(pack) }
     }
     func urlSession(_ session: URLSession, downloadTask task: URLSessionDownloadTask,
                     didFinishDownloadingTo location: URL) {
-        guard let (pack, file) = identify(task), !pack.complete(file), checking[file.sha] == nil else { return }
+        guard let (pack, file) = identify(task), !pack.complete(file), checking[file.transferID] == nil else { return }
         do {
             let code = (task.response as? HTTPURLResponse)?.statusCode ?? 0
             guard [200, 206].contains(code), try location.resourceValues(forKeys: [.fileSizeKey]).fileSize == file.bytes else {
@@ -218,7 +218,7 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
         } catch { retry(pack, file, error) }
     }
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        guard let error, let (pack, file) = identify(task), checking[file.sha] == nil, !pack.complete(file) else { return }
+        guard let error, let (pack, file) = identify(task), checking[file.transferID] == nil, !pack.complete(file) else { return }
         if let data = (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
             try? data.write(to: resumeFile(pack, file), options: .atomic)
         }

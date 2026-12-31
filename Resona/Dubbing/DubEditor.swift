@@ -109,7 +109,11 @@ struct DubLanguages: View {
 
     private func apply(reset: Bool) {
         if reset {
-            for i in project.cues.indices { project.cues[i].translation = "" }
+            for i in project.cues.indices {
+                project.cues[i].translation = ""
+                project.cues[i].original = nil
+                project.cues[i].dismissSuggestions()
+            }
             project.voices = [:]
         }
         save(project)
@@ -148,7 +152,7 @@ struct DubLanguages: View {
                         let changed = project.source != original?.source || project.target != original?.target
                         if changed && (!project.voices.isEmpty || project.cues.contains(where: { !$0.translation.isEmpty })) {
                             confirm = true
-                        } else { apply(reset: false) }
+                        } else { apply(reset: changed) }
                     }.disabled(project.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
@@ -184,6 +188,27 @@ struct DubLineEditor: View {
         }
     }
 
+    private func proposal(_ name: String, _ text: String, target: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(name).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            Text(text).textSelection(.enabled)
+            Button(language.arabic ? "قبول الاقتراح" : "Accept suggestion", systemImage: "checkmark.circle") {
+                if target {
+                    cue.translation = text
+                    cue.proofTranslation = nil
+                } else {
+                    if cue.source != text { cue.translation = "" }
+                    cue.source = text
+                    cue.dismissSuggestions()
+                }
+            }.buttonStyle(.borderless).frame(minHeight: 44)
+            if !target && !cue.translation.isEmpty {
+                Text(language.arabic ? "يحتاج تغيير الأصل إلى ترجمة جديدة." : "Changing the source clears its translation.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private var voice: Binding<DubVoice> {
         Binding(get: { project.voices[cue.speaker] ?? DubVoice() },
                 set: { project.voices[cue.speaker] = $0 })
@@ -194,22 +219,29 @@ struct DubLineEditor: View {
             Form {
                 Section(t("Original")) {
                     TextField(t("Source"), text: $cue.source, axis: .vertical).lineLimit(2...12)
-                    if let alternative = cue.alternative, alternative != cue.source {
-                        Text("OmniASR").font(.caption).foregroundStyle(.secondary)
-                        Text(alternative).textSelection(.enabled)
-                        Button(language.arabic ? "استخدام النص البديل" : "Use alternative") {
-                            cue.source = alternative
-                            cue.uncertain = nil
-                        }
-                    }
-                    if cue.uncertain == true {
-                        Button(language.arabic ? "تأكيد النص الحالي" : "Confirm current text") { cue.uncertain = nil }
-                    }
+                    if let other = cue.alternative { proposal("OmniASR", other) }
+                    if let other = cue.qwenSuggestion { proposal("Qwen3-ASR", other) }
+                    if let other = cue.proofSource { proposal("Qwen3.5", other) }
                 }
                 Section(t("Translation")) {
                     TextField(t("Translation"), text: $cue.translation, axis: .vertical).lineLimit(2...12)
+                    if let other = cue.proofTranslation { proposal("Qwen3.5", other, target: true) }
                     if cue.script.count > cue.budget {
                         Label(t("This line may need more time."), systemImage: "clock").foregroundStyle(.secondary).font(.footnote)
+                    }
+                }
+                if cue.requiresReview || cue.original != nil {
+                    Section(t("Review")) {
+                        if cue.requiresReview {
+                            Button(language.arabic ? "الاحتفاظ بالنص ورفض الاقتراحات المتبقية" : "Keep text and dismiss remaining suggestions") {
+                                cue.dismissSuggestions()
+                            }
+                        }
+                        if let original = cue.original {
+                            Text(original.source).foregroundStyle(.secondary)
+                            if !original.translation.isEmpty { Text(original.translation).foregroundStyle(.secondary) }
+                            Button(language.arabic ? "استعادة النص والترجمة قبل التعديل" : "Restore original text and translation") { cue.restore() }
+                        }
                     }
                 }
                 Section(t("Seconds")) {
