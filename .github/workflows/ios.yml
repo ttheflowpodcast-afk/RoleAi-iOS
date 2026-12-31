@@ -1,0 +1,55 @@
+name: Resona Studio iPhone
+on:
+  workflow_dispatch:
+  push:
+    branches: [resona-next]
+    paths: ["Sources/**", "Tests/**", "Resona.xcodeproj/**", "Resona.xcconfig", ".github/workflows/ios.yml", "Tools/Mark.swift", "Tools/speech-check.sh"]
+permissions:
+  contents: read
+jobs:
+  iphone:
+    if: github.ref == 'refs/heads/resona-next'
+    runs-on: macos-26-intel
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Select Xcode and verify domain behavior
+        run: |
+          bash Tools/select-xcode.sh
+          swiftc -swift-version 6 -strict-concurrency=complete -warnings-as-errors Sources/Domain/*.swift Tests/SessionTests.swift -o "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check"
+          swift Tools/Mark.swift
+      - name: Build iPhone Release
+        run: |
+          set -o pipefail
+          xcodebuild -project Resona.xcodeproj -scheme Resona -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          mkdir Payload
+          ditto "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/Resona.app" Payload/Resona.app
+          lipo Payload/Resona.app/Resona -verify_arch arm64
+          test -s Payload/Resona.app/Assets.car
+          plutil -lint Payload/Resona.app/Info.plist
+          test "$(plutil -extract CFBundleIdentifier raw -o - Payload/Resona.app/Info.plist)" = org.resona.next.ios
+      - name: Test the native recognizer on generated speech twice
+        if: hashFiles('Sources/Catalog.json') != ''
+        run: bash Tools/speech-check.sh
+      - name: Verify unsigned package and stage the release
+        if: hashFiles('Sources/Catalog.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cmp Sources/Catalog.json Payload/Resona.app/Catalog.json
+          test -f Payload/Resona.app/WhisperLicense.txt
+          ditto -c -k --keepParent --norsrc Payload Resona-unsigned.ipa
+          git archive --format=zip --prefix=Resona/ -o Resona-Xcode.zip HEAD
+          mkdir -p Resona/Sources
+          cp -R Sources/Assets.xcassets Resona/Sources/
+          zip -qr Resona-Xcode.zip Resona/Sources/Assets.xcassets
+          unzip -tq Resona-unsigned.ipa
+          unzip -tq Resona-Xcode.zip
+          shasum -a 256 Resona-unsigned.ipa Resona-Xcode.zip > SHA256SUMS
+          shasum -a 256 -c SHA256SUMS
+          gh release create "resona-next-v2.0.0-beta.1" --draft --prerelease --target "$GITHUB_SHA" --title "Resona Studio 2.0 · Beta 1" --notes-file RELEASE.md Resona-unsigned.ipa Resona-Xcode.zip SHA256SUMS

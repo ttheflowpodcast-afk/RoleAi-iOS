@@ -1,0 +1,25 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 77;
+ objects = {
+ AF0222222222222222222221 = {isa = PBXProject; attributes = {LastUpgradeCheck = 2660; BuildIndependentTargetsInParallel = YES; }; buildConfigurationList = AF022222222222222222222A; compatibilityVersion = "Xcode 16.0"; developmentRegion = en; knownRegions = (en,ar,Base); mainGroup = AF0222222222222222222222; preferredProjectObjectVersion = 77; productRefGroup = AF0222222222222222222223; projectDirPath = ""; projectRoot = ""; targets = (AF0222222222222222222225,); };
+ AF0222222222222222222222 = {isa = PBXGroup; children = (AF0222222222222222222224,AF0222222222222222222223,AF022222222222222222222F,); sourceTree = "<group>";};
+ AF0222222222222222222223 = {isa = PBXGroup; name = Products; children = (AF0222222222222222222226,); sourceTree = "<group>";};
+ AF0222222222222222222224 = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources; sourceTree = "<group>";};
+ AF0222222222222222222225 = {isa = PBXNativeTarget; buildConfigurationList = AF022222222222222222222B; buildPhases = (AF0222222222222222222227,AF0222222222222222222228,AF0222222222222222222229,); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (AF0222222222222222222224,); name = Resona; productName = Resona; productReference = AF0222222222222222222226; productType = "com.apple.product-type.application";};
+ AF0222222222222222222226 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Resona.app; sourceTree = BUILT_PRODUCTS_DIR; };
+ AF0222222222222222222227 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+ AF0222222222222222222228 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+ AF0222222222222222222229 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+ AF022222222222222222222A = {isa = XCConfigurationList; buildConfigurations = (AF022222222222222222222C,AF022222222222222222222D,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+ AF022222222222222222222B = {isa = XCConfigurationList; buildConfigurations = (AF022222222222222222222E,AF0222222222222222222230,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+ AF022222222222222222222C = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; ENABLE_TESTABILITY = YES;}; name = Debug;};
+ AF022222222222222222222D = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; SWIFT_OPTIMIZATION_LEVEL = "-O"; SWIFT_COMPILATION_MODE = wholemodule; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; VALIDATE_PRODUCT = YES;}; name = Release;};
+ AF022222222222222222222E = {isa = XCBuildConfiguration; baseConfigurationReference = AF022222222222222222222F; buildSettings = {}; name = Debug;};
+ AF022222222222222222222F = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Resona.xcconfig; sourceTree = SOURCE_ROOT;};
+ AF0222222222222222222230 = {isa = XCBuildConfiguration; baseConfigurationReference = AF022222222222222222222F; buildSettings = {}; name = Release;};
+ };
+ rootObject = AF0222222222222222222221;
+}
