@@ -5,7 +5,7 @@ private struct DubPunctuation {
     let model: MLModel
     let codec: DubMarkCodec
 
-    init(report: (String) -> Void) async throws {
+    init(report: @Sendable (String) -> Void) async throws {
         let root = DubPack.marks.root
         try DubNeural.check(headroom: 512)
         codec = try DubMarkCodec(data: Data(contentsOf: root.appendingPathComponent("vocabulary.bin"), options: .mappedIfSafe))

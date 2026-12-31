@@ -74,7 +74,7 @@ final class DubQwen {
     private let blocks: [MLModel]
     private let mel = DubMel()
 
-    init(report: (String) -> Void) async throws {
+    init(report: @Sendable (String) -> Void) async throws {
         report("Qwen3-ASR · Tokenizer")
         try DubNeural.check(headroom: 1980)
         let root = DubPack.qwen.root

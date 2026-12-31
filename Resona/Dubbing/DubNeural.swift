@@ -17,7 +17,7 @@ enum DubNeural {
     private struct Opened: @unchecked Sendable { let model: MLModel }
 
     static func load(_ pack: DubPack, _ name: String, function: String? = nil,
-                     cpu: Bool = false, report: (String) -> Void) async throws -> MLModel {
+                     cpu: Bool = false, report: @Sendable (String) -> Void) async throws -> MLModel {
         try check()
         let key = pack.key + ".cpu." + name + "." + ProcessInfo.processInfo.operatingSystemVersionString
         let isDecoder = pack == .whisper && name == "TextDecoder.mlmodelc"
@@ -132,7 +132,7 @@ final class DubProofModel {
     private let embedding: Data
     private let models: [MLModel]
 
-    init(report: (String) -> Void) async throws {
+    init(report: @Sendable (String) -> Void) async throws {
         report("Loading · Qwen3.5 · Tokenizer")
         try DubNeural.check(headroom: 1850)
         let root = DubPack.proof.root

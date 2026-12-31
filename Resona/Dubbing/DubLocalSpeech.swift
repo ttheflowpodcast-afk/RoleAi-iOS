@@ -56,7 +56,7 @@ struct DubLocalSpeech {
         }
         guard DubPack.qwen.installed else { throw Issue("Download Qwen3-ASR · نزّل Qwen3-ASR") }
         let file = try AVAudioFile(forReading: audio)
-        let model = try await DubQwen { status in update(DubUpdate(status, loading: true)) }
+        let model = try await DubQwen { [update] status in update(DubUpdate(status, loading: true)) }
         var result = rows
         for (n, i) in flagged.enumerated() {
             try DubNeural.check()
@@ -177,7 +177,7 @@ struct DubLocalSpeech {
     }
 
     private func recognizeOmni() async throws -> [DubCue] {
-        let model = try await OmniDecoder { update(DubUpdate("OmniASR · " + $0, loading: true)) }
+        let model = try await OmniDecoder { [update] detail in update(DubUpdate("OmniASR · " + detail, loading: true)) }
         let file = try AVAudioFile(forReading: audio)
         let duration = min(project.duration, Int(file.length / 16))
         var lines = [DubCue]()
@@ -204,7 +204,7 @@ struct DubLocalSpeech {
     private func review(_ cues: inout [DubCue], indices: [Int]) async throws {
         try DubLimits.check()
         guard os_proc_available_memory() > 1_300_000_000 else { throw Issue("RAM") }
-        let model = try await OmniDecoder { update(DubUpdate("OmniASR · " + $0, loading: true)) }
+        let model = try await OmniDecoder { [update] detail in update(DubUpdate("OmniASR · " + detail, loading: true)) }
         let file = try AVAudioFile(forReading: audio)
         for (n, i) in indices.enumerated() {
             let a = max(0, cues[i].start - 200), b = min(project.duration, cues[i].end + 200)
@@ -224,7 +224,7 @@ struct DubLocalSpeech {
 private struct OmniDecoder {
     private let net: MLModel
     private let vocab: [String]
-    init(report: (String) -> Void) async throws {
+    init(report: @Sendable (String) -> Void) async throws {
         let root = DubPack.omni.root
         vocab = try JSONDecoder().decode([String].self, from: Data(contentsOf: root.appendingPathComponent("vocabulary.json")))
         net = try await DubNeural.load(.omni, "OmniASR_CTC_1B_int8.mlmodelc", report: report)

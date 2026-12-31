@@ -27,7 +27,7 @@ final class DubWhisper: WhisperKit {
         for (i, component) in components.enumerated() {
             let (name, part, units) = component
             try DubNeural.check(headroom: i == 2 ? 640 : 320)
-            let loaded = try await DubNeural.load(.whisper, name + ".mlmodelc", cpu: units == .cpuOnly) { detail in
+            let loaded = try await DubNeural.load(.whisper, name + ".mlmodelc", cpu: units == .cpuOnly) { [notify] detail in
                 notify(DubUpdate("Whisper · \(i+1)/4 · " + detail, loading: true))
             }
             try Task.checkCancellation()
