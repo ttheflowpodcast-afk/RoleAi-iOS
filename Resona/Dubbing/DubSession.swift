@@ -37,6 +37,7 @@ final class DubSession {
     var entries = [DubStore.Entry]()
     var issue: String?
     var stage = ""
+    var stageBegan: Date?
     var fraction: Double?
     var provisional = ""
     var shared: URL?
@@ -70,6 +71,7 @@ final class DubSession {
     private func finish() {
         generation = UUID()
         stage = ""
+        stageBegan = nil
         fraction = nil
         provisional = ""
         translating = false
@@ -186,7 +188,9 @@ final class DubSession {
                 Task { @MainActor in
                     guard let self, self.generation == id else { return }
                     guard !self.stopping else { return }
-                    self.stage = event.loading ? event.label : event.stage
+                    let stage = event.loading ? event.label : event.stage
+                    if self.stage != stage { self.stageBegan = event.loading ? Date() : nil }
+                    self.stage = stage
                     self.provisional = event.preview
                     self.fraction = event.fraction.flatMap { $0 > 0 ? $0 : nil }
                 }
@@ -219,7 +223,11 @@ final class DubSession {
                 let result = try await DubReview.process(project, pass: pass) { [weak self] message in
                     Task { @MainActor in
                         guard let self, self.generation == id else { return }
-                        if !self.stopping { self.provisional = message }
+                        guard !self.stopping else { return }
+                        let loading = message.hasPrefix("Loading · ")
+                        if loading && message != self.provisional { self.stageBegan = Date() }
+                        if !loading { self.stageBegan = nil }
+                        self.provisional = message
                     }
                 }
                 try Task.checkCancellation()

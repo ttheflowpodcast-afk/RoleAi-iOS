@@ -3,6 +3,20 @@ import Combine
 
 private actor DubVerifier {
     func check(_ file: DubAsset, at url: URL) throws { try file.verify(url) }
+
+    func damaged(_ pack: DubPack, progress: @Sendable (Double) -> Void) throws -> [DubAsset] {
+        let total = Double(pack.bytes)
+        var offset = 0
+        var invalid = [DubAsset]()
+        for file in pack.files {
+            try Task.checkCancellation()
+            if try !file.matches(pack.path(file), progress: { progress(Double(offset + $0) / total) }) {
+                invalid.append(file)
+            }
+            offset += file.bytes
+        }
+        return invalid
+    }
 }
 
 @MainActor
@@ -19,6 +33,11 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
     }
     @Published private(set) var status = [DubPack: Status]()
     @Published private(set) var recognizing = false
+    @Published private(set) var auditing: DubPack?
+    @Published private(set) var auditProgress = 0.0
+    @Published private(set) var verified: DubPack?
+    private var auditID = UUID()
+    private var auditTask: Task<Void, Never>?
     private let verifier = DubVerifier()
     private let fm = FileManager.default
     private var checking = [String: Task<Void, Never>]()
@@ -42,10 +61,56 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
 
     func acquire() throws {
         try Task.checkCancellation()
+        guard auditing == nil else { throw Issue("Checking model files · فحص الملفات جارٍ، انتظر أو أوقف الفحص") }
         guard !recognizing else { throw Issue("Previous speech model still active · المحرّك السابق ما زال يعمل، انتظر تحريره قبل إعادة المحاولة") }
         recognizing = true
     }
     func release() { recognizing = false }
+
+    func cancelAudit() { auditTask?.cancel() }
+
+    func audit(_ pack: DubPack) {
+        guard !recognizing, auditing == nil, runID(pack) == nil, status[pack]?.ready == true,
+              status[pack]?.stopping != true else { return }
+        if let name = DubModelGate.shared.current {
+            status[pack]?.problem = DubLoadError.busy(name).localizedDescription
+            return
+        }
+        let id = UUID()
+        auditID = id
+        auditing = pack
+        verified = nil
+        auditProgress = 0
+        status[pack]?.problem = nil
+        auditTask = Task {
+            defer { auditing = nil; auditTask = nil }
+            do {
+                let bad = try await verifier.damaged(pack) { [weak self] fraction in
+                    Task { @MainActor in
+                        guard let self, self.auditID == id, self.auditing == pack else { return }
+                        self.auditProgress = max(self.auditProgress, min(1, fraction))
+                    }
+                }
+                try Task.checkCancellation()
+                guard !bad.isEmpty else { verified = pack; return }
+                // Remove only confirmed damaged assets and their derived compilation.
+                for file in bad {
+                    if let name = file.path.split(separator: "/").first, name.hasSuffix(".mlpackage") {
+                        let cache = pack.root.appendingPathComponent(String(name)).deletingPathExtension()
+                            .appendingPathExtension("mlmodelc")
+                        if fm.fileExists(atPath: cache.path) { try fm.removeItem(at: cache) }
+                    }
+                    try fm.removeItem(at: pack.path(file))
+                }
+                refresh(pack)
+                auditing = nil
+                start(pack)
+            } catch {
+                refresh(pack)
+                if !Task.isCancelled { status[pack]?.problem = error.localizedDescription }
+            }
+        }
+    }
 
     private func runID(_ pack: DubPack) -> String? { UserDefaults.standard.string(forKey: pack.key) }
     private func token(_ pack: DubPack, _ file: DubAsset) -> String {
@@ -93,7 +158,7 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
         }
     }
     func start(_ pack: DubPack) {
-        guard runID(pack) == nil, status[pack]?.stopping != true, !pack.installed else { return }
+        guard auditing != pack, runID(pack) == nil, status[pack]?.stopping != true, !pack.installed else { return }
         do {
             var root = pack.root
             try fm.createDirectory(at: root, withIntermediateDirectories: true)
@@ -165,9 +230,14 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
         }
     }
     func remove(_ pack: DubPack) {
-        guard runID(pack) == nil, !recognizing, status[pack]?.stopping != true else { return }
+        guard auditing != pack, runID(pack) == nil, !recognizing, status[pack]?.stopping != true else { return }
+        if let name = DubModelGate.shared.current {
+            status[pack, default: Status()].problem = DubLoadError.busy(name).localizedDescription
+            return
+        }
         do {
             if fm.fileExists(atPath: pack.root.path) { try fm.removeItem(at: pack.root) }
+            if verified == pack { verified = nil }
             for file in pack.files { amounts[file.transferID] = nil }
             status[pack] = Status()
         } catch { status[pack]?.problem = error.localizedDescription }

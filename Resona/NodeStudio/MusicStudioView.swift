@@ -169,7 +169,13 @@ struct MusicStudioView:View {
 
     private var dialogueActions: some View {
         let p = project
-        let final = p.graph.nodes.filter { $0.kind.category == "Outputs" && p.transcripts[$0.id]?.id == p.dubbing?.id }
+        let valid = p.graph.nodes.filter { node in
+            guard let result = p.transcripts[node.id], result.id == p.dubbing?.id, !result.cues.isEmpty else { return false }
+            return ["Completed", "Cached", "Bypassed"].contains(p.states[node.id] ?? "")
+        }
+        let outputs = valid.filter { $0.kind.category == "Outputs" }
+        let partial = outputs.isEmpty && p.states.values.contains("Failed")
+        let final = partial ? Array(valid.suffix(1)) : outputs
         return ScrollView(.horizontal,showsIndicators:false) {
             HStack(spacing:10) {
                 Button(p.t("Templates"),systemImage:"square.grid.2x2") { p.panel = .templates }
@@ -180,7 +186,8 @@ struct MusicStudioView:View {
                         }
                     }
                     if let result = p.transcripts[node.id] {
-                        Button(p.t("Review in project")+" · "+String(result.cues.count),systemImage:"checkmark.bubble") {
+                        let action = partial ? (p.language.arabic ? "مراجعة النتيجة الجزئية" : "Review partial result") : p.t("Review in project")
+                        Button(action+" · "+String(result.cues.count),systemImage:"checkmark.bubble") {
                             applying = result
                         }
                         Button(p.t("Transcript"),systemImage:"captions.bubble") { p.panel = .inspect(node.id) }

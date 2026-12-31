@@ -74,19 +74,24 @@ final class DubQwen {
     private let blocks: [MLModel]
     private let mel = DubMel()
 
-    init(report: (String) -> Void) throws {
+    init(report: (String) -> Void) async throws {
         report("Qwen3-ASR · Tokenizer")
         try DubNeural.check(headroom: 1980)
         let root = DubPack.qwen.root
         codec = try DubTextCodec(folder: root, speech: true)
         embedding = try Data(contentsOf: root.appendingPathComponent("embeddings.bin"), options: .alwaysMapped)
-        report("Qwen3-ASR · 1/5 · AudioEncoder")
-        encoder = try DubNeural.load(.qwen, "encoder.mlmodelc")
-        blocks = try (1...4).map { index in
-            try DubNeural.check(headroom: index == 4 ? 640 : 480)
-            report("Qwen3-ASR · \(index+1)/5 · TextDecoder")
-            return try autoreleasepool { try DubNeural.load(.qwen, "decoder_part\(index).mlmodelc", function: "decode") }
+        encoder = try await DubNeural.load(.qwen, "encoder.mlmodelc") {
+            report("Qwen3-ASR · 1/5 · " + $0)
         }
+        var loaded = [MLModel]()
+        for index in 1...4 {
+            try DubNeural.check(headroom: index == 4 ? 640 : 480)
+            let model = try await DubNeural.load(.qwen, "decoder_part\(index).mlmodelc", function: "decode") {
+                report("Qwen3-ASR · \(index+1)/5 · " + $0)
+            }
+            loaded.append(model)
+        }
+        blocks = loaded
     }
 
     func recognize(_ pcm: [Float], language: String, progress: (Int) -> Void) throws -> String {

@@ -37,8 +37,18 @@ defer { try? FileManager.default.removeItem(at: scratch) }
 let asset = DubAsset(path: "test", bytes: 3, sha: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", remote: "")
 try Data("abc".utf8).write(to: scratch)
 try asset.verify(scratch)
+var checkedBytes = 0
+let matched = try asset.matches(scratch) { checkedBytes = $0 }
+precondition(matched && checkedBytes == 3)
 try Data("abd".utf8).write(to: scratch)
 precondition((try? asset.verify(scratch)) == nil)
+precondition((try? asset.matches(scratch)) == false)
+try FileManager.default.removeItem(at: scratch)
+precondition((try? asset.matches(scratch)) == nil)
+var recovered = project
+recovered.cues[0].recoveryEngine = DubRecognition.apple.rawValue
+let restored = try JSONDecoder().decode(DubProject.self, from: JSONEncoder().encode(recovered))
+precondition(restored.cues.first?.recoveryEngine == "Apple Speech")
 print("Verified speech packs, damaged bytes, language routing, overlap, CTC and manual review")
 
 let allAssets = DubPack.allCases.flatMap(\.files)

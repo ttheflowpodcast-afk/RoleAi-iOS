@@ -285,6 +285,10 @@ struct DubStudio: View {
                         .foregroundStyle(.secondary).listRowBackground(Color.clear)
                 }
             } else {
+                if let engine = project.cues.first?.recoveryEngine {
+                    Label(DubUpdate.display("Recovery · " + engine, arabic: language.arabic), systemImage: "arrow.triangle.2.circlepath")
+                        .font(.footnote).foregroundStyle(.secondary).listRowBackground(Color.clear)
+                }
                 let pending = project.cues.filter(\.requiresReview)
                 Section {
                     ForEach(pendingOnly ? pending : project.cues) { cue in row(cue) }
@@ -447,11 +451,15 @@ struct DubStudio: View {
         HStack {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
+                    if model.fraction == nil { ProgressView().controlSize(.small) }
                     Text(model.stopping ? (language.arabic ? "جارٍ الإيقاف" : "Stopping") :
-                        DubUpdate.display(t(model.stage), arabic: language.arabic)).font(.headline).lineLimit(2)
+                        DubUpdate.display(t(model.stage), arabic: language.arabic)).font(.headline).fixedSize(horizontal: false, vertical: true)
                     if let value = model.fraction {
                         Spacer()
                         Text(value, format: .percent.precision(.fractionLength(0))).font(.caption.monospacedDigit())
+                    } else if let start = model.stageBegan, !model.stopping {
+                        Spacer(minLength: 0)
+                        Text(start, style: .timer).font(.caption.monospacedDigit()).fixedSize()
                     }
                 }
                 if !model.provisional.isEmpty {
@@ -459,7 +467,6 @@ struct DubStudio: View {
                         .contentTransition(.opacity)
                 }
                 if let value = model.fraction { ProgressView(value: value) }
-                else { ProgressView().progressViewStyle(.linear) }
             }
             Button { model.cancel() } label: { Image(systemName: "stop.fill").frame(width: 44, height: 44) }
                 .accessibilityLabel(t("Cancel")).disabled(model.stopping)

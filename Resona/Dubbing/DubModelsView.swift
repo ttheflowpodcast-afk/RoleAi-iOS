@@ -19,6 +19,7 @@ struct DubModelsView: View {
     @State var source: String
     @State var target: String
     @ObservedObject private var downloads = DubDownloads.shared
+    @AppStorage(DubLoadPolicy.decoderPreference) private var aneDecoder = false
     @State private var removing: DubPack?
     @State private var request: TranslationSession.Configuration?
     @State private var availability: LanguageAvailability.Status?
@@ -125,10 +126,27 @@ struct DubModelsView: View {
                     .font(.title2).foregroundStyle(.tint).frame(width: 32).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(pack.title).font(.headline)
-                    Text("Core ML · CPU + ANE · " + size(pack.bytes)).font(.caption).foregroundStyle(.secondary)
+                    Text("Core ML · " + size(pack.bytes)).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 2)
                 if state.ready { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).accessibilityLabel(ar ? "مثبّت" : "Installed") }
+            }
+            if pack == .whisper {
+                Toggle(ar ? "استخدام ANE لفك النص" : "Use ANE for text decoding", isOn: $aneDecoder)
+                    .disabled(downloads.recognizing)
+                Text(ar ? "ترميز الصوت يطلب CPU + ANE. يستخدم فك النص CPU افتراضيًا لتفادي بطء التحميل. تبقى أوزان Large v3 كاملة." :
+                    "The encoder requests CPU + ANE. Text decoding defaults to CPU to reduce startup stalls. Both use the full Large v3 weights.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if downloads.auditing == pack {
+                ProgressView(value: downloads.auditProgress)
+                Text("SHA-256 · " + downloads.auditProgress.formatted(.percent)).font(.caption.monospacedDigit())
+            } else if downloads.verified == pack {
+                Label(ar ? "تم التحقق من سلامة الملفات" : "Files verified", systemImage: "checkmark.shield")
+                    .font(.footnote).foregroundStyle(.secondary)
+            } else if state.ready {
+                Text(ar ? "يعيد الفحص تنزيل الملفات التالفة فقط." : "Repair downloads only damaged files.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             if state.received > 0 && !state.ready || state.running {
                 ProgressView(value: Double(state.received), total: Double(pack.bytes))
@@ -140,7 +158,12 @@ struct DubModelsView: View {
                 if state.stopping { ProgressView() }
                 else if state.running {
                     Button(ar ? "إيقاف مؤقت" : "Pause", systemImage: "pause") { downloads.pause(pack) }
-                } else if !state.ready {
+                } else if downloads.auditing == pack {
+                    Button(language.dub("Cancel"), systemImage: "stop.fill") { downloads.cancelAudit() }
+                } else if state.ready {
+                    Button(ar ? "فحص وإصلاح" : "Verify and repair", systemImage: "checkmark.shield") { downloads.audit(pack) }
+                        .disabled(downloads.recognizing || downloads.auditing != nil)
+                } else {
                     Button(state.received > 0 || state.problem != nil ? (ar ? "استئناف" : "Resume") : (ar ? "تنزيل" : "Download"),
                            systemImage: "arrow.down.circle") { downloads.start(pack) }
                 }
@@ -148,7 +171,7 @@ struct DubModelsView: View {
                 if !state.running && !state.stopping && FileManager.default.fileExists(atPath: pack.root.path) {
                     Button(role: .destructive) { removing = pack } label: {
                         Image(systemName: "trash").frame(width: 44, height: 44)
-                    }.accessibilityLabel(language.dub("Delete")).disabled(downloads.recognizing)
+                    }.accessibilityLabel(language.dub("Delete")).disabled(downloads.recognizing || downloads.auditing == pack)
                 }
             }.frame(minHeight: 44).buttonStyle(.borderless)
         }.padding(.vertical, 6)

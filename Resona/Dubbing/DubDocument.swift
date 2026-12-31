@@ -28,6 +28,7 @@ struct DubCue: Identifiable, Codable, Sendable, Equatable {
     var proofSource: String?
     var proofTranslation: String?
     var original: DubOriginal?
+    var recoveryEngine: String?
 
     var requiresReview: Bool {
         uncertain == true || alternative != nil || qwenSuggestion != nil || proofSource != nil || proofTranslation != nil

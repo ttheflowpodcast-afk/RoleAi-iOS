@@ -2,7 +2,7 @@ import Foundation
 import CoreML
 import os
 
-// These helpers are synchronous and confined to a single non-UI review task.
+// Model opening runs on a dedicated queue. Each prediction stays with one non-UI worker.
 // A state belongs to one model function, one utterance and one decoding pass.
 enum DubNeural {
     static func check(headroom: Int = 220) throws {
@@ -12,26 +12,63 @@ enum DubNeural {
         }
     }
 
-    static func load(_ pack: DubPack, _ name: String, function: String? = nil) throws -> MLModel {
+    // The dispatch closure constructs one model and transfers it to one caller.
+    // The loader never retains the model or predicts with it after handoff.
+    private struct Opened: @unchecked Sendable { let model: MLModel }
+
+    static func load(_ pack: DubPack, _ name: String, function: String? = nil,
+                     cpu: Bool = false, report: (String) -> Void) async throws -> MLModel {
         try check()
+        let key = pack.key + ".cpu." + name + "." + ProcessInfo.processInfo.operatingSystemVersionString
+        let isDecoder = pack == .whisper && name == "TextDecoder.mlmodelc"
+        let cpuFirst = cpu || (!isDecoder && UserDefaults.standard.bool(forKey: key))
+        let component = name.components(separatedBy: ".").first ?? name
         let source = pack.root.appendingPathComponent(name)
-        let config = MLModelConfiguration()
-        config.computeUnits = .cpuAndNeuralEngine
-        if let function { config.functionName = function }
+        let label = pack.title + " · " + component
+        func attempt(_ cpuOnly: Bool) async throws -> MLModel {
+            try check()
+            report(component + (cpuOnly ? " · CPU" : " · CPU + ANE"))
+            let result: Opened = try await DubModelGate.shared.open(label, limit: DubLoadPolicy.limit(name)) {
+                try autoreleasepool {
+                    let configuration = MLModelConfiguration()
+                    configuration.computeUnits = cpuOnly ? .cpuOnly : .cpuAndNeuralEngine
+                    if let function { configuration.functionName = function }
+                    return Opened(model: try open(source, configuration))
+                }
+            }
+            try Task.checkCancellation()
+            return result.model
+        }
+        do { return try await attempt(cpuFirst) }
+        catch let error as DubLoadError {
+            try Task.checkCancellation()
+            // A driver that has not returned still owns the slot. Never open
+            // another copy while waiting for it, even on a different device.
+            if case .expired = error, !cpuFirst {
+                if isDecoder { UserDefaults.standard.set(false, forKey: DubLoadPolicy.decoderPreference) }
+                else { UserDefaults.standard.set(true, forKey: key) }
+            }
+            guard DubLoadPolicy.retryOnCPU(error, alreadyCPU: cpuFirst) else { throw error }
+            let recovered = try await attempt(true)
+            if isDecoder { UserDefaults.standard.set(false, forKey: DubLoadPolicy.decoderPreference) }
+            else { UserDefaults.standard.set(true, forKey: key) }
+            return recovered
+        }
+    }
+
+    private static func open(_ source: URL, _ config: MLModelConfiguration) throws -> MLModel {
         if source.pathExtension == "mlmodelc" { return try MLModel(contentsOf: source, configuration: config) }
         let cache = source.deletingPathExtension().appendingPathExtension("mlmodelc")
         let fm = FileManager.default
         if fm.fileExists(atPath: cache.path) {
             do { return try MLModel(contentsOf: cache, configuration: config) }
-            catch {
-                try check(headroom: 640)
-                try fm.removeItem(at: cache)
-            }
+            catch { try check(headroom: 640) }
         }
         let compiled = try MLModel.compileModel(at: source)
         defer { try? fm.removeItem(at: compiled) }
-        try Task.checkCancellation()
-        try fm.moveItem(at: compiled, to: cache)
+        // Keep the last cache until compilation succeeds. Source weights stay intact.
+        if fm.fileExists(atPath: cache.path) { _ = try fm.replaceItemAt(cache, withItemAt: compiled) }
+        else { try fm.moveItem(at: compiled, to: cache) }
         return try MLModel(contentsOf: cache, configuration: config)
     }
 
@@ -95,17 +132,21 @@ final class DubProofModel {
     private let embedding: Data
     private let models: [MLModel]
 
-    init(report: (String) -> Void) throws {
+    init(report: (String) -> Void) async throws {
         report("Loading · Qwen3.5 · Tokenizer")
         try DubNeural.check(headroom: 1850)
         let root = DubPack.proof.root
         codec = try DubTextCodec(folder: root, speech: false)
         embedding = try Data(contentsOf: root.appendingPathComponent("embed_weight.bin"), options: .alwaysMapped)
-        models = try ["a","b","c","d"].enumerated().map { index, suffix in
+        var loaded = [MLModel]()
+        for (index, suffix) in ["a","b","c","d"].enumerated() {
             try DubNeural.check(headroom: index == 3 ? 760 : 480)
-            report("Loading · Qwen3.5 · \(index+1)/4")
-            return try autoreleasepool { try DubNeural.load(.proof, "chunk_" + suffix + ".mlpackage") }
+            let model = try await DubNeural.load(.proof, "chunk_" + suffix + ".mlpackage") {
+                report("Loading · Qwen3.5 · \(index+1)/4 · " + $0)
+            }
+            loaded.append(model)
         }
+        models = loaded
     }
 
     func correct(_ instruction: String, _ dialogue: String, progress: (Int) -> Void) throws -> String {

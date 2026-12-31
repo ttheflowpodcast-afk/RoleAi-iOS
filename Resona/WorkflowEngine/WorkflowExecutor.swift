@@ -182,6 +182,9 @@ actor WorkflowExecutor {
                 }
                 // Never restore pre-APG noise or hard-spliced audio. Leave the
                 // installed model, cached conditioning and unrelated renders intact.
+                if node.kind == .transcribe || node.kind == .projectLines {
+                    external.append(String(DubLoadPolicy.requestANEDecoder))
+                }
                 if node.kind == .sample { external.append("sft-apg-1") }
                 if node.kind == .decode { external.append("vae-overlap-1") }
                 let parents = Dictionary(uniqueKeysWithValues:deps.map { (String($0.key),$0.value.signature) })
@@ -215,7 +218,11 @@ actor WorkflowExecutor {
                     let pcm = try StudioPCM.read(url)
                     wave = node.kind == .spectrum ? pcm.spectrum() : pcm.peaks()
                 }
-                let entry = Entry(signature:signature,value:value,wave:wave)
+                // A substitute recognizer may yield different text. A retry must reach
+                // the requested model and cannot reuse its substitute's downstream nodes.
+                let recovery = (node.kind == .projectLines || node.kind == .transcribe)
+                    && value.transcript?.cues.first?.recoveryEngine != nil
+                let entry = Entry(signature:recovery ? UUID().uuidString : signature,value:value,wave:wave)
                 results[id] = entry
                 cache[id] = entry
                 report(RunEvent(id:id,state:node.bypass ? "Bypassed" : (hit == nil ? "Completed" : "Cached"),url:value.url,peaks:wave,transcript:value.transcript,subtitles:value.subtitles))

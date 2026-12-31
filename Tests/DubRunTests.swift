@@ -1,5 +1,8 @@
+import Dispatch
+
 @main struct DubRunTests {
     static func main() async throws {
+        try await testModelGate()
         let window = DubWindow()
         precondition(window.accept(1) {} == nil)
         window.stop()
@@ -56,5 +59,59 @@
             _ = try? await fast.value
         }
         print("Speech watchdog, stalled framework, cancellation races, callback privacy and late completion passed")
+    }
+}
+
+extension DubRunTests {
+    static func testModelGate() async throws {
+        let gate = DubModelGate()
+        let native = DispatchSemaphore(value: 0)
+        let task = Task {
+            try await gate.open("TextDecoder", limit: .milliseconds(120)) {
+                _ = native.wait(timeout: .now() + 4)
+                return 7
+            }
+        }
+        do {
+            _ = try await task.value
+            fatalError("A blocked component completed")
+        } catch DubLoadError.expired(let label, _) {
+            precondition(label == "TextDecoder")
+        }
+        precondition(gate.current == "TextDecoder")
+        do {
+            _ = try await gate.open("TextDecoder", limit: .seconds(1)) { 2 }
+            fatalError("Concurrent load was accepted")
+        } catch DubLoadError.busy(let label) { precondition(label == "TextDecoder") }
+        native.signal()
+        for _ in 0..<200 where gate.current != nil { try await Task.sleep(for: .milliseconds(5)) }
+        let next = try await gate.open("AudioEncoder", limit: .seconds(1)) { 9 }
+        precondition(next == 9 && gate.current == nil)
+        do {
+            _ = try await gate.open("TextDecoder", limit: .seconds(1)) { () throws -> Int in throw Issue("Invalid bundle") }
+            fatalError("Model error lost")
+        } catch let failure as DubLoadError {
+            precondition(DubLoadPolicy.retryOnCPU(failure, alreadyCPU: false))
+            precondition(!DubLoadPolicy.retryOnCPU(failure, alreadyCPU: true))
+        }
+        let cancelled = Task {
+            try await gate.open("Qwen", limit: .seconds(1)) {
+                _ = native.wait(timeout: .now() + 4)
+                return 1
+            }
+        }
+        for _ in 0..<200 where gate.current == nil { try await Task.sleep(for: .milliseconds(5)) }
+        cancelled.cancel()
+        do { _ = try await cancelled.value; fatalError("Cancelled load completed") }
+        catch is CancellationError {}
+        precondition(gate.current == "Qwen")
+        native.signal()
+        precondition(DubLoadPolicy.limit("TextDecoder.mlmodelc") == .seconds(30))
+        precondition(!DubLoadPolicy.retryOnCPU(.expired("model",30), alreadyCPU: false))
+        precondition(DubLoadPolicy.alternatives(primary: .whisper, omni: true, occupied: false) == [.omni, .apple])
+        precondition(DubLoadPolicy.alternatives(primary: .whisper, omni: true, occupied: true) == [.apple])
+        precondition(DubLoadPolicy.alternatives(primary: .omni, omni: true, occupied: false) == [.apple])
+        precondition(DubLoadPolicy.alternatives(primary: .apple, omni: true, occupied: false).isEmpty)
+        print("Bounded native model loads, single-flight exclusion, cancellation and finite recovery routes passed")
     }
 }

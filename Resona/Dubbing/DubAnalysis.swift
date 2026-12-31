@@ -4,6 +4,16 @@ enum DubAnalysis {
     static var canGroup: Bool { LabModule.speaker.installed || XVCUpgrade.installed.contains(4) }
     static var canClean: Bool { XVCUpgrade.installed.contains(3) }
 
+    // One worker constructs each stateful processor. Only the requesting task uses it afterwards.
+    private struct Processor<T>: @unchecked Sendable { let value: T }
+
+    static func detector() async throws -> SpeechDetector {
+        let opened = try await DubModelGate.shared.open("Silero", limit: .seconds(15)) {
+            Processor(value: try SpeechDetector(root: Inference.root))
+        }
+        return opened.value
+    }
+
     private static func addon(_ index: Int) throws -> XVCAddon {
         let root = XVCUpgrade.path(index)
         do {
@@ -18,8 +28,11 @@ enum DubAnalysis {
         }
     }
 
-    static func clean(_ input: URL, to output: URL, report: DubProgress) throws {
-        let model = try addon(3)
+    static func clean(_ input: URL, to output: URL, report: DubProgress) async throws {
+        let opened = try await DubModelGate.shared.open("GTCRN", limit: .seconds(45)) {
+            Processor(value: try addon(3))
+        }
+        let model = opened.value
         let file = try AVAudioFile(forReading: input)
         let format = file.processingFormat
         guard format.channelCount == 1, format.sampleRate == 16000,
@@ -63,8 +76,11 @@ enum DubAnalysis {
         return (model.embedding, 0.48)
     }
 
-    static func speakers(_ lines: [DubCue], input: URL, report: DubProgress) throws -> [DubCue] {
-        let (encode, limit) = try encoder()
+    static func speakers(_ lines: [DubCue], input: URL, report: DubProgress) async throws -> [DubCue] {
+        let opened = try await DubModelGate.shared.open("Speaker", limit: .seconds(45)) {
+            Processor(value: try encoder())
+        }
+        let (encode, limit) = opened.value
         let file = try AVAudioFile(forReading: input)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 48000) else {
             throw Issue("Speaker analysis · PCM")

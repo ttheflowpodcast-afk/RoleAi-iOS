@@ -12,15 +12,15 @@ struct DubLocalSpeech {
     func run(_ mode: DubRecognition) async throws -> [DubCue] {
         try DubLimits.check()
         guard os_proc_available_memory() > (mode == .omni ? 1_300_000_000 : 2_150_000_000) else {
-            throw Issue("Free memory or select Apple Speech · حرّر الذاكرة أو اختر تفريغ Apple")
+            throw DubLoadError.failed(mode.rawValue, "Insufficient memory · الذاكرة المتاحة غير كافية")
         }
         var rows: [DubCue]
         if mode == .omni {
-            rows = try recognizeOmni()
+            rows = try await recognizeOmni()
         } else {
             rows = try await recognizeWhisper()
             if mode == .qwen {
-                do { rows = try secondOpinion(rows) }
+                do { rows = try await secondOpinion(rows) }
                 catch is CancellationError { throw CancellationError() }
                 catch {
                     try Task.checkCancellation()
@@ -30,7 +30,7 @@ struct DubLocalSpeech {
             if mode == .review {
                 let uncertain = rows.indices.filter { rows[$0].uncertain == true }
                 if !uncertain.isEmpty {
-                    do { try review(&rows, indices: uncertain) }
+                    do { try await review(&rows, indices: uncertain) }
                     catch is CancellationError { throw CancellationError() }
                     catch {
                         try Task.checkCancellation()
@@ -45,7 +45,7 @@ struct DubLocalSpeech {
         return rows
     }
 
-    func secondOpinion(_ rows: [DubCue]) throws -> [DubCue] {
+    func secondOpinion(_ rows: [DubCue]) async throws -> [DubCue] {
         guard let language = DubRecognition.qwenLanguage(project.source) else {
             throw Issue("Qwen3-ASR · Unsupported language · اللغة غير مدعومة")
         }
@@ -56,7 +56,7 @@ struct DubLocalSpeech {
         }
         guard DubPack.qwen.installed else { throw Issue("Download Qwen3-ASR · نزّل Qwen3-ASR") }
         let file = try AVAudioFile(forReading: audio)
-        let model = try DubQwen { status in update(DubUpdate(status, loading: true)) }
+        let model = try await DubQwen { status in update(DubUpdate(status, loading: true)) }
         var result = rows
         for (n, i) in flagged.enumerated() {
             try DubNeural.check()
@@ -99,19 +99,26 @@ struct DubLocalSpeech {
     }
 
     private func recognizeWhisper() async throws -> [DubCue] {
-        update(DubUpdate("Whisper Large v3 · CPU + ANE", loading: true))
+        update(DubUpdate("Whisper Large v3", loading: true))
         let root = DubPack.whisper.root
         let config = WhisperKitConfig(modelFolder: root.path, tokenizerFolder: root,
             computeOptions: ModelComputeOptions(melCompute: .cpuOnly, audioEncoderCompute: .cpuAndNeuralEngine,
-                                                textDecoderCompute: .cpuAndNeuralEngine),
+                                                textDecoderCompute: DubLoadPolicy.requestANEDecoder ? .cpuAndNeuralEngine : .cpuOnly),
             verbose: false, prewarm: false, load: false, download: false)
         let kit = try await DubWhisper(config)
         kit.notify = update
         do {
             try Task.checkCancellation()
-            try await kit.loadModels()
+            do { try await kit.loadModels() }
+            catch let failure as DubLoadError { throw failure }
+            catch {
+                try DubLimits.check()
+                throw DubLoadError.failed("Whisper", error.localizedDescription)
+            }
             try DubLimits.check()
-            guard kit.tokenizer != nil, kit.modelState == .loaded else { throw Issue("Whisper · Tokenizer") }
+            guard kit.tokenizer != nil, kit.modelState == .loaded else {
+                throw DubLoadError.failed("Whisper", "Tokenizer")
+            }
             let file = try AVAudioFile(forReading: audio)
             let duration = min(project.duration, Int(file.length / 16))
             let options = DecodingOptions(language: DubRecognition.language(project.source),
@@ -169,9 +176,8 @@ struct DubLocalSpeech {
         }
     }
 
-    private func recognizeOmni() throws -> [DubCue] {
-        update(DubUpdate("OmniASR · CPU + ANE", loading: true))
-        let model = try OmniDecoder()
+    private func recognizeOmni() async throws -> [DubCue] {
+        let model = try await OmniDecoder { update(DubUpdate("OmniASR · " + $0, loading: true)) }
         let file = try AVAudioFile(forReading: audio)
         let duration = min(project.duration, Int(file.length / 16))
         var lines = [DubCue]()
@@ -195,11 +201,10 @@ struct DubLocalSpeech {
         }
         return lines
     }
-    private func review(_ cues: inout [DubCue], indices: [Int]) throws {
+    private func review(_ cues: inout [DubCue], indices: [Int]) async throws {
         try DubLimits.check()
         guard os_proc_available_memory() > 1_300_000_000 else { throw Issue("RAM") }
-        update(DubUpdate("OmniASR · CPU + ANE", loading: true))
-        let model = try OmniDecoder()
+        let model = try await OmniDecoder { update(DubUpdate("OmniASR · " + $0, loading: true)) }
         let file = try AVAudioFile(forReading: audio)
         for (n, i) in indices.enumerated() {
             let a = max(0, cues[i].start - 200), b = min(project.duration, cues[i].end + 200)
@@ -219,12 +224,10 @@ struct DubLocalSpeech {
 private struct OmniDecoder {
     private let net: MLModel
     private let vocab: [String]
-    init() throws {
+    init(report: (String) -> Void) async throws {
         let root = DubPack.omni.root
-        let config = MLModelConfiguration()
-        config.computeUnits = .cpuAndNeuralEngine
         vocab = try JSONDecoder().decode([String].self, from: Data(contentsOf: root.appendingPathComponent("vocabulary.json")))
-        net = try MLModel(contentsOf: root.appendingPathComponent("OmniASR_CTC_1B_int8.mlmodelc"), configuration: config)
+        net = try await DubNeural.load(.omni, "OmniASR_CTC_1B_int8.mlmodelc", report: report)
         guard vocab.count == 9812, net.modelDescription.inputDescriptionsByName["audio"]?.multiArrayConstraint?.dataType == .float16
         else { throw Issue("OmniASR · Model contract") }
     }

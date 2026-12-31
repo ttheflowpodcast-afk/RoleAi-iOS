@@ -32,44 +32,106 @@ struct DubSpeech: DubRecognizer {
               input.processingFormat.channelCount == 1 else { throw Issue("Check input audio · تحقق من ملف الصوت") }
         let mode = try (DubRecognition(rawValue: project.recognition ?? "") ?? .automatic)
             .resolve(whisper: DubPack.whisper.installed, omni: DubPack.omni.installed, locale: project.source, qwen: DubPack.qwen.installed)
-        let clean = project.denoise == true && DubAnalysis.canClean
+        var clean = project.denoise == true && DubAnalysis.canClean
         let group = project.groupSpeakers == true && DubAnalysis.canGroup
         let cleaned = project.folder.appendingPathComponent("Clean.caf")
         if clean && !FileManager.default.fileExists(atPath: cleaned.path) {
             let temp = project.folder.appendingPathComponent(UUID().uuidString + ".caf")
             defer { try? FileManager.default.removeItem(at: temp) }
             update(DubUpdate("GTCRN", loading: true))
-            try DubAnalysis.clean(project.analysis, to: temp) { update(DubUpdate("GTCRN", $0)) }
-            try Task.checkCancellation()
-            try FileManager.default.moveItem(at: temp, to: cleaned)
+            do {
+                try await DubAnalysis.clean(project.analysis, to: temp) { update(DubUpdate("GTCRN", $0)) }
+                try Task.checkCancellation()
+                try FileManager.default.moveItem(at: temp, to: cleaned)
+            } catch is DubLoadError {
+                try DubLimits.check()
+                clean = false
+                update(DubUpdate("GTCRN · Using original audio · استخدام الصوت الأصلي"))
+            }
         }
         let audio = clean ? cleaned : project.analysis
-        let locale = Locale(identifier: project.source)
         let lines: [DubCue]
-        if mode == .apple { update(DubUpdate("Apple Speech · " + project.source, loading: true)) }
-        if mode != .apple {
-            lines = try await DubLocalSpeech(project: project, audio: audio, update: update).run(mode)
-        } else if SpeechTranscriber.isAvailable, let language = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
-            let module = SpeechTranscriber(locale: language, transcriptionOptions: [],
-                reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
-            lines = try await listen(module, project, audio, update, text: { $0.text })
-        } else if let language = await DictationTranscriber.supportedLocale(equivalentTo: locale) {
-            let module = DictationTranscriber(locale: language, contentHints: [],
-                transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
-            lines = try await listen(module, project, audio, update, text: { $0.text })
+        if mode == .apple {
+            lines = try await apple(project, audio: audio, update: update)
         } else {
-            throw Issue("Speech language unavailable on this device · لغة التفريغ غير متاحة على هذا الجهاز")
+            do {
+                lines = try await DubLocalSpeech(project: project, audio: audio, update: update).run(mode)
+            } catch let error as DubLoadError {
+                try DubLimits.check()
+                lines = try await recover(from: error, mode: mode, project: project, audio: audio, update: update)
+            }
         }
         if group {
-            return try DubAnalysis.speakers(lines, input: audio) { update(DubUpdate("Speaker · المتحدث", $0)) }
+            update(DubUpdate("Speaker · المتحدث", loading: true))
+            do {
+                return try await DubAnalysis.speakers(lines, input: audio) { update(DubUpdate("Speaker · المتحدث", $0)) }
+            } catch is DubLoadError {
+                try DubLimits.check()
+                update(DubUpdate("Speaker · Review unavailable · تعذّرت المراجعة"))
+                var ungrouped = lines
+                for index in ungrouped.indices { ungrouped[index].speaker = "?" }
+                return ungrouped
+            }
         }
         return lines
     }
 
+    private func recover(from original: DubLoadError, mode: DubRecognition, project: DubProject, audio: URL,
+                         update: @escaping DubReport) async throws -> [DubCue] {
+        let options = DubLoadPolicy.alternatives(primary: mode, omni: DubPack.omni.installed,
+                                                  occupied: DubModelGate.shared.current != nil)
+        var last: Error = original
+        for alternative in options {
+            try DubLimits.check()
+            let title = alternative.rawValue
+            update(DubUpdate("Recovery · " + title, loading: true))
+            do {
+                var recovered: [DubCue]
+                if alternative == .omni {
+                    recovered = try await DubLocalSpeech(project: project, audio: audio, update: update).run(.omni)
+                } else {
+                    recovered = try await apple(project, audio: audio, update: update)
+                }
+                try Task.checkCancellation()
+                for index in recovered.indices { recovered[index].recoveryEngine = title }
+                return recovered
+            } catch is CancellationError { throw CancellationError() }
+            catch { last = error }
+        }
+        try Task.checkCancellation()
+        throw Issue(original.localizedDescription + " · " + last.localizedDescription)
+    }
+
+    private func apple(_ project: DubProject, audio: URL, update: @escaping DubReport) async throws -> [DubCue] {
+        var identifiers = [project.source]
+        if DubRecognition.language(project.source) == "ar", project.source != "ar-SA" { identifiers.append("ar-SA") }
+        for code in identifiers {
+            try Task.checkCancellation()
+            let locale = Locale(identifier: code)
+            update(DubUpdate("Apple Speech · " + code, loading: true))
+            if SpeechTranscriber.isAvailable, let language = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
+                let module = SpeechTranscriber(locale: language, transcriptionOptions: [],
+                    reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
+                return try await listen(module, project, audio, update, text: { $0.text })
+            }
+            if let language = await DictationTranscriber.supportedLocale(equivalentTo: locale) {
+                let module = DictationTranscriber(locale: language, contentHints: [],
+                    transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
+                return try await listen(module, project, audio, update, text: { $0.text })
+            }
+        }
+        throw Issue("Speech language unavailable on this device · لغة التفريغ غير متاحة على هذا الجهاز")
+    }
+
     // Reuse the validated local Silero weights when installed. Bound working PCM to 32 s.
-    private func speechActivity(_ url: URL, update: @escaping DubReport) throws -> [Float] {
-        guard FileManager.default.fileExists(atPath: Inference.root.appendingPathComponent("SpeechGate.mlmodelc").path),
-              let detector = try? SpeechDetector(root: Inference.root) else { return [] }
+    private func speechActivity(_ url: URL, update: @escaping DubReport) async throws -> [Float] {
+        guard DubModelGate.shared.current == nil,
+              FileManager.default.fileExists(atPath: Inference.root.appendingPathComponent("SpeechGate.mlmodelc").path) else { return [] }
+        update(DubUpdate("Silero · VAD · CPU", loading: true))
+        guard let detector = try? await DubAnalysis.detector() else {
+            try Task.checkCancellation()
+            return []
+        }
         let file = try AVAudioFile(forReading: url)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 512000) else { return [] }
         var scores = [Float]()
@@ -106,7 +168,9 @@ struct DubSpeech: DubRecognizer {
             } onCancel: { request.progress.cancel() }
         }
         try DubLimits.check()
-        let gate = try speechActivity(audio, update: update)
+        // A previous Core ML load can outlive its waiter. In that case use
+        // the existing RMS gate without opening another Core ML detector.
+        let gate = try await speechActivity(audio, update: update)
         update(DubUpdate("Apple Speech · " + project.source))
         let analyzer = SpeechAnalyzer(modules: modules)
         return try await withTaskCancellationHandler {

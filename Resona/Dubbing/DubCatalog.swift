@@ -18,6 +18,11 @@ struct DubAsset: Sendable {
     }
 
     func verify(_ location: URL) throws {
+        guard try matches(location) else { throw Issue("SHA-256 · " + path) }
+    }
+
+    // Throw on unreadable files. Only a completed comparison can trigger repair.
+    func matches(_ location: URL, progress: (Int) -> Void = { _ in }) throws -> Bool {
         let stream = try FileHandle(forReadingFrom: location)
         defer { try? stream.close() }
         var digest = ModelDigest()
@@ -26,10 +31,10 @@ struct DubAsset: Sendable {
             try Task.checkCancellation()
             data.withUnsafeBytes { digest.update($0) }
             length += data.count
+            if length.isMultiple(of: 32 << 20) || length == bytes { progress(length) }
         }
-        guard length == bytes, digest.finalize().map({ String(format: "%02x", $0) }).joined() == sha else {
-            throw Issue("SHA-256 · " + path)
-        }
+        try Task.checkCancellation()
+        return length == bytes && digest.finalize().map { String(format: "%02x", $0) }.joined() == sha
     }
 }
 

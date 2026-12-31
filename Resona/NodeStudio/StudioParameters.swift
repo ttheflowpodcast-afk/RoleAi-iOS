@@ -410,6 +410,10 @@ struct StudioPanel:View {
                 }
                 if let transcript = p.transcripts[id] {
                     Section(p.t("Transcript")) {
+                        if let engine = transcript.cues.first?.recoveryEngine {
+                            Label(DubUpdate.display("Recovery · " + engine, arabic: p.language.arabic), systemImage: "arrow.triangle.2.circlepath")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                         ForEach(transcript.cues) { cue in
                             VStack(alignment:.leading,spacing:6) {
                                 Text(DubCue.timestamp(cue.start)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
