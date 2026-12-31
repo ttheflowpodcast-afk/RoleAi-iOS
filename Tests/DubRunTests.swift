@@ -229,6 +229,15 @@ extension DubRunTests {
         } catch is ModelStoragePause {}
         reopened.resume("X")
         precondition(reopened.paused.isEmpty)
+        reopened.observe("Failed", before: checkpoint(0), after: checkpoint(1), failed: true)
+        precondition(reopened.paused == ["Failed"])
+        do {
+            _ = try await gate.component("Native", key: "CPU", slot: nil, limit: .seconds(2),
+                                         trace: reopened, retain: { (_: Int) in false }) {
+                throw ModelStoragePause(stage: "Native")
+            }
+            fatalError("Storage pause was lost in the loader")
+        } catch is ModelStoragePause {}
         for _ in 1...80 { trace.reuse("RAM") }
         precondition(trace.entries.count == 48)
         print("Late component reuse, storage attribution, failure, configuration changes and growth guard passed")

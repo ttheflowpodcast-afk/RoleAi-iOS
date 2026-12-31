@@ -81,11 +81,15 @@ final class ModelStorageTrace: @unchecked Sendable {
     /// Persist a single high-water mark only after a large increase. A first
     /// specialization can be legitimate. A second, cumulative increase pauses
     /// future cold opens of this configuration. Warm handles remain usable.
-    func observe(_ stage: String, before: Snapshot, after: Snapshot) {
+    func observe(_ stage: String, before: Snapshot, after: Snapshot, failed: Bool = false) {
         guard let start = before.scratch, let end = after.scratch,
               end - start >= Self.threshold else { return }
         lock.withLock {
-            if let previous = alerts[stage] {
+            if failed {
+                // Never retry another compute configuration automatically after
+                // an unsuccessful native open has already left a large cache.
+                alerts[stage] = -1
+            } else if let previous = alerts[stage] {
                 guard previous >= 0, end - previous >= Self.threshold else { return }
                 alerts[stage] = -1
             } else { alerts[stage] = end }
@@ -106,7 +110,7 @@ final class ModelStorageTrace: @unchecked Sendable {
 
     func finish(_ stage: String, from start: Snapshot, outcome: Outcome, cold: Bool = false) {
         let end = snapshot()
-        if cold { observe(stage, before: start, after: end) }
+        if cold { observe(stage, before: start, after: end, failed: outcome == .failed) }
         append(Entry(stage: stage, outcome: outcome, before: start, after: end))
     }
 
@@ -146,15 +150,17 @@ final class ModelStorageTrace: @unchecked Sendable {
 
     func open<T>(_ stage: String, _ operation: () throws -> T) throws -> T {
         let start = try beginColdOpen(stage)
-        var outcome = Outcome.failed
-        defer { finish(stage, from: start, outcome: outcome, cold: true) }
         do {
             let value = try operation()
-            outcome = .completed
+            finish(stage, from: start, outcome: .completed, cold: true)
             return value
         } catch is CancellationError {
-            outcome = .cancelled
+            finish(stage, from: start, outcome: .cancelled, cold: true)
             throw CancellationError()
+        } catch {
+            finish(stage, from: start, outcome: .failed, cold: true)
+            if paused.contains(stage) { throw ModelStoragePause(stage: stage) }
+            throw error
         }
     }
 }
@@ -164,6 +170,6 @@ struct ModelStoragePause: LocalizedError, Sendable {
     var lowSpace = false
     var errorDescription: String? {
         if lowSpace { return stage + " · Keep 4 GB free · اترك ٤ غيغابايت فارغة لفتح النموذج" }
-        return stage + " · Repeated cache growth. Review Settings → Storage before retrying. · تكرّرت زيادة الملفات المؤقتة. راجع الإعدادات ← مساحة التخزين قبل إعادة المحاولة."
+        return stage + " · Large cache increase. Review Settings → Storage before retrying. · زاد التخزين المؤقت بشكل كبير. راجع الإعدادات ← مساحة التخزين قبل إعادة المحاولة."
     }
 }

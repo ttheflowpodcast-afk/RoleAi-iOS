@@ -264,8 +264,8 @@ private struct ModelStorageHistory: View {
                     }
                 } header: { Text(arabic ? "حماية التخزين" : "Storage protection") }
                 footer: {
-                    Text(arabic ? "أوقفنا الفتح من القرص بعد زيادتين متراكمتين في الملفات المؤقتة بمقدار 512 MiB أو أكثر لكل منهما. لم تُحذَف ملفاتك." :
-                        "Two cumulative increases of at least 512 MiB in caches and temporary files paused cold loading. All files are preserved.")
+                    Text(arabic ? "أوقفنا الفتح من القرص بعد زيادة بمقدار 512 MiB أو أكثر رافقت فشل التحميل أو تكررت وتراكمت. لم تُحذَف ملفاتك." :
+                        "Cold loading paused after a cache increase of at least 512 MiB during a failed load or two cumulative increases of that size. All files are preserved.")
                 }
             }
             Section {

@@ -153,8 +153,8 @@ struct DubModelsView: View {
                 Toggle(ar ? "استخدام ANE لفك النص" : "Use ANE for text decoding", isOn: $aneDecoder)
                     .disabled(downloads.recognizing)
                     .onChange(of: aneDecoder) { _, _ in DubNeural.dropWhisper("TextDecoder.mlmodelc") }
-                Text(ar ? "يعمل Large v3 كاملًا على CPU افتراضيًا. يُعاد استخدام النموذج في الذاكرة ما دامت المساحة تسمح. قد يحتاج ANE إلى وقت وتخزين إضافيين للتجهيز." :
-                    "Full Large v3 defaults to CPU. Reuse loaded models while memory allows. ANE preparation can require extra time and storage.")
+                Text(ar ? "يعمل Large v3 كاملًا على CPU افتراضيًا. قد يحتاج التجهيز الأول أو تغيير المعالج إلى عدة غيغابايت إضافية حتى مع CPU. راقب التغيّر في مساحة التخزين قبل تكرار المحاولة." :
+                    "Full Large v3 defaults to CPU. First use or a compute change can require several extra gigabytes even on CPU. Check Storage before repeating a failed load.")
                     .font(.footnote).foregroundStyle(.secondary)
                 if DubWhisper.ready {
                     Label(ar ? "جاهز لإعادة الاستخدام" : "Ready to reuse", systemImage: "memorychip")
