@@ -1,53 +1,57 @@
-name: Verify and stage release archives
+name: Convert original Whisper weights for Resona
 on:
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Existing draft release tag
-        required: true
-        type: string
+  push:
+    branches: [resona-next]
+    paths: ["Tools/convert.py", "Tools/reference.py", ".github/workflows/pack-models.yml"]
 permissions:
   contents: read
 jobs:
-  stage:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+  convert:
+    if: github.ref == 'refs/heads/resona-next'
+    runs-on: macos-26
+    timeout-minutes: 45
     permissions:
       contents: write
-    env:
-      TAG: ${{ inputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Verify the catalog and package each pinned tree
-        shell: bash
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Prepare the conversion environment
         run: |
-          set -euo pipefail
-          mkdir artifacts
-          while read -r revision pack; do
-            [[ "$revision" =~ ^[0-9a-f]{40}$ && "$pack" =~ ^[a-z0-9-]+$ ]]
-            git fetch --no-tags --depth 1 origin "refs/heads/$pack"
-            test "$(git rev-parse FETCH_HEAD)" = "$revision"
-            if [[ "$pack" == lab-v1 ]]; then
-              for module in Speaker MeanStep; do
-                file="RoleAi-$module-v1.zip"
-                git show "$revision:$file" > "artifacts/$file"
-                python3 Scripts/verify_pack.py "$module" "artifacts/$file"
-              done
-            else
-              git archive -0 --format=zip -o "artifacts/$pack.zip" "$revision"
-              python3 Scripts/verify_pack.py "$pack" "artifacts/$pack.zip"
-            fi
-          done < Scripts/packs.lock
-          cd artifacts
-          sha256sum *.zip > SHA256SUMS
-      - name: Upload verified files to a draft only
+          bash Tools/select-xcode.sh
+          python -m pip install --no-cache-dir --quiet numpy==1.26.4 torch==2.6.0 coremltools==9.0
+          df -h .
+      - name: Fetch original checkpoint and verify the tokenizer and filters
+        run: |
+          mkdir "$RUNNER_TEMP/model"
+          cd "$RUNNER_TEMP/model"
+          base=https://raw.githubusercontent.com/openai/whisper/86098128c0b4f24f0e2aa2994de830614b474227/whisper/assets
+          for asset in mel_filters.npz multilingual.tiktoken; do curl -fLsS --retry 3 "$base/$asset" -o "$asset"; done
+          echo '7450ae70723a5ef9d341e3cee628c7cb0177f36ce42c44b7ed2bf3325f0f6d4c  mel_filters.npz' | shasum -a 256 -c -
+          echo 'b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126  multilingual.tiktoken' | shasum -a 256 -c -
+          sha=e5b1a55b89c1367dacf97e3e19bfd829a01529dbfdeefa8caeb59b3f1b81dadb
+          curl -fLsS --retry 3 --max-time 600 "https://openaipublic.azureedge.net/main/whisper/models/$sha/large-v3.pt" -o large-v3.pt
+          echo "$sha  large-v3.pt" | shasum -a 256 -c -
+      - name: Export static Core ML components and compare with PyTorch
+        run: python -u Tools/convert.py "$RUNNER_TEMP/model"
+      - name: Publish the validated model release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9][a-zA-Z0-9.-]+$ ]]
-          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
-          gh release upload "$TAG" artifacts/*
+          cd "$RUNNER_TEMP/model/assets"
+          shasum -a 256 *.bin Catalog.json LICENSE.txt > SHA256SUMS
+          shasum -a 256 -c SHA256SUMS
+          tag="resona-next-whisper-v1"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Resona · Whisper Large v3 · Core ML 1" --notes-file "$GITHUB_WORKSPACE/Tools/MODELS.md" Catalog.json SHA256SUMS LICENSE.txt *.bin
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets > "$RUNNER_TEMP/remote.json"
+          python - "$RUNNER_TEMP/remote.json" <<'PY'
+          import json,pathlib,sys,hashlib
+          remote = {a['name']:a['size'] for a in json.load(open(sys.argv[1]))['assets']}
+          assert remote == {a.name:a.stat().st_size for a in pathlib.Path('.').iterdir() if a.is_file()}
+          PY
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --prerelease --draft=false --latest=false

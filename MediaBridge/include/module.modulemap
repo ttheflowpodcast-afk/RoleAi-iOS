@@ -1,4 +1,0 @@
-module LocalAV {
-    header "LocalAV.h"
-    export *
-}
