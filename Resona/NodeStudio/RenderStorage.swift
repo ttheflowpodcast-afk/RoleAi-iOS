@@ -3,7 +3,7 @@ import SwiftUI
 struct RenderStorage:View {
     @Bindable var p:MusicProject
     @State private var bytes:Int?
-    @AppStorage("StudioRenderLimitGiB") private var limit = 0
+    @AppStorage("StudioRenderLimitGiB") private var limit = 1
     @State private var confirm = false
 
     var body:some View {
@@ -13,9 +13,11 @@ struct RenderStorage:View {
                 if let bytes {
                     LabeledContent(ar ? "المساحة المستخدمة" : "Used",value:Int64(bytes).formatted(.byteCount(style:.file)))
                     if limit > 0 {
-                        ProgressView(value:min(1,Double(bytes)/(Double(limit)*1073741824))).tint(.teal)
+                        ProgressView(value:min(1,Double(bytes)/Double(StorageBudget.renderLimit(limit)))).tint(.teal)
                     }
                     Picker(ar ? "حد التخزين" : "Storage limit",selection:$limit) {
+                        Text(ar ? "إيقاف التخزين الجديد" : "No new cache").tag(-1)
+                        Text("512 MiB").tag(1)
                         Text(ar ? "حسب المساحة المتاحة" : "Available space").tag(0)
                         ForEach([2,4,8,16],id:\.self) { size in Text("\(size) GiB").tag(size) }
                     }

@@ -122,6 +122,7 @@ struct MusicStudioView:View {
         }
         .onDisappear {
             StudioOrientation.music(false)
+            if p.dubbing == nil { DubWhisper.releaseMemory() }
             p.save()
             if p.busy { p.cancel("Studio closed") }
             if p.audio.active != nil { p.audio.stop() }
@@ -153,6 +154,8 @@ struct MusicStudioView:View {
         .confirmationDialog(p.t("Remove ACE-Step"),isPresented:$removeModel) {
             Button(p.t("Remove ACE-Step"),role:.destructive) {
                 do {
+                    try ACEPackage.access.acquire()
+                    defer { ACEPackage.access.release() }
                     try FileManager.default.removeItem(at:ACEPackage.root)
                     p.ready = false
                     Task { await p.worker.resetModels() }

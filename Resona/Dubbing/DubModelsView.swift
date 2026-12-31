@@ -19,7 +19,9 @@ struct DubModelsView: View {
     @State var source: String
     @State var target: String
     @ObservedObject private var downloads = DubDownloads.shared
+    @AppStorage(DubLoadPolicy.encoderPreference) private var aneEncoder = false
     @AppStorage(DubLoadPolicy.decoderPreference) private var aneDecoder = false
+    @State private var resetting: DubPack?
     @State private var removing: DubPack?
     @State private var request: TranslationSession.Configuration?
     @State private var availability: LanguageAvailability.Status?
@@ -40,6 +42,9 @@ struct DubModelsView: View {
     var body: some View {
         NavigationStack {
             List {
+                NavigationLink { ResonaStorageView(arabic: ar) } label: {
+                    Label(ar ? "مساحة التخزين" : "Storage", systemImage: "internaldrive")
+                }
                 Section {
                     ForEach([DubPack.whisper, .omni, .qwen]) { pack in
                         row(pack, downloads.status[pack] ?? .init())
@@ -99,6 +104,16 @@ struct DubModelsView: View {
                 failure = error
                 if error == nil { availability = .installed }
             })
+            .confirmationDialog(ar ? "إزالة النسخة المجمّعة بعد فحص ملفات النموذج؟" : "Verify originals and remove the compiled copy?",
+                                isPresented: Binding(get: { resetting != nil }, set: { if !$0 { resetting = nil } }),
+                                titleVisibility: .visible, presenting: resetting) { pack in
+                Button(ar ? "فحص وإزالة النسخة المجمّعة" : "Verify and remove compiled copy", role: .destructive) {
+                    downloads.audit(pack, resetCompiled: true)
+                }
+            } message: { _ in
+                Text(ar ? "سيُعاد تجهيزها محليًا عند الاستخدام القادم. ستبقى ملفات النموذج الأصلية محفوظة." :
+                    "The next use recompiles locally. Original model files are preserved.")
+            }
             .confirmationDialog(ar ? "حذف ملفات النموذج؟" : "Remove model files?", isPresented: Binding(
                 get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { pack in
                 Button(language.dub("Delete"), role: .destructive) { downloads.remove(pack) }
@@ -132,11 +147,19 @@ struct DubModelsView: View {
                 if state.ready { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).accessibilityLabel(ar ? "مثبّت" : "Installed") }
             }
             if pack == .whisper {
+                Toggle(ar ? "استخدام ANE لترميز الصوت" : "Use ANE for audio encoding", isOn: $aneEncoder)
+                    .disabled(downloads.recognizing)
+                    .onChange(of: aneEncoder) { _, _ in DubWhisper.releaseMemory() }
                 Toggle(ar ? "استخدام ANE لفك النص" : "Use ANE for text decoding", isOn: $aneDecoder)
                     .disabled(downloads.recognizing)
-                Text(ar ? "ترميز الصوت يطلب CPU + ANE. يستخدم فك النص CPU افتراضيًا لتفادي بطء التحميل. تبقى أوزان Large v3 كاملة." :
-                    "The encoder requests CPU + ANE. Text decoding defaults to CPU to reduce startup stalls. Both use the full Large v3 weights.")
+                    .onChange(of: aneDecoder) { _, _ in DubWhisper.releaseMemory() }
+                Text(ar ? "يعمل Large v3 كاملًا على CPU افتراضيًا. يُعاد استخدام النموذج في الذاكرة ما دامت المساحة تسمح. قد يحتاج ANE إلى وقت وتخزين إضافيين للتجهيز." :
+                    "Full Large v3 defaults to CPU. Reuse loaded models while memory allows. ANE preparation can require extra time and storage.")
                     .font(.footnote).foregroundStyle(.secondary)
+                if DubWhisper.ready {
+                    Label(ar ? "جاهز لإعادة الاستخدام" : "Ready to reuse", systemImage: "memorychip")
+                        .font(.footnote).foregroundStyle(.tint)
+                }
             }
             if downloads.auditing == pack {
                 ProgressView(value: downloads.auditProgress)
@@ -152,6 +175,11 @@ struct DubModelsView: View {
                 ProgressView(value: Double(state.received), total: Double(pack.bytes))
                 Text(size(state.received) + " / " + size(pack.bytes) + (state.checking ? " · SHA-256" : ""))
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            if state.ready && (pack == .marks || pack == .proof) && downloads.auditing != pack {
+                Button(ar ? "إعادة تجهيز النسخة المجمّعة" : "Reset compiled cache") { resetting = pack }
+                    .buttonStyle(.borderless)
+                    .disabled(downloads.recognizing || downloads.auditing != nil)
             }
             if let problem = state.problem { Text(problem).font(.footnote).foregroundStyle(.red) }
             HStack {

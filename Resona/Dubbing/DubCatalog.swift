@@ -71,6 +71,17 @@ enum DubPack: String, CaseIterable, Identifiable, Sendable {
     }
     var installed: Bool { files.allSatisfy(complete) }
 
+    // Only .mlpackage sources have a disposable sibling. Downloaded .mlmodelc
+    // directories (including Whisper) are original signed-off assets.
+    var derivedBundles: Set<URL> {
+        Set(files.compactMap { file in
+            guard let name = file.path.split(separator: "/").first, name.hasSuffix(".mlpackage") else { return nil }
+            let derived = String(name.dropLast(".mlpackage".count)) + ".mlmodelc"
+            guard !files.contains(where: { $0.path.hasPrefix(derived + "/") }) else { return nil }
+            return root.appendingPathComponent(derived)
+        })
+    }
+
     // Only verified files are promoted to their final paths. Never trust a URL from a workflow.
     private static let whisperFiles: [DubAsset] = [
         .init(path: "AudioEncoder.mlmodelc/analytics/coremldata.bin", bytes: 243, sha: "195e35e9fbaa218cd59eca69988a2165245e5bfccc4a5d9776847e8955d1625a", remote: "https://huggingface.co/argmaxinc/whisperkit-coreml/resolve/0f63a7800b00dd0226abd051b906c246e1907482/openai_whisper-large-v3/AudioEncoder.mlmodelc/analytics/coremldata.bin"),

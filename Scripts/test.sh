@@ -15,6 +15,7 @@ run_test() {
     swift -swift-version 6 -strict-concurrency=complete -warnings-as-errors "$tmp/$test.swift"
 }
 run_test AudioReadPlanTests AudioReadPlan
+run_test StorageBudgetTests AudioReadPlan StorageBudget
 run_test StreamTests ConversionLayout ReferenceSpan StreamBuffer SpeechDSP
 run_test XVCTransferTests XVCTransfer
 run_test XVCTests AudioReadPlan ModelArchive ModelDigest ModelFiles PremiumModels AdditionalModels StudioModels LabFiles XVCFiles ZipInflate ConversionLayout SpeechDSP XVCSignal XVCStream XVCPrecision XVCProbes XVCFit
@@ -28,7 +29,7 @@ run_test GoogleRequestTests GoogleRequest
 run_test InkGeometryTests InkGeometry
 run_test InterfacePolicyTests InterfacePolicy
 
-run_test WorkflowTests AudioReadPlan ModelDigest Dubbing/DubDocument Dubbing/DubRecognition Dubbing/DubCatalog WorkflowEngine/DubWorkflow WorkflowEngine/WorkflowMemo WorkflowEngine/AudioRouting WorkflowEngine/WorkflowGraph WorkflowEngine/WorkflowTemplates WorkflowEngine/ComfyAudioImport WorkflowEngine/ComfyDocument
+run_test WorkflowTests AudioReadPlan StorageBudget ModelDigest Dubbing/DubDocument Dubbing/DubRecognition Dubbing/DubCatalog WorkflowEngine/DubWorkflow WorkflowEngine/WorkflowMemo WorkflowEngine/AudioRouting WorkflowEngine/WorkflowGraph WorkflowEngine/WorkflowTemplates WorkflowEngine/ComfyAudioImport WorkflowEngine/ComfyDocument
 run_test StudioProgressTests StudioProgress
 run_test ACEQualityTests AudioReadPlan WorkflowEngine/ACEQuality
 run_test DubDocumentTests AudioReadPlan Dubbing/DubDocument Dubbing/DubGrouping

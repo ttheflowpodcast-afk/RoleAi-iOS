@@ -25,6 +25,8 @@ actor DubMedia {
         defer { try? src.close() }
         let size = try src.seekToEnd()
         try src.seek(toOffset: 0)
+        guard size <= UInt64(Int.max) else { throw Issue("Media · Storage") }
+        try StorageBudget.require(Int(size), at: native.deletingLastPathComponent())
         guard size > 0, fm.createFile(atPath: native.path, contents: nil) else { throw Issue("Media · Storage") }
         let dst = try FileHandle(forWritingTo: native)
         defer { try? dst.close() }
@@ -106,6 +108,7 @@ actor DubMedia {
         }
         result.video = output.lastPathComponent
         if let audio = try await asset.loadTracks(withMediaType: .audio).first {
+            try StorageBudget.require(Int(seconds * 64_000) + 4096, at: result.folder)
             let sink = try DubPCMWriter(url: result.analysis)
             try DubPCM.read(asset, track: audio, rate: 16000, duration: seconds) { block, frame in
                 try sink.append(block, at: frame)

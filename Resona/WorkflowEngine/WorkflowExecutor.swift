@@ -120,8 +120,7 @@ actor WorkflowExecutor {
         defer { active = false; ace.unload() }
         let fm = FileManager.default
         try fm.createDirectory(at:directory,withIntermediateDirectories:true)
-        let limit = UserDefaults.standard.integer(forKey:"StudioRenderLimitGiB")
-        memo.limit = [2,4,8,16].contains(limit) ? limit * 1_073_741_824 : Int.max
+        memo.limit = StorageBudget.renderLimit(UserDefaults.standard.object(forKey:"StudioRenderLimitGiB") as? Int)
         try? memo.prepare()
         var hashes = [URL:String]()
         func fingerprint(_ file:URL) throws -> String {
@@ -133,6 +132,14 @@ actor WorkflowExecutor {
         _ = try graph.ordered()
         let outputs = target.map { [$0] } ?? graph.nodes.filter { $0.kind.category == "Outputs" }.map(\.id)
         let plan = try graph.ordered(outputs:outputs)
+        let usesACE = plan.contains { $0.kind == .model }
+        if usesACE {
+            try ACEPackage.access.acquire()
+            DubWhisper.releaseMemory()
+        }
+        defer {
+            if usesACE { ace.unload(); ACEPackage.access.release() }
+        }
         var results = [UUID:Entry]()
         let incoming = Dictionary(grouping:graph.links,by: \.to)
         let planned = Set(plan.map(\.id))
@@ -183,7 +190,7 @@ actor WorkflowExecutor {
                 // Never restore pre-APG noise or hard-spliced audio. Leave the
                 // installed model, cached conditioning and unrelated renders intact.
                 if node.kind == .transcribe || node.kind == .projectLines {
-                    external.append(String(DubLoadPolicy.requestANEDecoder))
+                    external.append(DubLoadPolicy.configuration)
                 }
                 if node.kind == .sample { external.append("sft-apg-1") }
                 if node.kind == .decode { external.append("vae-overlap-1") }

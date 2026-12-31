@@ -84,3 +84,12 @@ revert.restore()
 try checked.edit(revert)
 precondition(checked.cues[0] == timed)
 print("Review pack routing, punctuation safety, dialect preservation and timed undo passed")
+for pack in [DubPack.whisper, .omni, .qwen] { precondition(pack.derivedBundles.isEmpty) }
+precondition(DubPack.marks.derivedBundles.count == 1 && DubPack.proof.derivedBundles.count == 4)
+for pack in DubPack.allCases {
+    for cache in pack.derivedBundles {
+        precondition(cache.pathExtension == "mlmodelc")
+        precondition(!pack.files.contains { pack.path($0).path.hasPrefix(cache.path + "/") })
+    }
+}
+print("Speech cache cleanup excludes every downloaded asset")

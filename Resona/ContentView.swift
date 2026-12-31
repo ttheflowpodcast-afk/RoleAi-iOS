@@ -485,9 +485,11 @@ struct ContentView: View {
         previewObservers
         .onReceive(pulse) { _ in audio.tick() }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification).receive(on:DispatchQueue.main)) { _ in
+            DubWhisper.releaseMemory()
             audio.memoryPressure()
         }
         .onChange(of: phase) { _, state in
+            if state == .background { DubWhisper.releaseMemory() }
             if state == .background && !audio.busy && !audio.recording && !streaming &&
                 audio.active == nil && !audio.playingPreview && !musicStudio {
                 audio.releaseCache()
@@ -505,7 +507,7 @@ struct ContentView: View {
         .confirmationDialog(tr("اخفض مستوى صوت الهاتف لتجنّب الصدى. السماعات أفضل للبث.", "Lower phone volume to prevent feedback. Headphones are recommended."), isPresented: $confirmSpeaker, titleVisibility: .visible) {
             Button(tr("بدء البث عبر المكبّر","Start on speaker")) { beginLive() }
         }
-        .fullScreenCover(isPresented:$dubStudio) {
+        .fullScreenCover(isPresented:$dubStudio, onDismiss: { DubWhisper.releaseMemory() }) {
             DubStudio(audio:audio,language:language)
                 .environment(\.layoutDirection,english ? .leftToRight : .rightToLeft)
         }
@@ -811,6 +813,9 @@ struct ContentView: View {
                     }
                     NavigationLink { modelPreferences } label: {
                         Label(say("Models and processing"),systemImage:"cpu")
+                    }
+                    NavigationLink { ResonaStorageView(arabic: language.arabic) } label: {
+                        Label(tr("مساحة التخزين", "Storage"), systemImage: "internaldrive")
                     }
                 }
                 Section(say("Audio")) {

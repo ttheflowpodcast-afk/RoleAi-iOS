@@ -7,7 +7,7 @@ enum DubLoadError: LocalizedError, Sendable {
 
     var errorDescription: String? {
         switch self {
-        case .busy(let name): return name + " · Previous load still finishing · التحميل السابق لم ينتهِ بعد"
+        case .busy(let name): return name + " · Core ML is finishing an earlier load. Retry after it finishes. · ما زال النظام يجهّز النموذج السابق. أعد المحاولة بعد انتهائه."
         case .failed(let name, let detail): return name + " · " + detail
         case .expired(let name, let seconds): return name + " · Load timed out (\(seconds)s) · انتهت مهلة تحميل المكوّن"
         }
@@ -23,6 +23,19 @@ final class DubModelGate: @unchecked Sendable {
     private let queue = DispatchQueue(label: "org.resona.speech.open", qos: .userInitiated)
     private var active: String?
     var current: String? { lock.withLock { active } }
+
+    // A brief grace period lets an open left behind by Stop finish. This never
+    // queues another load and never resets the parent inactivity deadline.
+    func waitUntilIdle(limit: Duration) async throws {
+        let deadline = ContinuousClock.now + limit
+        while let name = current {
+            try Task.checkCancellation()
+            let remaining = deadline - ContinuousClock.now
+            guard remaining > .zero else { throw DubLoadError.busy(name) }
+            try await Task.sleep(for: min(remaining, .milliseconds(200)))
+        }
+        try Task.checkCancellation()
+    }
 
     func open<Value: Sendable>(_ name: String, limit: Duration,
                                operation: @escaping @Sendable () throws -> Value) async throws -> Value {
@@ -56,8 +69,14 @@ final class DubModelGate: @unchecked Sendable {
 }
 
 enum DubLoadPolicy {
+    static let encoderPreference = "Dub.Whisper.ANEEncoder"
+    static var requestANEEncoder: Bool { UserDefaults.standard.bool(forKey: encoderPreference) }
     static let decoderPreference = "Dub.Whisper.ANEDecoder"
     static var requestANEDecoder: Bool { UserDefaults.standard.bool(forKey: decoderPreference) }
+
+    static var configuration: String {
+        (requestANEEncoder ? "ane" : "cpu") + "/" + (requestANEDecoder ? "ane" : "cpu")
+    }
 
     static func limit(_ file: String) -> Duration {
         if file == "TextDecoder.mlmodelc" { return .seconds(30) }
@@ -73,5 +92,42 @@ enum DubLoadPolicy {
         if primary == .apple { return [] }
         if primary != .omni && omni && !occupied { return [.omni, .apple] }
         return [.apple]
+    }
+}
+
+/// One idle network set, transferred to a single consumer. Invalidation also
+/// prevents an in-flight job from refilling the slot after memory pressure.
+final class DubWarmSlot<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var generation: UInt64 = 0
+    private var idle: (key: String, value: Value)?
+
+    func contains(_ key: String) -> Bool { lock.withLock { idle?.key == key } }
+
+    func take(_ key: String) -> (ticket: UInt64, value: Value?) {
+        lock.withLock {
+            generation &+= 1
+            defer { idle = nil }
+            return (generation, idle?.key == key ? idle?.value : nil)
+        }
+    }
+
+    func store(_ value: Value, key: String, ticket: UInt64) {
+        lock.withLock {
+            guard ticket == generation, idle == nil else { return }
+            idle = (key, value)
+        }
+    }
+
+    func clear() {
+        let released = lock.withLock {
+            generation &+= 1
+            defer { idle = nil }
+            return idle?.value
+        }
+        // Avoid expensive Core ML teardown on the caller's UI thread.
+        if let released, Thread.isMainThread {
+            DispatchQueue.global(qos: .userInitiated).async { withExtendedLifetime(released) {} }
+        }
     }
 }

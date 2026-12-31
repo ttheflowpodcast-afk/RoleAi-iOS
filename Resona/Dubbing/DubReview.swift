@@ -70,6 +70,7 @@ enum DubReview {
     static func process(_ project: DubProject, pass: StepKind, report: @escaping Report) async throws -> DubProject {
         try await DubRun<DubProject>.perform(report: { report($0.label) }) { notify in
             try await DubDownloads.shared.acquire()
+            DubWhisper.releaseMemory()
             do {
                 try Task.checkCancellation()
                 let updated = try await perform(project, pass: pass) { notify(DubUpdate($0)) }

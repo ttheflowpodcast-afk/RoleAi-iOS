@@ -22,6 +22,7 @@ final class ModelTransfers: NSObject, @preconcurrency URLSessionDownloadDelegate
     private var transfers = [Int:URLSessionDownloadTask]()
     private var amounts = [Int:Int]()
     private var total = 0
+    var pendingBytes: Int { waiting == nil ? 0 : max(0, total - amounts.values.reduce(0,+)) }
     private var lastUpdate = Date.distantPast
     private var progress: ((Int,Int) -> Void)?
 
@@ -86,6 +87,10 @@ final class ModelTransfers: NSObject, @preconcurrency URLSessionDownloadDelegate
         amounts[task.taskIdentifier] = Int(bytes)
         if Date().timeIntervalSince(lastUpdate) >= 0.5 {
             lastUpdate = Date()
+            if let free = StorageBudget.free(at: ACEPackage.root), free < StorageBudget.reserve {
+                finish(.failure(Issue("Low storage · توقف التنزيل لحماية المساحة المتبقية")))
+                return
+            }
             progress?(min(total,amounts.values.reduce(0,+)),total)
         }
     }

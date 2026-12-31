@@ -20,8 +20,15 @@ enum DubNeural {
                      cpu: Bool = false, report: @Sendable (String) -> Void) async throws -> MLModel {
         try check()
         let key = pack.key + ".cpu." + name + "." + ProcessInfo.processInfo.operatingSystemVersionString
-        let isDecoder = pack == .whisper && name == "TextDecoder.mlmodelc"
-        let cpuFirst = cpu || (!isDecoder && UserDefaults.standard.bool(forKey: key))
+        let cpuFirst = cpu || (pack != .whisper && UserDefaults.standard.bool(forKey: key))
+        func preferCPU() {
+            if pack == .whisper {
+                let preference = name == "TextDecoder.mlmodelc" ? DubLoadPolicy.decoderPreference : DubLoadPolicy.encoderPreference
+                UserDefaults.standard.set(false, forKey: preference)
+            } else {
+                UserDefaults.standard.set(true, forKey: key)
+            }
+        }
         let component = name.components(separatedBy: ".").first ?? name
         let source = pack.root.appendingPathComponent(name)
         let label = pack.title + " · " + component
@@ -44,14 +51,14 @@ enum DubNeural {
             try Task.checkCancellation()
             // A driver that has not returned still owns the slot. Never open
             // another copy while waiting for it, even on a different device.
-            if case .expired = error, !cpuFirst {
-                if isDecoder { UserDefaults.standard.set(false, forKey: DubLoadPolicy.decoderPreference) }
-                else { UserDefaults.standard.set(true, forKey: key) }
-            }
+            if case .expired = error, !cpuFirst { preferCPU() }
             guard DubLoadPolicy.retryOnCPU(error, alreadyCPU: cpuFirst) else { throw error }
+            if source.pathExtension == "mlpackage" {
+                let compiled = source.deletingPathExtension().appendingPathExtension("mlmodelc")
+                guard FileManager.default.fileExists(atPath: compiled.path) else { throw error }
+            }
             let recovered = try await attempt(true)
-            if isDecoder { UserDefaults.standard.set(false, forKey: DubLoadPolicy.decoderPreference) }
-            else { UserDefaults.standard.set(true, forKey: key) }
+            preferCPU()
             return recovered
         }
     }
@@ -61,14 +68,16 @@ enum DubNeural {
         let cache = source.deletingPathExtension().appendingPathExtension("mlmodelc")
         let fm = FileManager.default
         if fm.fileExists(atPath: cache.path) {
-            do { return try MLModel(contentsOf: cache, configuration: config) }
-            catch { try check(headroom: 640) }
+            // A transient device failure is not evidence of damaged weights.
+            // Reuse this bundle for the CPU retry instead of recompiling it.
+            return try MLModel(contentsOf: cache, configuration: config)
         }
+        try check(headroom: 640)
+        let bytes = try StorageBudget.bytes(in: source)
+        try StorageBudget.require(Int(bytes) + 256_000_000, at: source)
         let compiled = try MLModel.compileModel(at: source)
         defer { try? fm.removeItem(at: compiled) }
-        // Keep the last cache until compilation succeeds. Source weights stay intact.
-        if fm.fileExists(atPath: cache.path) { _ = try fm.replaceItemAt(cache, withItemAt: compiled) }
-        else { try fm.moveItem(at: compiled, to: cache) }
+        try fm.moveItem(at: compiled, to: cache)
         return try MLModel(contentsOf: cache, configuration: config)
     }
 

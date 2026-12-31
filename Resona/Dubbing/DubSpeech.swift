@@ -32,6 +32,14 @@ struct DubSpeech: DubRecognizer {
               input.processingFormat.channelCount == 1 else { throw Issue("Check input audio · تحقق من ملف الصوت") }
         let mode = try (DubRecognition(rawValue: project.recognition ?? "") ?? .automatic)
             .resolve(whisper: DubPack.whisper.installed, omni: DubPack.omni.installed, locale: project.source, qwen: DubPack.qwen.installed)
+        if mode == .apple { DubWhisper.releaseMemory() }
+        else if let pending = DubModelGate.shared.current {
+            update(DubUpdate("Finishing previous load · " + pending, loading: true))
+            try await DubModelGate.shared.waitUntilIdle(limit: .seconds(12))
+        }
+        guard project.hasSignal(from: 0, to: project.duration) else {
+            throw Issue("No audible signal in the analysis track · تحقّق من مستوى صوت المسار الأصلي")
+        }
         var clean = project.denoise == true && DubAnalysis.canClean
         let group = project.groupSpeakers == true && DubAnalysis.canGroup
         let cleaned = project.folder.appendingPathComponent("Clean.caf")
@@ -58,6 +66,8 @@ struct DubSpeech: DubRecognizer {
                 lines = try await DubLocalSpeech(project: project, audio: audio, update: update).run(mode)
             } catch let error as DubLoadError {
                 try DubLimits.check()
+                if case .busy = error { throw error }
+                DubWhisper.releaseMemory()
                 lines = try await recover(from: error, mode: mode, project: project, audio: audio, update: update)
             }
         }
@@ -81,16 +91,18 @@ struct DubSpeech: DubRecognizer {
         let options = DubLoadPolicy.alternatives(primary: mode, omni: DubPack.omni.installed,
                                                   occupied: DubModelGate.shared.current != nil)
         var last: Error = original
+        var lastEngine = ""
         for alternative in options {
             try DubLimits.check()
             let title = alternative.rawValue
+            lastEngine = title
             update(DubUpdate("Recovery · " + title, loading: true))
             do {
                 var recovered: [DubCue]
                 if alternative == .omni {
                     recovered = try await DubLocalSpeech(project: project, audio: audio, update: update).run(.omni)
                 } else {
-                    recovered = try await apple(project, audio: audio, update: update)
+                    recovered = try await apple(project, audio: audio, allowDownload: false, update: update)
                 }
                 try Task.checkCancellation()
                 for index in recovered.indices { recovered[index].recoveryEngine = title }
@@ -99,10 +111,10 @@ struct DubSpeech: DubRecognizer {
             catch { last = error }
         }
         try Task.checkCancellation()
-        throw Issue(original.localizedDescription + " · " + last.localizedDescription)
+        throw Issue(original.localizedDescription + "\n" + lastEngine + " · " + last.localizedDescription)
     }
 
-    private func apple(_ project: DubProject, audio: URL, update: @escaping DubReport) async throws -> [DubCue] {
+    private func apple(_ project: DubProject, audio: URL, allowDownload: Bool = true, update: @escaping DubReport) async throws -> [DubCue] {
         var identifiers = [project.source]
         if DubRecognition.language(project.source) == "ar", project.source != "ar-SA" { identifiers.append("ar-SA") }
         for code in identifiers {
@@ -112,12 +124,12 @@ struct DubSpeech: DubRecognizer {
             if SpeechTranscriber.isAvailable, let language = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
                 let module = SpeechTranscriber(locale: language, transcriptionOptions: [],
                     reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
-                return try await listen(module, project, audio, update, text: { $0.text })
+                return try await listen(module, project, audio, update, allowDownload: allowDownload, text: { $0.text })
             }
             if let language = await DictationTranscriber.supportedLocale(equivalentTo: locale) {
                 let module = DictationTranscriber(locale: language, contentHints: [],
                     transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
-                return try await listen(module, project, audio, update, text: { $0.text })
+                return try await listen(module, project, audio, update, allowDownload: allowDownload, text: { $0.text })
             }
         }
         throw Issue("Speech language unavailable on this device · لغة التفريغ غير متاحة على هذا الجهاز")
@@ -154,10 +166,13 @@ struct DubSpeech: DubRecognizer {
     }
 
     private func listen<M: SpeechModule>(_ module: M, _ project: DubProject, _ audio: URL,
-        _ update: @escaping DubReport,
+        _ update: @escaping DubReport, allowDownload: Bool,
         text: (M.Result) -> AttributedString) async throws -> [DubCue] {
         let modules: [any SpeechModule] = [module]
         if let request = try await AssetInventory.assetInstallationRequest(supporting: modules) {
+            guard allowDownload else {
+                throw Issue("Select Apple Speech to install the language · اختر تفريغ Apple لتنزيل حزمة اللغة")
+            }
             update(DubUpdate("Apple Speech · حزمة اللغة", loading: true))
             let observation = request.progress.observe(\.fractionCompleted, options: [.initial, .new]) { progress, _ in
                 if !progress.isIndeterminate { update(DubUpdate("Apple Speech · حزمة اللغة", progress.fractionCompleted)) }

@@ -4,10 +4,12 @@ import Foundation
 enum ACEPackage {
     static let revision = "9e60852d3d5cb84334b712e0c1b34aef18724b54"
     static let root = URL.applicationSupportDirectory.appendingPathComponent("ACE-SFT/" + revision)
-    static let models = ["text_encoder","vae_encoder","dit","vae"]
+    static let access = ModelFileAccess()
+    static let required = ["vae_encoder", "vae"]
+    static let optional = ["dit", "text_encoder"]
     static func compiled(_ name: String) -> URL { root.appendingPathComponent(name+".mlmodelc") }
     static var installed: Bool {
-        models.allSatisfy { FileManager.default.fileExists(atPath:compiled($0).path) } &&
+        required.allSatisfy { FileManager.default.fileExists(atPath:compiled($0).path) } &&
             files.allSatisfy { $0.validSize }
     }
 
@@ -64,12 +66,46 @@ enum ACEPackage {
         File("vae_encoder/Data/com.apple.CoreML/weights/weight.bin", 162221632, "3138129e82f122acf995122b7439d98e93cfefdb98277e3ca192f2a048a560b8"),
         File("vae_encoder/Manifest.json", 617, "f6649fc03664cec34142e3e6bc6bd76fe2e96a4f6d3419fdfc0db83a942e711e")    ]
 
+    // CPU and CPU + ANE use the verified source weights for both transformers.
+    // Build a derived bundle only for a path that actually opens it in Core ML.
+    static func resolve(_ name: String) throws -> URL {
+        let output = compiled(name)
+        let fm = FileManager.default
+        if fm.fileExists(atPath: output.path) { return output }
+        guard optional.contains(name) else { throw Issue("Missing model · " + name) }
+        let bytes = files.filter { $0.name.hasPrefix(name + "/Data/") }.reduce(0) { $0 + $1.size }
+        try StorageBudget.require(bytes + 512_000_000, at: root)
+        try Task.checkCancellation()
+        let result = try MLModel.compileModel(at: root.appendingPathComponent(name + ".mlpackage"))
+        defer { try? fm.removeItem(at: result) }
+        try Task.checkCancellation()
+        try fm.moveItem(at: result, to: output)
+        return output
+    }
+
+    static func trimOptional() throws {
+        try access.acquire()
+        defer { access.release() }
+        let fm = FileManager.default
+        let targets = optional.filter { fm.fileExists(atPath: compiled($0).path) }
+        guard !targets.isEmpty else { return }
+        for file in files where targets.contains(where: { file.name.hasPrefix($0 + "/") }) {
+            guard try file.verify(file.url) else {
+                throw Issue("Original model failed verification · تعذّر التحقق من النموذج الأصلي")
+            }
+        }
+        try Task.checkCancellation()
+        for target in targets { try fm.removeItem(at: compiled(target)) }
+    }
+
     static func install(_ report: @Sendable (String) -> Void) async throws {
         try await install(progress:{ _,_,_ in },report)
     }
 
     static func install(progress: @escaping @MainActor @Sendable (String,Int,Int) -> Void,
                         _ report: @Sendable (String) -> Void) async throws {
+        try access.acquire()
+        defer { access.release() }
         let fm = FileManager.default
         var folder = root
         try fm.createDirectory(at:folder,withIntermediateDirectories:true)
@@ -86,10 +122,8 @@ enum ACEPackage {
             required.append(file)
         }
         let remaining = required.filter { !$0.staged }.reduce(0) { $0+$1.size }
-        let capacity = try folder.resourceValues(forKeys:[.volumeAvailableCapacityForImportantUsageKey])
-        if let available = capacity.volumeAvailableCapacityForImportantUsage,available < Int64(remaining)+5_000_000_000 {
-            throw Issue("Free space for ACE-Step and Core ML · وفّر مساحة للتنزيل وتجميع النماذج")
-        }
+        let pendingSpeech = await DubDownloads.shared.pendingBytes
+        try StorageBudget.require(remaining + 1_000_000_000, at: folder, pending: pendingSpeech)
         #if os(iOS)
         try await ModelTransfers.shared.fetch(required) { bytes,total in
             progress("Downloading",bytes,total)
@@ -117,12 +151,15 @@ enum ACEPackage {
             if fm.fileExists(atPath:file.url.path) { try fm.removeItem(at:file.url) }
             try fm.moveItem(at:tmp,to:file.url)
         }
-        let pending = models.filter { !fm.fileExists(atPath:compiled($0).path) }
+        let pending = Self.required.filter { !fm.fileExists(atPath:compiled($0).path) }
         for (index,name) in pending.enumerated() {
             try Task.checkCancellation()
             await progress("Core ML",index,pending.count)
             report("Core ML · "+name)
+            try StorageBudget.require(400_000_000, at: root)
             let result = try await MLModel.compileModel(at:root.appendingPathComponent(name+".mlpackage"))
+            defer { try? fm.removeItem(at: result) }
+            try Task.checkCancellation()
             try fm.moveItem(at:result,to:compiled(name))
         }
     }

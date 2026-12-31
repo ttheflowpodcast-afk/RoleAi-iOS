@@ -55,7 +55,7 @@ final class ACEStep {
         try Self.check()
         if key == name+mode,let active { return active }
         unload()
-        let network = try MLModel(contentsOf:ACEPackage.compiled(name),configuration:ComputeReport.configuration(mode))
+        let network = try MLModel(contentsOf:ACEPackage.resolve(name),configuration:ComputeReport.configuration(mode))
         active = network
         key = name+mode
         return network

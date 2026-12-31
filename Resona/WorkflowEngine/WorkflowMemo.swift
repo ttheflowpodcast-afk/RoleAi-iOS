@@ -70,8 +70,8 @@ struct WorkflowMemo {
     private func fits(_ bytes:Int) -> Bool {
         guard prepared, bytes > 0, used + bytes <= limit else { return false }
         #if os(iOS)
-        if let available = try? root.resourceValues(forKeys:[.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage,
-           available < Int64(bytes) + 512 * 1024 * 1024 { return false }
+        guard let available = StorageBudget.free(at: root),
+              StorageBudget.allows(free: available, additional: bytes) else { return false }
         #endif
         return true
     }

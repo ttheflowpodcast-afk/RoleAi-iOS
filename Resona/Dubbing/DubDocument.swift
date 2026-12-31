@@ -216,8 +216,13 @@ actor DubStore {
             }
             document.peaks = []
         }
-        let data = try JSONEncoder().encode(document)
-        try data.write(to: project.folder.appendingPathComponent("project.json"), options: .atomic)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(document)
+        let target = project.folder.appendingPathComponent("project.json")
+        if (try? Data(contentsOf: target, options: .mappedIfSafe)) != data {
+            try data.write(to: target, options: .atomic)
+        }
     }
     func open(_ id: UUID) throws -> DubProject {
         let url = DubProject.root.appendingPathComponent(id.uuidString).appendingPathComponent("project.json")

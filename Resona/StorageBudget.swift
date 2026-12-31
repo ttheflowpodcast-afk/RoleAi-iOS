@@ -1,0 +1,64 @@
+import Foundation
+
+enum StorageBudget {
+    static let reserve: Int64 = 4_000_000_000
+    static let defaultLimit = 512 * 1_048_576
+
+    static func renderLimit(_ preference: Int?) -> Int {
+        switch preference {
+        case -1: 0
+        case 0: Int.max
+        case 2, 4, 8, 16: (preference ?? 0) * 1_073_741_824
+        default: defaultLimit
+        }
+    }
+
+    static func free(at folder: URL) -> Int64? {
+        guard let info = try? FileManager.default.attributesOfFileSystem(forPath: folder.path),
+              let bytes = info[.systemFreeSize] as? NSNumber else { return nil }
+        return bytes.int64Value
+    }
+
+    static func allows(free: Int64, additional: Int, pending: Int = 0) -> Bool {
+        guard free >= reserve, additional >= 0, pending >= 0 else { return false }
+        return free - reserve - Int64(additional) >= Int64(pending)
+    }
+
+    static func require(_ additional: Int, at folder: URL, pending: Int = 0) throws {
+        guard let available = free(at: folder), allows(free: available, additional: additional, pending: pending) else {
+            throw Issue("Keep 4 GB free after this operation · يلزم ترك ٤ غيغابايت فارغة بعد هذه العملية")
+        }
+    }
+
+    // Metadata only. Never traverse symbolic links or read media to measure storage.
+    static func bytes(in root: URL) throws -> Int64 {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: root.path) else { return 0 }
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .totalFileAllocatedSizeKey, .fileSizeKey]
+        let initial = try root.resourceValues(forKeys: keys)
+        if initial.isSymbolicLink == true { return 0 }
+        if initial.isRegularFile == true { return Int64(initial.totalFileAllocatedSize ?? initial.fileSize ?? 0) }
+        guard let walker = fm.enumerator(at: root, includingPropertiesForKeys: Array(keys)) else { return 0 }
+        var result: Int64 = 0
+        for case let file as URL in walker {
+            try Task.checkCancellation()
+            guard let values = try? file.resourceValues(forKeys: keys) else { continue }
+            if values.isSymbolicLink == true { walker.skipDescendants(); continue }
+            if values.isRegularFile == true { result += Int64(values.totalFileAllocatedSize ?? values.fileSize ?? 0) }
+        }
+        return result
+    }
+}
+
+/// Protect derived files across the installer, the render actor and storage controls.
+final class ModelFileAccess: @unchecked Sendable {
+    private let lock = NSLock()
+    private var inUse = false
+    func acquire() throws {
+        try lock.withLock {
+            guard !inUse else { throw Issue("ACE-Step is in use · ملفات ACE-Step قيد الاستخدام") }
+            inUse = true
+        }
+    }
+    func release() { lock.withLock { inUse = false } }
+}

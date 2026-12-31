@@ -17,6 +17,8 @@ struct DubUpdate: Sendable, Equatable {
     static func display(_ status: String, arabic: Bool) -> String {
         guard arabic else { return status }
         return status.replacingOccurrences(of: "Loading · ", with: "تحميل · ")
+            .replacingOccurrences(of: "Finishing previous load · ", with: "بانتظار انتهاء التهيئة السابقة · ")
+            .replacingOccurrences(of: "Reusing loaded models", with: "إعادة استخدام النموذج من الذاكرة")
             .replacingOccurrences(of: "Recovery · ", with: "المحرّك البديل · ")
             .replacingOccurrences(of: " tokens", with: " رمز")
             .replacingOccurrences(of: "No flagged audio · لا مقاطع محددة للمراجعة", with: "لا مقاطع محددة للمراجعة")

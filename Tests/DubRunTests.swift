@@ -64,6 +64,21 @@ import Dispatch
 
 extension DubRunTests {
     static func testModelGate() async throws {
+        let slot = DubWarmSlot<Int>()
+        let initial = slot.take("cpu")
+        precondition(initial.value == nil)
+        slot.store(10, key: "cpu", ticket: initial.ticket)
+        precondition(slot.contains("cpu") && !slot.contains("ane"))
+        let warm = slot.take("cpu")
+        precondition(warm.value == 10 && !slot.contains("cpu"))
+        slot.store(20, key: "cpu", ticket: initial.ticket)
+        precondition(!slot.contains("cpu"))
+        slot.clear()
+        slot.store(30, key: "cpu", ticket: warm.ticket)
+        precondition(!slot.contains("cpu"))
+        let fresh = slot.take("cpu")
+        slot.store(40, key: "cpu", ticket: fresh.ticket)
+        precondition(slot.take("ane").value == nil)
         let gate = DubModelGate()
         let native = DispatchSemaphore(value: 0)
         let task = Task {
@@ -83,8 +98,16 @@ extension DubRunTests {
             _ = try await gate.open("TextDecoder", limit: .seconds(1)) { 2 }
             fatalError("Concurrent load was accepted")
         } catch DubLoadError.busy(let label) { precondition(label == "TextDecoder") }
+        do {
+            try await gate.waitUntilIdle(limit: .milliseconds(20))
+            fatalError("An active model appeared idle")
+        } catch DubLoadError.busy(let name) { precondition(name == "TextDecoder") }
+        let waiter = Task { try await gate.waitUntilIdle(limit: .seconds(2)) }
+        waiter.cancel()
+        do { try await waiter.value; fatalError("Cancelled waiter succeeded") }
+        catch is CancellationError {}
         native.signal()
-        for _ in 0..<200 where gate.current != nil { try await Task.sleep(for: .milliseconds(5)) }
+        try await gate.waitUntilIdle(limit: .seconds(1))
         let next = try await gate.open("AudioEncoder", limit: .seconds(1)) { 9 }
         precondition(next == 9 && gate.current == nil)
         do {

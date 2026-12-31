@@ -69,7 +69,7 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
 
     func cancelAudit() { auditTask?.cancel() }
 
-    func audit(_ pack: DubPack) {
+    func audit(_ pack: DubPack, resetCompiled: Bool = false) {
         guard !recognizing, auditing == nil, runID(pack) == nil, status[pack]?.ready == true,
               status[pack]?.stopping != true else { return }
         if let name = DubModelGate.shared.current {
@@ -92,7 +92,14 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
                     }
                 }
                 try Task.checkCancellation()
+                if resetCompiled {
+                    guard bad.isEmpty else { throw Issue("Check model files first · استخدم فحص وإصلاح أولًا") }
+                    for bundle in pack.derivedBundles where fm.fileExists(atPath: bundle.path) {
+                        try fm.removeItem(at: bundle)
+                    }
+                }
                 guard !bad.isEmpty else { verified = pack; return }
+                if pack == .whisper { DubWhisper.releaseMemory() }
                 // Remove only confirmed damaged assets and their derived compilation.
                 for file in bad {
                     if let name = file.path.split(separator: "/").first, name.hasSuffix(".mlpackage") {
@@ -109,6 +116,13 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
                 refresh(pack)
                 if !Task.isCancelled { status[pack]?.problem = error.localizedDescription }
             }
+        }
+    }
+
+    var pendingBytes: Int {
+        DubPack.allCases.reduce(0) { total, pack in
+            guard runID(pack) != nil else { return total }
+            return total + max(0, pack.bytes - (status[pack]?.received ?? 0))
         }
     }
 
@@ -167,9 +181,8 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
             try root.setResourceValues(flags)
             let needed = pack.files.filter { !pack.complete($0) && !fm.fileExists(atPath: partial(pack, $0).path) }
                 .reduce(0) { $0 + $1.bytes }
-            if let space = try root.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-                .volumeAvailableCapacityForImportantUsage, space < Int64(needed) + 150_000_000 {
-                throw Issue("Insufficient free space · مساحة التخزين المتاحة غير كافية")
+            if needed > 0 {
+                try StorageBudget.require(needed, at: root, pending: pendingBytes + ModelTransfers.shared.pendingBytes)
             }
             for file in pack.files { attempts[file.transferID] = nil }
             UserDefaults.standard.set(UUID().uuidString, forKey: pack.key)
@@ -236,6 +249,7 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
             return
         }
         do {
+            if pack == .whisper { DubWhisper.releaseMemory() }
             if fm.fileExists(atPath: pack.root.path) { try fm.removeItem(at: pack.root) }
             if verified == pack { verified = nil }
             for file in pack.files { amounts[file.transferID] = nil }
@@ -277,7 +291,13 @@ final class DubDownloads: NSObject, ObservableObject, @preconcurrency URLSession
                     totalBytesExpectedToWrite expected: Int64) {
         guard let (pack, file) = identify(task) else { return }
         amounts[file.transferID] = max(0, Int(bytes))
-        if Date().timeIntervalSince(last) >= 0.4 { last = Date(); refresh(pack) }
+        if Date().timeIntervalSince(last) >= 0.4 {
+            last = Date()
+            refresh(pack)
+            if let free = StorageBudget.free(at: pack.root), free < StorageBudget.reserve {
+                pause(pack, problem: "Low storage · توقف التنزيل لحماية المساحة المتبقية")
+            }
+        }
     }
     func urlSession(_ session: URLSession, downloadTask task: URLSessionDownloadTask,
                     didFinishDownloadingTo location: URL) {
