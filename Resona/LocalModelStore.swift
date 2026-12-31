@@ -20,6 +20,17 @@ enum LocalModelStore {
         }
     }
 
+    static func plan(_ url: URL, mode: String, configuration: MLModelConfiguration) async throws -> MLComputePlan {
+        let label = "MLComputePlan · " + url.deletingPathExtension().lastPathComponent + " · " + mode
+        let trace = ModelStorageTrace.shared
+        let before = try trace.beginColdOpen(label)
+        var outcome = ModelStorageTrace.Outcome.failed
+        defer { trace.finish(label, from: before, outcome: outcome, cold: true) }
+        let plan = try await MLComputePlan.load(contentsOf: url, configuration: configuration)
+        outcome = .completed
+        return plan
+    }
+
     // Speech opens already run inside the measured, serialized component gate.
     static func speech(_ source: URL, configuration: MLModelConfiguration) throws -> MLModel {
         if source.pathExtension == "mlmodelc" {

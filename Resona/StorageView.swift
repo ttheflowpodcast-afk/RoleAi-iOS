@@ -172,6 +172,9 @@ private struct ModelStorageHistory: View {
         guard arabic else { return stage }
         switch stage {
         case "Speech": return "التفريغ الصوتي"
+        case "Voice conversion": return "تحويل الصوت"
+        case "Apple Translation": return "ترجمة Apple"
+        case "Apple Intelligence": return "ذكاء Apple"
         case "Restore punctuation": return "ضبط علامات الترقيم"
         case "Proofread both texts": return "تدقيق النصّين"
         case "Verify difficult speech": return "مراجعة المقاطع الصعبة"
@@ -216,7 +219,7 @@ private struct ModelStorageHistory: View {
         let label = VStack(alignment: .leading, spacing: 5) {
             Text(title(entry.stage)).font(.subheadline.weight(.medium))
             HStack {
-                Text(entry.date, style: .time)
+                Text(entry.date, format: .dateTime.hour().minute().second())
                 Text(state(entry.outcome))
             }.font(.caption).foregroundStyle(.secondary)
         }

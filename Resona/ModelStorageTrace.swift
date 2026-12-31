@@ -110,6 +110,19 @@ final class ModelStorageTrace: @unchecked Sendable {
         append(Entry(stage: stage, outcome: outcome, before: start, after: end))
     }
 
+    /// SwiftUI translation sessions must stay on their originating actor.
+    /// Only the metadata scan travels to a background worker.
+    func beginSystemJob() async -> Snapshot {
+        await Task.detached(priority: .utility) { [self] in snapshot() }.value
+    }
+
+    func endSystemJob(_ stage: String, from start: Snapshot, completed: Bool) {
+        let outcome: Outcome = Task.isCancelled ? .cancelled : (completed ? .completed : .failed)
+        Task.detached(priority: .utility) { [self] in
+            finish(stage, from: start, outcome: outcome)
+        }
+    }
+
     func finishJob(_ stage: String, from start: Snapshot, completed: Bool) {
         if Task.isCancelled {
             Task.detached(priority: .utility) { [self] in
@@ -120,7 +133,7 @@ final class ModelStorageTrace: @unchecked Sendable {
         }
     }
 
-    func open<T>(_ stage: String, _ operation: () throws -> T) throws -> T {
+    func beginColdOpen(_ stage: String) throws -> Snapshot {
         if paused.contains(stage) {
             throw ModelStoragePause(stage: stage)
         }
@@ -128,6 +141,11 @@ final class ModelStorageTrace: @unchecked Sendable {
         if let free = start.free, free < StorageBudget.reserve {
             throw ModelStoragePause(stage: stage, lowSpace: true)
         }
+        return start
+    }
+
+    func open<T>(_ stage: String, _ operation: () throws -> T) throws -> T {
+        let start = try beginColdOpen(stage)
         var outcome = Outcome.failed
         defer { finish(stage, from: start, outcome: outcome, cold: true) }
         do {

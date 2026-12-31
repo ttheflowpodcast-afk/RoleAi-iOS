@@ -1,4 +1,7 @@
 import Foundation
+#if os(Linux)
+import Glibc
+#endif
 
 enum StorageBudget {
     static let reserve: Int64 = 4_000_000_000
@@ -30,6 +33,16 @@ enum StorageBudget {
         }
     }
 
+    private static func allocated(_ file: URL, _ values: URLResourceValues) -> Int64 {
+        #if os(Linux)
+        // Corelibs Foundation can scale st_blocks by the filesystem block size.
+        // POSIX st_blocks already uses 512-byte units, including on tmpfs.
+        var info = stat()
+        if lstat(file.path, &info) == 0 { return Int64(info.st_blocks) * 512 }
+        #endif
+        return Int64(values.totalFileAllocatedSize ?? values.fileSize ?? 0)
+    }
+
     // Metadata only. Never traverse symbolic links or read media to measure storage.
     static func bytes(in root: URL) throws -> Int64 {
         let fm = FileManager.default
@@ -37,14 +50,14 @@ enum StorageBudget {
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .totalFileAllocatedSizeKey, .fileSizeKey]
         let initial = try root.resourceValues(forKeys: keys)
         if initial.isSymbolicLink == true { return 0 }
-        if initial.isRegularFile == true { return Int64(initial.totalFileAllocatedSize ?? initial.fileSize ?? 0) }
+        if initial.isRegularFile == true { return allocated(root, initial) }
         guard let walker = fm.enumerator(at: root, includingPropertiesForKeys: Array(keys)) else { return 0 }
         var result: Int64 = 0
         for case let file as URL in walker {
             try Task.checkCancellation()
             guard let values = try? file.resourceValues(forKeys: keys) else { continue }
             if values.isSymbolicLink == true { walker.skipDescendants(); continue }
-            if values.isRegularFile == true { result += Int64(values.totalFileAllocatedSize ?? values.fileSize ?? 0) }
+            if values.isRegularFile == true { result += allocated(file, values) }
         }
         return result
     }

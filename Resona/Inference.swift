@@ -545,6 +545,10 @@ actor Inference {
 
     func render(_ url: URL, refs: [URL], output: URL, mode: String, k: Int, preview: Bool = false, network: MatchNetwork? = nil, emphasis: [URL:[Float]] = [:],
                 progress: @Sendable (String) -> Void) throws -> String {
+        let trace = ModelStorageTrace.shared
+        let before = trace.snapshot()
+        var completed = false
+        defer { trace.finishJob("Voice conversion", from: before, completed: completed) }
         let start = ProcessInfo.processInfo.systemUptime
         try prepareBank(refs: refs,mode: mode,network:network,emphasis:emphasis,progress: progress)
         let x = try Signal.read(url,preview:preview)
@@ -561,6 +565,7 @@ actor Inference {
         defer { try? fm.removeItem(at: temp) }
         try Signal.save(y, to: temp, bits:preview || UserDefaults.standard.bool(forKey:"PCM16") ? 16 : 24)
         try fm.moveItem(at: temp, to: output)
+        completed = true
         if xvc != nil {
             return String(format:"X-VC · %@ · RTF %.2f",mode,(ProcessInfo.processInfo.systemUptime-start)*16000/Double(x.count))
         }

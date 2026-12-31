@@ -32,9 +32,14 @@ enum WorkflowSpeech {
 
     static func translate(_ input: DubProject, to target: String, contextual: Bool,
                           report: @Sendable (String) -> Void) async throws -> DubProject {
-        report(contextual ? "Apple Intelligence" : "Apple Translation")
+        let stage = contextual ? "Apple Intelligence" : "Apple Translation"
+        report(stage)
         let needed = input.cues.indices.filter { input.target != target || input.cues[$0].translation.isEmpty }
         if needed.isEmpty { return input }
+        let trace = ModelStorageTrace.shared
+        let before = trace.snapshot()
+        var completed = false
+        defer { trace.finishJob(stage, from: before, completed: completed) }
         var output = input
         if input.target != target {
             output.target = target
@@ -59,6 +64,7 @@ enum WorkflowSpeech {
                 output.cues[i].translation = text
                 report("\(index+1)/\(needed.count)")
             }
+            completed = true
             return output
         }
         let source = Locale.Language(identifier: input.source)
@@ -85,6 +91,7 @@ enum WorkflowSpeech {
             cursor = end
             report("\(cursor)/\(needed.count)")
         }
+        completed = true
         return output
     }
 

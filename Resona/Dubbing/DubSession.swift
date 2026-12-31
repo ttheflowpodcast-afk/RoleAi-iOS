@@ -259,7 +259,13 @@ final class DubSession {
         guard translating else { return }
         let id = generation
         defer { if id == generation { translation = nil; finish() } }
+        let trace = ModelStorageTrace.shared
+        let before = await trace.beginSystemJob()
+        var completed = false
+        defer { trace.endSystemJob("Apple Translation", from: before, completed: completed) }
         do {
+            try Task.checkCancellation()
+            guard id == generation else { return }
             try await session.prepareTranslation()
             guard id == generation else { return }
             let missing = project.cues.indices.filter { project.cues[$0].translation.isEmpty }
@@ -283,12 +289,18 @@ final class DubSession {
                 fraction = Double(cursor) / Double(missing.count)
             }
             guard !project.needsTranslation else { throw Issue("Retry untranslated lines · أعد محاولة ترجمة الأسطر المتبقية") }
+            completed = true
             Touch.tap()
         } catch { if !Task.isCancelled && id == generation { issue = error.localizedDescription } }
     }
 
     func interpret(using interpreter: any DubInterpreter = DubLocalInterpreter()) {
         run("Translate") { [self] in
+            let trace = ModelStorageTrace.shared
+            let before = await trace.beginSystemJob()
+            var completed = false
+            defer { trace.endSystemJob("Apple Intelligence", from: before, completed: completed) }
+            try Task.checkCancellation()
             shared = nil
             for i in project.cues.indices where project.cues[i].translation.isEmpty {
                 try DubLimits.check()
@@ -306,6 +318,7 @@ final class DubSession {
                 try await store.save(project)
                 fraction = Double(i + 1) / Double(project.cues.count)
             }
+            completed = true
             Touch.tap()
         }
     }

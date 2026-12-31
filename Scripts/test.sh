@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-python3 Scripts/check-model-access.py
+swift -swift-version 6 -strict-concurrency=complete -warnings-as-errors Scripts/CheckModelAccess.swift
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 run_test() {

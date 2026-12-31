@@ -20,7 +20,7 @@ struct ComputeReport {
     // Report the plan for top-level operations only. This does not measure
     // runtime ANE utilization or estimate time from a count of operations.
     static func plan(_ url: URL, mode: String, detailed: Bool = false) async throws -> String {
-        let plan = try await MLComputePlan.load(contentsOf:url, configuration:configuration(mode))
+        let plan = try await LocalModelStore.plan(url, mode: mode, configuration: configuration(mode))
         guard case .program(let program) = plan.modelStructure else { return "—" }
         var supported = 0, preferred = 0, known = 0
         var cpu = 0, gpu = 0, cpuSupport = 0, gpuSupport = 0
