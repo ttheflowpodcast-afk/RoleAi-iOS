@@ -1,0 +1,23 @@
+name: Check direct speech translation and dubbing
+on:
+  workflow_dispatch:
+  push:
+    branches: [resona-next]
+    paths: ["Tools/Quality/**", ".github/workflows/dub-check.yml"]
+permissions:
+  contents: read
+jobs:
+  dub:
+    if: github.ref == 'refs/heads/resona-next'
+    runs-on: macos-26
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Exercise the shipped Swift engines on synthetic speech
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          bash Tools/select-xcode.sh
+          bash Tools/Quality/check.sh
